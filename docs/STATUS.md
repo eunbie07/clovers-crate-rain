@@ -17,7 +17,7 @@
 - Codex CLI 한도 소진 → 리뷰는 Claude 서브에이전트/Gemini(`agy --model gemini-4-neon-high --print=...`)
 
 ## 대기 중
-- 사용자: 폰 Reddit 앱에서 r/throne_of_chains_dev 포스트 인라인 → 확장 모드 전환 확인 (D0 게이트)
+- ✅ D0 게이트 통과 (23:40): 폰 Reddit 앱에서 인라인 스플래시(유저명 표시) → Start → 확장 모드 데모 정상. 확장 모드는 거의 전체화면
 
 ## 다음 할 일 (PLAN §8)
 1. (D1) 클라이언트: Phaser 게임 씬 — 6×10 렌더(성 테마, 방패/검/왕관/보석 색+모양), 열 탭 입력, engine events 애니메이션 큐, 줄다리기 바, 바위 대기열/카운트다운, 결과 카드. 스플래시(인라인) 경량화
