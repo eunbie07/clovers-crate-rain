@@ -1,0 +1,67 @@
+// Tiny WebAudio synth. Created on the first user gesture; muted state persists locally.
+
+const MUTE_KEY = 'toc-muted';
+
+let ctx: AudioContext | null = null;
+let muted = localStorage.getItem(MUTE_KEY) === '1';
+
+export const unlockAudio = (): void => {
+  if (!ctx) {
+    try {
+      ctx = new AudioContext();
+    } catch {
+      ctx = null;
+    }
+  }
+  if (ctx?.state === 'suspended') void ctx.resume();
+};
+
+export const isMuted = (): boolean => muted;
+
+export const setMuted = (m: boolean): void => {
+  muted = m;
+  localStorage.setItem(MUTE_KEY, m ? '1' : '0');
+};
+
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) void ctx.suspend();
+  else void ctx.resume();
+});
+
+const tone = (freq: number, dur: number, type: OscillatorType, vol: number, delay = 0, slideTo?: number): void => {
+  if (muted || !ctx || ctx.state !== 'running') return;
+  const t0 = ctx.currentTime + delay;
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo !== undefined) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(gain).connect(ctx.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+};
+
+export const sfx = {
+  drop: () => tone(220, 0.06, 'triangle', 0.12),
+  /** Pitch climbs a whole step per chain step. */
+  pop: (step: number) => {
+    const f = 392 * Math.pow(2, ((step - 1) * 2) / 12);
+    tone(f, 0.14, 'square', 0.07);
+    tone(f * 1.5, 0.12, 'triangle', 0.06, 0.03);
+  },
+  reject: () => tone(120, 0.1, 'sawtooth', 0.06),
+  rise: () => tone(90, 0.25, 'sine', 0.18, 0, 60),
+  incoming: () => {
+    tone(660, 0.1, 'square', 0.06);
+    tone(520, 0.14, 'square', 0.06, 0.12);
+  },
+  smash: () => tone(300, 0.08, 'sawtooth', 0.07, 0, 120),
+  stoneLand: () => tone(70, 0.3, 'sine', 0.25, 0, 40),
+  fanfare: (win: boolean) => {
+    const notes = win ? [523, 659, 784, 1047] : [392, 349, 311, 262];
+    notes.forEach((n, i) => tone(n, 0.22, 'triangle', 0.1, i * 0.14));
+  },
+};

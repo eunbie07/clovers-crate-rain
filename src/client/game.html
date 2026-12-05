@@ -2,14 +2,64 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
     <link rel="stylesheet" href="game.css" />
-    <title>Phaser - Template</title>
+    <title>Throne of Chains</title>
   </head>
 
   <body>
     <div id="app">
       <div id="game-container"></div>
+
+      <section id="start" class="overlay">
+        <div class="card">
+          <div class="crest-row" aria-hidden="true">
+            <span class="crest c0"></span><span class="crest c1"></span><span class="crest c2"></span
+            ><span class="crest c3"></span>
+          </div>
+          <h1>Throne of Chains</h1>
+          <p class="sub" id="start-day">Today's siege</p>
+          <div class="twist">
+            <strong id="twist-name">Classic Siege</strong>
+            <span id="twist-blurb"></span>
+          </div>
+          <ul class="howto">
+            <li>Tap a column to drop the next crest.</li>
+            <li>Join 3 of a kind to pop them. Falls can chain!</li>
+            <li>Out-score the champion in 45 seconds. Pop crests to smash their boulders.</li>
+          </ul>
+          <button id="start-btn" class="btn" disabled>Siege the Throne</button>
+        </div>
+      </section>
+
+      <section id="result" class="overlay hidden">
+        <div class="card">
+          <h1 id="result-title">You took the throne!</h1>
+          <p class="sub" id="result-sub"></p>
+          <dl class="stats">
+            <div>
+              <dt>Score</dt>
+              <dd id="r-score">0</dd>
+            </div>
+            <div>
+              <dt>Champion</dt>
+              <dd id="r-ghost">0</dd>
+            </div>
+            <div>
+              <dt>Best chain</dt>
+              <dd id="r-chain">0</dd>
+            </div>
+            <div>
+              <dt>Stones smashed</dt>
+              <dd id="r-blocked">0</dd>
+            </div>
+          </dl>
+          <button id="again-btn" class="btn">Play again</button>
+        </div>
+      </section>
     </div>
     <script type="module" src="game.ts"></script>
   </body>

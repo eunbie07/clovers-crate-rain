@@ -3,30 +3,21 @@
   <head>
     <link rel="stylesheet" type="text/css" href="splash.css" />
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
-    />
-    <title>devvit</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Throne of Chains</title>
   </head>
   <body class="app">
-    <img class="snoo" src="/snoo.png" alt="Snoo" />
+    <div class="battlements" aria-hidden="true"></div>
     <div class="content">
-      <h1 class="title" id="title"></h1>
-      <p class="description">
-        Edit <span class="code">src/client/splash.ts</span> to get started.
-      </p>
+      <div class="crest-row" aria-hidden="true">
+        <span class="crest c0"></span><span class="crest c1"></span><span class="crest c2"></span
+        ><span class="crest c3"></span>
+      </div>
+      <h1 class="title">Throne of Chains</h1>
+      <p class="description" id="tagline">Chain crests. Smash boulders. Take the throne.</p>
+      <p class="twist" id="twist"></p>
     </div>
-    <div>
-      <button class="start-button" id="start-button">Start</button>
-    </div>
-    <footer class="footer">
-      <div class="docs-link" tabindex="0" id="docs-link">Docs</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="playtest-link">r/Devvit</div>
-      <span class="divider">|</span>
-      <div class="docs-link" tabindex="0" id="discord-link">Discord</div>
-    </footer>
-    <script type="module" src="splash.ts" defer></script>
+    <button class="start-button" id="start-button">Play</button>
+    <script type="module" src="splash.ts"></script>
   </body>
 </html>
