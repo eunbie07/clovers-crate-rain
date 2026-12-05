@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "outDir": "../dist/types/shared-test",
+    "tsBuildInfoFile": "../dist/types/shared-test/tsconfig.tsbuildinfo",
+    "rootDir": "../src/shared",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["../src/shared/**/*"],
+  "exclude": []
+}
