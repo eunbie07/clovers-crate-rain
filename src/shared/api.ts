@@ -26,7 +26,7 @@ export type DecrementResponse = {
 export const MAX_PLAYS_PER_DAY = 3;
 export const HOUSE_NAME = 'House Champion';
 /** Reddit username credited on the start screen (without "u/"). Edit before upload. */
-export const CREATOR = 'your_username';
+export const CREATOR = 'Equivalent_Paint5450';
 
 export type ErrorCode = 'unauthenticated' | 'no_plays' | 'bad_request' | 'not_found' | 'conflict' | 'invalid_run' | 'unavailable';
 export type ErrorResponse = { status: 'error'; code: ErrorCode; message: string };
