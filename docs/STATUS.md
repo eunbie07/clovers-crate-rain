@@ -28,6 +28,12 @@
 - 서버 자가 테스트 0d852d2: 업그레이드 트리거 + 모드 메뉴 "Run self-test". v0.0.5에서 9/9 통과 (포스트, 고정 댓글, 플레어, Redis CAS: 충돌 시 exec()가 throw)
 - Chrome 확장은 연결되지만 reddit.com 도메인은 확장 안전 정책으로 차단 → Reddit 화면 확인은 사람(폰)만 가능
 
+## 추가 (08:45)
+- 1회차 다관점 검토 4명(심사위원 Opus/Gemini, 첫 플레이어, 커뮤니티) → 묶음 A(68a829f)+B(60e9688) 병합 89b9607, v0.0.7 설치, 자가 테스트 10/10
+- 아티팩트: 제출 현황 https://claude.ai/artifact/TV7WuJ4zqUWmKGbh58ESAM (원본은 라이브 버전, 로컬 docs/artifacts/checklist.html은 구버전), 플레이 데모 https://claude.ai/artifact/3fsP1XoZTyVauydX72KzEf (dist를 docs/artifacts/demo로 복사해 publish_files)
+- 데모 포스트: https://www.reddit.com/r/throne_of_chains_dev/comments/1yenpql/
+- 남은 것: 2회차 다관점 검토(규칙: 2회), 하우스 봇 난이도 재측정(느린 사람 기준), 영상/스크린샷, Devpost 최종
+
 ## 다음 할 일
 0. 데모 포스트: 업그레이드 트리거에서 `demo:postId` 없으면 상시 포스트 생성 후 URL 로그 (브라우저 없이 링크 확보)
 0. 외부 시각 검토(다른 모델) + 영상(로컬 플레이 녹화)
