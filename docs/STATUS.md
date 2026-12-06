@@ -34,6 +34,12 @@
 - 데모 포스트: https://www.reddit.com/r/throne_of_chains_dev/comments/1yenpql/
 - 남은 것: 2회차 다관점 검토(규칙: 2회), 하우스 봇 난이도 재측정(느린 사람 기준), 영상/스크린샷, Devpost 최종
 
+## 추가 (09:00)
+- 1ecd681 Back to feed(확장 모드만), 2bdd06a 하우스 유령 완화(보통 사람 1.2s/수 승률 57%, 실수하는 초보 39%), 92e4efd 탭 전환 자동 일시정지/제출 재시도/시작 카드 왕좌 기록/Siege Log 링크(navigateTo)/Rush 6s
+- v0.0.8 설치, 자가 테스트 10/10. 데모 아티팩트 갱신
+- 2회차 다관점 검토 진행 중: docs/reviews/r3-gemini-judge.md, r3-claude-correctness.md, r3-claude-player.md → 재검증 후 반영
+- 이후: 스크린샷/영상, Devpost 문구 최종, 제출 현황 아티팩트 갱신
+
 ## 다음 할 일
 0. 데모 포스트: 업그레이드 트리거에서 `demo:postId` 없으면 상시 포스트 생성 후 URL 로그 (브라우저 없이 링크 확보)
 0. 외부 시각 검토(다른 모델) + 영상(로컬 플레이 녹화)
