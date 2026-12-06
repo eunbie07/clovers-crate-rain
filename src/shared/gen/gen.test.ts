@@ -58,7 +58,7 @@ void test('seeded openings for every twist: valid colors, no initial match, hint
 void test('house bot: every twist completes without KO, attacks spread across the game, deterministic', () => {
   for (const id of TWIST_IDS) {
     const rules = rulesForTwist(id);
-    const n = 20;
+    const n = 40;
     let total = 0;
     let attacks = 0;
     let late = 0;

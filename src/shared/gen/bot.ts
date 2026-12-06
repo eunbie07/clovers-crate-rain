@@ -1,6 +1,8 @@
 // Bots. chooseBotMove: plain 2-ply greedy (attentive-beginner proxy).
 // House ghost: 2-ply search over the visible pieces that builds chain setups and times its
 // attacks around the cooldown, with a seeded think-time jitter. Deterministic for a given seed.
+// Strength is tuned for newcomers (tools/house-bot-eval.ts): a slow tempo while the attack cools down,
+// a quicker one when it can fire, and seeded "slack" (second-best placement) during cooldowns.
 
 import { columnHeight, maxHeight, simulateDrop, type Board } from '../engine/board.ts';
 import { advance, applyInput, createGame, getTimeline } from '../engine/game.ts';
@@ -8,9 +10,22 @@ import type { Rules } from '../engine/rules.ts';
 import type { Timeline } from '../engine/timeline.ts';
 import { createRng } from './rng.ts';
 
-/** Mean house-ghost think time per move; each move draws from BOT_THINK_MS +- BOT_THINK_JITTER_MS. */
-export const BOT_THINK_MS = 1050;
-export const BOT_THINK_JITTER_MS = 250;
+/** Base house-ghost think time per move; each move draws from BOT_THINK_MS +- BOT_THINK_JITTER_MS (then scaled). */
+export const BOT_THINK_MS = 5000;
+export const BOT_THINK_JITTER_MS = 500;
+/** Per-move probability (seeded) that the house ghost takes its second-best placement instead of the best. */
+export const BOT_SLACK = 0.5;
+/** Think-time multiplier while the attack cooldown is (about to be) ready: the ghost hurries to fire. */
+export const BOT_READY_THINK_FACTOR = 0.5;
+
+/** House-ghost strength knobs (defaults are the shipped values; overridable for tools/house-bot-eval.ts). */
+export type HouseTuning = { thinkMs: number; jitterMs: number; slack: number; readyFactor: number };
+export const HOUSE_TUNING: HouseTuning = {
+  thinkMs: BOT_THINK_MS,
+  jitterMs: BOT_THINK_JITTER_MS,
+  slack: BOT_SLACK,
+  readyFactor: BOT_READY_THINK_FACTOR,
+};
 
 type Score = [number, number, number];
 
@@ -82,11 +97,10 @@ const setupPotential = (rules: Rules, b: Board, colors: number[]): number => {
  * attackMinChain+ (strongly while attackReady), a loaded board for the third piece / any color,
  * and stack safety. Ties go to the lowest column. Returns null when every column is full.
  */
-export const chooseHouseMove = (rules: Rules, board: Board, queue: number[], attackReady: boolean): number | null => {
+export const chooseHouseMove = (rules: Rules, board: Board, queue: number[], attackReady: boolean, rank = 0): number | null => {
   const [current = 0, next = 0, third = 0] = queue;
   const allColors = Array.from({ length: rules.colors }, (_, i) => i);
-  let bestCol: number | null = null;
-  let best = -Infinity;
+  const ranked: { col: number; v: number }[] = [];
   for (let c1 = 0; c1 < rules.cols; c1++) {
     const s1 = simulateDrop(board, c1, current, rules.minMatch);
     if (!s1.ok) continue;
@@ -104,31 +118,50 @@ export const chooseHouseMove = (rules: Rules, board: Board, queue: number[], att
       const v = v1 + v2 + potential - heightPenalty(rules, s2.board);
       if (v > bestHere) bestHere = v;
     }
-    if (bestHere > best) {
-      best = bestHere;
-      bestCol = c1;
-    }
+    ranked.push({ col: c1, v: bestHere });
   }
-  return bestCol;
+  // Stable sort keeps the lowest column first among ties.
+  ranked.sort((a, b) => b.v - a.v);
+  const pick = ranked[Math.min(rank, ranked.length - 1)];
+  return pick ? pick.col : null;
 };
 
-/** Reruns with another seeded think-time stream if a run ends in KO: the house ghost must survive. */
-const HOUSE_ATTEMPTS = 4;
+/**
+ * Reruns with other seeded think/slack streams if a run ends in KO: the house ghost must survive.
+ * The final attempt plays at the old brisk tempo without slack as a safety net.
+ */
+const HOUSE_ATTEMPTS = 6;
+const SAFETY_TUNING: HouseTuning = { thinkMs: 1050, jitterMs: 250, slack: 0, readyFactor: 1 };
+/** Slack is only taken while the stack is comfortably low (no blunders near the top). */
+const SLACK_MAX_HEIGHT_MARGIN = 4;
+/** Within this many rows of the top the ghost thinks URGENT_THINK_FACTOR times as long (i.e. faster). */
+const URGENT_HEIGHT_MARGIN = 4;
+const URGENT_THINK_FACTOR = 0.6;
 
-const playHouse = (rules: Rules, seed: string, attempt: number): Timeline => {
+const playHouse = (rules: Rules, seed: string, attempt: number, tuning: HouseTuning): Timeline => {
   const s = createGame(rules, seed);
   const think = createRng(seed, `house-think:${attempt}`);
-  const thinkMs = (): number => BOT_THINK_MS - BOT_THINK_JITTER_MS + think.int(2 * BOT_THINK_JITTER_MS + 1);
+  const slack = createRng(seed, `house-slack:${attempt}`);
   let lastAttack: number | null = null;
-  let t = thinkMs();
+  // Like a person under pressure, the ghost plays faster once its stack gets tall; it also hurries
+  // (readyFactor) when its attack will be off cooldown by the next move.
+  const thinkMs = (now: number): number => {
+    let ms = tuning.thinkMs - tuning.jitterMs + think.int(2 * tuning.jitterMs + 1);
+    if (lastAttack === null || now + ms - lastAttack >= rules.attackCooldownMs) ms *= tuning.readyFactor;
+    if (maxHeight(s.board) >= rules.rows - URGENT_HEIGHT_MARGIN) ms *= URGENT_THINK_FACTOR;
+    return Math.round(ms);
+  };
+  let t = thinkMs(0);
   while (!s.over && t <= rules.durationMs) {
     advance(s, t);
     if (s.over) break;
     // Ready if the cooldown will have elapsed by the time a chain resolves (~2 steps after the drop).
     const attackReady = lastAttack === null || t + 2 * rules.chainStepMs - lastAttack >= rules.attackCooldownMs;
-    const col = chooseHouseMove(rules, s.board, s.queue, attackReady);
+    // Slack only while the attack is cooling down, so the ghost still fires when it can.
+    const relaxed = slack.next() < tuning.slack && !attackReady && maxHeight(s.board) < rules.rows - SLACK_MAX_HEIGHT_MARGIN;
+    const col = chooseHouseMove(rules, s.board, s.queue, attackReady, relaxed ? 1 : 0);
     if (col === null) {
-      t += thinkMs();
+      t += thinkMs(t);
       continue;
     }
     applyInput(s, col, t);
@@ -139,17 +172,18 @@ const playHouse = (rules: Rules, seed: string, attempt: number): Timeline => {
     const cooled = lastAttack === null || (last !== undefined && last.t - lastAttack >= rules.attackCooldownMs);
     if (last && last.t >= t && last.chain >= rules.attackMinChain && cooled) lastAttack = last.t;
     const ended = s.lastResolveEnd;
-    t = (ended !== null && ended > t ? ended : t) + thinkMs();
+    const from = ended !== null && ended > t ? ended : t;
+    t = from + thinkMs(from);
   }
   advance(s, rules.durationMs);
   return getTimeline(s);
 };
 
 /** Plays a full game with the house bot (no opponent) and returns its timeline. */
-export const generateHouseTimeline = (rules: Rules, seed: string): Timeline => {
-  let tl = playHouse(rules, seed, 0);
+export const generateHouseTimeline = (rules: Rules, seed: string, tuning: HouseTuning = HOUSE_TUNING): Timeline => {
+  let tl = playHouse(rules, seed, 0, tuning);
   for (let attempt = 1; attempt < HOUSE_ATTEMPTS && tl.final.reason === 'KO'; attempt++) {
-    tl = playHouse(rules, seed, attempt);
+    tl = playHouse(rules, seed, attempt, attempt === HOUSE_ATTEMPTS - 1 ? SAFETY_TUNING : tuning);
   }
   return tl;
 };

@@ -1,127 +1,140 @@
-// House ghost evaluation: compares the legacy greedy house bot with the current generateHouseTimeline.
-// Run: node --experimental-strip-types --no-warnings=ExperimentalWarning tools/house-bot-eval.ts [seeds=50] [house|legacy]
+// House ghost evaluation: plays human-proxy profiles against generateHouseTimeline (the ghost's attacks
+// land on the proxy) and reports, per twist, ghost strength and proxy outcomes.
+// Run: node --experimental-strip-types --no-warnings=ExperimentalWarning tools/house-bot-eval.ts \
+//        [seeds=100] [thinkMs] [jitterMs] [slack] [readyFactor]
+// (thinkMs/jitterMs/slack/readyFactor default to the shipped HOUSE_TUNING; pass them to try other settings.)
 //
-// Metrics per twist: ghost score (mean/p10/p90), attacks per game (attacksFromTimeline) and their timing,
-// max chain, KO rate, generation time, and the win rate of a human proxy that actually plays against the
-// ghost (attacks land on it). Human proxy = chooseBotMove (2-ply greedy) at a fixed tempo; win = no KO and
-// score > ghost score (same rule as the client result screen).
+// Proxy profiles (win = no KO and score > ghost score, same rule as the client result screen):
+//   A  1-ply greedy, 1.2 s/move                     (casual human)
+//   B  1-ply greedy, 1.5 s/move, 15% seeded misplays (newcomer)
+//   C  2-ply greedy (chooseBotMove), 1.0 s/move      (attentive player; the old proxy)
 
-import {
-  advance,
-  applyInput,
-  attacksFromTimeline,
-  createGame,
-  getTimeline,
-} from '../src/shared/engine/game.ts';
-import {
-  TWIST_IDS,
-  rulesForTwist,
-  type Rules,
-} from '../src/shared/engine/rules.ts';
+import { simulateDrop, maxHeight, type Board } from '../src/shared/engine/board.ts';
+import { advance, applyInput, attacksFromTimeline, createGame, getTimeline } from '../src/shared/engine/game.ts';
+import { TWIST_IDS, rulesForTwist, type Rules } from '../src/shared/engine/rules.ts';
 import type { Timeline } from '../src/shared/engine/timeline.ts';
-import { chooseBotMove, generateHouseTimeline } from '../src/shared/gen/bot.ts';
+import { HOUSE_TUNING, chooseBotMove, generateHouseTimeline, type HouseTuning } from '../src/shared/gen/bot.ts';
+import { createRng } from '../src/shared/gen/rng.ts';
 
-const N = Number(process.argv[2] ?? 50);
-/** Optional: 'house' or 'legacy' to evaluate only one bot. */
-const ONLY = process.argv[3];
+const N = Number(process.argv[2] ?? 100);
+const TUNING: HouseTuning = {
+  thinkMs: Number(process.argv[3] ?? HOUSE_TUNING.thinkMs),
+  jitterMs: Number(process.argv[4] ?? HOUSE_TUNING.jitterMs),
+  slack: Number(process.argv[5] ?? HOUSE_TUNING.slack),
+  readyFactor: Number(process.argv[6] ?? HOUSE_TUNING.readyFactor),
+};
 
-/** Plays a game with the greedy chooser at a fixed think time (optionally against a ghost). */
-const playGreedy = (
-  rules: Rules,
-  seed: string,
-  thinkMs: number,
-  opponent?: Timeline
-): Timeline => {
-  const s = createGame(rules, seed, opponent ? { opponent } : {});
-  let t = thinkMs;
+/** 1-ply greedy: maximize (chain, popped, -stack height) for the current piece only; ties -> lowest column. */
+const chooseOnePly = (rules: Rules, board: Board, current: number): number | null => {
+  let bestCol: number | null = null;
+  let best: [number, number, number] = [-1, -1, -Infinity];
+  for (let c = 0; c < rules.cols; c++) {
+    const s = simulateDrop(board, c, current, rules.minMatch);
+    if (!s.ok) continue;
+    const sc: [number, number, number] = [s.chain, s.popped, -maxHeight(s.board)];
+    const gt = sc[0] !== best[0] ? sc[0] > best[0] : sc[1] !== best[1] ? sc[1] > best[1] : sc[2] > best[2];
+    if (gt) {
+      best = sc;
+      bestCol = c;
+    }
+  }
+  return bestCol;
+};
+
+type Profile = { id: string; thinkMs: number; plies: 1 | 2; misplay: number };
+const PROFILES: Profile[] = [
+  { id: 'A 1ply@1.2s', thinkMs: 1200, plies: 1, misplay: 0 },
+  { id: 'B 1ply@1.5s+15%', thinkMs: 1500, plies: 1, misplay: 0.15 },
+  { id: 'C 2ply@1.0s', thinkMs: 1000, plies: 2, misplay: 0 },
+];
+
+/** Plays a proxy game against the ghost timeline (its attacks land on the proxy). */
+const playProxy = (rules: Rules, seed: string, p: Profile, opponent: Timeline): Timeline => {
+  const s = createGame(rules, seed, { opponent });
+  const rng = createRng(seed, `proxy-misplay:${p.id}`);
+  let t = p.thinkMs;
   while (!s.over && t <= rules.durationMs) {
     advance(s, t);
     if (s.over) break;
-    const col = chooseBotMove(rules, s.board, s.queue[0] ?? 0, s.queue[1] ?? 0);
+    let col: number | null;
+    if (rng.next() < p.misplay) {
+      const open: number[] = [];
+      for (let c = 0; c < rules.cols; c++) if (simulateDrop(s.board, c, s.queue[0] ?? 0, rules.minMatch).ok) open.push(c);
+      col = open.length ? (open[rng.int(open.length)] ?? null) : null;
+    } else if (p.plies === 1) col = chooseOnePly(rules, s.board, s.queue[0] ?? 0);
+    else col = chooseBotMove(rules, s.board, s.queue[0] ?? 0, s.queue[1] ?? 0);
     if (col === null) {
-      t += thinkMs;
+      t += p.thinkMs;
       continue;
     }
     applyInput(s, col, t);
     while (s.res && !s.over) advance(s, s.res.nextT);
     const ended = s.lastResolveEnd;
-    t = (ended !== null && ended > t ? ended : t) + thinkMs;
+    t = (ended !== null && ended > t ? ended : t) + p.thinkMs;
   }
   advance(s, rules.durationMs);
   return getTimeline(s);
 };
 
-/** The pre-change house bot: greedy chooser, 1000 ms per move. */
-const legacyHouse = (rules: Rules, seed: string): Timeline =>
-  playGreedy(rules, seed, 1000);
-
-const pct = (xs: number[], p: number): number => {
-  const s = [...xs].sort((a, b) => a - b);
-  return s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0;
-};
-const mean = (xs: number[]): number =>
-  xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
+const mean = (xs: number[]): number => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length);
 const f = (x: number, d = 0): string => x.toFixed(d);
+const pc = (x: number): string => `${f(x * 100)}%`;
 
-type Row = Record<string, string>;
-
-const evaluate = (
-  label: string,
-  gen: (r: Rules, seed: string) => Timeline
-): Row[] => {
-  const rows: Row[] = [];
-  for (const id of TWIST_IDS) {
-    const rules = rulesForTwist(id);
-    const scores: number[] = [];
-    const attacks: number[] = [];
-    const chains: number[] = [];
-    const ms: number[] = [];
-    const bucket = [0, 0, 0];
-    let kos = 0;
-    let win08 = 0;
-    let win10 = 0;
-    let humanKo = 0;
-    for (let i = 0; i < N; i++) {
-      const seed = `eval-${id}-${i}`;
-      const t0 = performance.now();
-      const tl = gen(rules, seed);
-      ms.push(performance.now() - t0);
-      scores.push(tl.final.score);
-      if (tl.final.reason === 'KO') kos++;
-      chains.push(Math.max(0, ...tl.events.map((e) => e.chain)));
-      const atk = attacksFromTimeline(rules, seed, tl);
-      attacks.push(atk.length);
-      for (const a of atk)
-        bucket[Math.min(2, Math.floor(a.arriveT / 15000))]! += 1;
-      const h08 = playGreedy(rules, seed, 800, tl);
-      if (h08.final.reason === 'KO') humanKo++;
-      if (h08.final.reason !== 'KO' && h08.final.score > tl.final.score)
-        win08++;
-      const h10 = playGreedy(rules, seed, 1000, tl);
-      if (h10.final.reason !== 'KO' && h10.final.score > tl.final.score)
-        win10++;
-    }
-    rows.push({
-      bot: label,
-      twist: id,
-      mean: f(mean(scores)),
-      p10: f(pct(scores, 0.1)),
-      p90: f(pct(scores, 0.9)),
-      'atk/game': f(mean(attacks), 2),
-      'atk 0-15/15-30/30-45s': bucket.map((b) => f(b / N, 2)).join(' / '),
-      'maxChain mean/max': `${f(mean(chains), 1)} / ${Math.max(...chains)}`,
-      'ghost KO': `${kos}/${N}`,
-      'genMs mean/max': `${f(mean(ms), 1)} / ${f(Math.max(...ms), 1)}`,
-      'proxy0.8 win': `${f((win08 / N) * 100)}%`,
-      'proxy1.0 win': `${f((win10 / N) * 100)}%`,
-      'proxy0.8 KO': `${humanKo}/${N}`,
+const rows: Record<string, string>[] = [];
+const avg: Record<string, { win: number[]; ko: number[] }> = {};
+let ghostKo = 0;
+let atkAll = 0;
+let lateAll = 0;
+let genMax = 0;
+for (const id of TWIST_IDS) {
+  const rules = rulesForTwist(id);
+  const ghost: number[] = [];
+  const attacks: number[] = [];
+  const late: number[] = [];
+  const res = PROFILES.map(() => ({ score: [] as number[], win: 0, ko: 0 }));
+  for (let i = 0; i < N; i++) {
+    const seed = `eval-${id}-${i}`;
+    const t0 = performance.now();
+    const tl = generateHouseTimeline(rules, seed, TUNING);
+    genMax = Math.max(genMax, performance.now() - t0);
+    if (tl.final.reason === 'KO') ghostKo++;
+    ghost.push(tl.final.score);
+    const atk = attacksFromTimeline(rules, seed, tl);
+    attacks.push(atk.length);
+    late.push(atk.filter((a) => a.arriveT >= rules.durationMs / 2).length);
+    PROFILES.forEach((p, k) => {
+      const h = playProxy(rules, seed, p, tl);
+      const r = res[k]!;
+      r.score.push(h.final.score);
+      if (h.final.reason === 'KO') r.ko++;
+      else if (h.final.score > tl.final.score) r.win++;
     });
   }
-  return rows;
-};
-
-console.log(`seeds per twist: ${N}`);
-console.table([
-  ...(ONLY === 'house' ? [] : evaluate('legacy', legacyHouse)),
-  ...(ONLY === 'legacy' ? [] : evaluate('house', generateHouseTimeline)),
-]);
+  atkAll += mean(attacks);
+  lateAll += mean(late);
+  PROFILES.forEach((p, k) => {
+    const r = res[k]!;
+    (avg[p.id] ??= { win: [], ko: [] }).win.push(r.win / N);
+    avg[p.id]!.ko.push(r.ko / N);
+    rows.push({
+      twist: id,
+      proxy: p.id,
+      'house mean': f(mean(ghost)),
+      'proxy mean': f(mean(r.score)),
+      'proxy win': pc(r.win / N),
+      'proxy KO': pc(r.ko / N),
+      'atk/game (2nd half)': `${f(mean(attacks), 2)} (${f(mean(late), 2)})`,
+    });
+  });
+}
+console.log(`seeds/twist ${N} | tuning ${JSON.stringify(TUNING)} | ghost KO ${ghostKo} | genMs max ${f(genMax, 1)}`);
+console.table(rows);
+console.table(
+  Object.entries(avg).map(([proxy, a]) => ({ proxy, 'win (avg twists)': pc(mean(a.win)), 'KO (avg twists)': pc(mean(a.ko)) }))
+);
+console.log(`house attacks/game avg ${f(atkAll / TWIST_IDS.length, 2)} (2nd half ${f(lateAll / TWIST_IDS.length, 2)})`);
+console.log(
+  `SUMMARY ${JSON.stringify(TUNING)} ` +
+    Object.entries(avg).map(([p, a]) => `${p.split(' ')[0]} win ${pc(mean(a.win))} KO ${pc(mean(a.ko))}`).join(' | ') +
+    ` | atk ${f(atkAll / TWIST_IDS.length, 2)} late ${f(lateAll / TWIST_IDS.length, 2)} | ghostKO ${ghostKo} | genMax ${f(genMax, 0)}ms`
+);
