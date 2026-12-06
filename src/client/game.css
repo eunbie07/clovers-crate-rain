@@ -86,6 +86,14 @@ body {
   color: #7a1d16;
 }
 
+/* Twist blurb stays on one line. */
+.twist .blurb {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .howto {
   margin: 0 0 18px;
   padding: 0;
@@ -160,33 +168,66 @@ body {
   transform: translateY(3px);
 }
 
-/* Result headline kicker: a heraldic rule with the outcome in small caps. */
-.kicker {
+/* Result: your score vs the champion you fought (yours is the headline number). */
+.versus {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 0;
-  font-size: 12px;
-  font-weight: bold;
-  letter-spacing: 2.5px;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  margin: 6px 0 10px;
+}
+
+.versus > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.versus .label {
+  font-size: 13px;
   text-transform: uppercase;
+  color: #5a4426;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.versus .foe .label {
+  text-transform: none;
+  font-weight: bold;
+}
+
+.versus .you strong {
+  font-size: 40px;
+  line-height: 1.05;
+  color: #173a7a;
+}
+
+.versus .foe strong {
+  font-size: 20px;
+  line-height: 1.3;
   color: #7a1d16;
 }
 
-.kicker::before,
-.kicker::after {
-  content: '';
-  flex: 1;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, #b89b62);
+.versus .vs {
+  padding-bottom: 6px;
+  font-style: italic;
+  color: #5c4830;
 }
 
-.kicker::after {
-  background: linear-gradient(90deg, #b89b62, transparent);
+.progress {
+  display: inline-block;
+  margin: 0 0 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #e3d0a3;
+  font-size: 15px;
+  font-weight: bold;
+  color: #3a2a1a;
 }
 
-.kicker.win {
-  color: #173a7a;
+.progress.hidden {
+  display: none;
 }
 
 .stats {
@@ -203,7 +244,7 @@ body {
 }
 
 .stats dt {
-  font-size: 12px;
+  font-size: 13px;
   text-transform: uppercase;
   color: #5a4426;
 }
@@ -252,7 +293,7 @@ body {
 
 .board h2 {
   margin: 0 0 4px;
-  font-size: 12px;
+  font-size: 13px;
   text-transform: uppercase;
   color: #5a4426;
 }
@@ -270,23 +311,29 @@ body {
 
 /* ---------------------------------------------------------------- start / result essentials */
 
-.stats3 {
-  grid-template-columns: repeat(3, 1fr);
+/* One row of cells; hidden (unknown) cells drop out and the rest share the width. */
+.stats.strip {
+  display: flex;
   gap: 8px;
   margin: 0 0 14px;
 }
 
-.stats3 div {
+.strip > div {
+  flex: 1 1 0;
   padding: 6px 4px;
   min-width: 0;
 }
 
-.stats3 dt {
-  font-size: 11px;
-  letter-spacing: 0.3px;
+.strip > div.hidden {
+  display: none;
 }
 
-.stats3 dd {
+.strip dt {
+  font-size: 13px;
+  line-height: 1.15;
+}
+
+.strip dd {
   font-size: 20px;
 }
 
@@ -302,7 +349,7 @@ body {
 
 .stats dd.note {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: normal;
   color: #5c4830;
 }
@@ -322,7 +369,8 @@ body {
 
 .credit {
   margin: 10px 0 0;
-  font-size: 12px;
+  font-size: 13px;
+  white-space: pre-line;
   color: #5c4830;
 }
 

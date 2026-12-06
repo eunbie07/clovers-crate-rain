@@ -1,6 +1,6 @@
 // Tunable game rules. Daily twists are parameter overrides only.
 
-export const RULES_VERSION = 'r1';
+export const RULES_VERSION = 'r2';
 
 export type Rules = {
   /** Rules version string recorded into timelines (includes the twist id). */
@@ -25,6 +25,8 @@ export type Rules = {
   attackBonus: number;
   attackCooldownMs: number;
   attackCountdownMs: number;
+  /** No attack arrives before this game time; earlier ones are shifted to arrive exactly then. */
+  attackGraceMs: number;
   /** Max validated chain length and max gems per chain step (anti-tamper bounds). */
   maxChain: number;
   maxGemsPerStep: number;
@@ -51,6 +53,7 @@ export const DEFAULT_RULES: Rules = {
   attackBonus: 0,
   attackCooldownMs: 6000,
   attackCountdownMs: 3000,
+  attackGraceMs: 8000,
   maxChain: 12,
   maxGemsPerStep: 60,
   endSlackMs: 500,
@@ -73,9 +76,17 @@ export const rulesForTwist = (id: TwistId): Rules => ({
   ver: `${RULES_VERSION}-${id}`,
 });
 
+/**
+ * UTC day index of launch (Day #1, 2026-12-07). Must equal LAUNCH_DAY_INDEX in shared/social.ts
+ * (asserted in engine.test.ts); kept here so the engine stays dependency-free.
+ */
+export const TWIST_LAUNCH_DAY_INDEX = Math.floor(Date.UTC(2026, 11, 7) / 86_400_000);
+
+/** Twist rotation anchored so launch day is 'classic', then rush, calm, heavy, deepStart, repeat. */
 export const twistForDay = (dayIndex: number): { id: TwistId; rules: Rules } => {
   const n = TWIST_IDS.length;
-  const id = TWIST_IDS[((Math.floor(dayIndex) % n) + n) % n] ?? 'classic';
+  const k = Math.floor(dayIndex) - TWIST_LAUNCH_DAY_INDEX;
+  const id = TWIST_IDS[((k % n) + n) % n] ?? 'classic';
   return { id, rules: rulesForTwist(id) };
 };
 

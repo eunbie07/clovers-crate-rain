@@ -100,6 +100,7 @@ export type SubmitResponse = {
   yourScore: number;
   throneScore: number;
   rank: number | null;
+  playersToday?: number;
   champion: Champion;
   playsLeft: number;
   streak: number;

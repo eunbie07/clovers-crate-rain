@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EMPTY, STONE, createBoard, findGroups, getCell, resolveStep, setCell, type Board } from './board.ts';
 import { advance, applyInput, attacksFromTimeline, createGame, getTimeline, type GameEvent } from './game.ts';
-import { DEFAULT_RULES, rulesForTwist, stepScore, twistForDay, type Rules } from './rules.ts';
-import { validateTimeline, type Timeline } from './timeline.ts';
+import { DEFAULT_RULES, TWIST_LAUNCH_DAY_INDEX, rulesForTwist, stepScore, twistForDay, type Rules } from './rules.ts';
+import { LAUNCH_DAY_INDEX } from '../social.ts';
+import { maxEvents, maxResolutionGain, maxScore, validateTimeline, type Timeline } from './timeline.ts';
 import { generateHouseTimeline } from '../gen/bot.ts';
 import { createRng } from '../gen/rng.ts';
 
-const NO_RISE: Rules = { ...DEFAULT_RULES, riseIntervalMs: 1e9 };
+const NO_RISE: Rules = { ...DEFAULT_RULES, riseIntervalMs: 1e9, attackGraceMs: 0 };
+const NO_RISE_GRACE: Rules = { ...DEFAULT_RULES, riseIntervalMs: 1e9 };
 
 /** Rows top-to-bottom, bottom-aligned. A-D = colors 0-3, S = stone, '.' = empty. */
 const boardFrom = (rows: string[], rules: Rules = DEFAULT_RULES): Board => {
@@ -137,6 +139,8 @@ void test('rise inserts a non-matching bottom row; overflow is KO', () => {
   assert.deepEqual(ev.slice(-2).map((e) => e.type), ['ko', 'end']);
   assert.equal(getTimeline(s).final.reason, 'KO');
   assert.equal(getTimeline(s).final.endT, 7000);
+  const k = createGame(DEFAULT_RULES, 'ko', { board: boardFrom(Array.from({ length: 10 }, () => '...S..')) });
+  assert.deepEqual(ofType(advance(k, 8000), 'ko').map((e) => [e.t, e.col]), [[7000, 3]]);
 });
 
 void test('rise due during a resolution is applied right after it ends', () => {
@@ -182,11 +186,32 @@ void test('attack table, cooldown, and bonus', () => {
     { t: 5000, chain: 5, scoreAfter: 500 },
     { t: 8000, chain: 3, scoreAfter: 700 },
   ]);
-  assert.deepEqual(attacksFromTimeline(DEFAULT_RULES, 's', opp).map((a) => [a.arriveT, a.stones, a.deadline]), [
+  assert.deepEqual(attacksFromTimeline({ ...DEFAULT_RULES, attackGraceMs: 0 }, 's', opp).map((a) => [a.arriveT, a.stones, a.deadline]), [
     [2000, 2, 5000],
     [8000, 3, 11000],
   ]);
   assert.deepEqual(attacksFromTimeline(rulesForTwist('heavy'), 's', opp).map((a) => a.stones), [3, 4]);
+});
+
+void test('attack grace: early attacks arrive at attackGraceMs, cooldown still on ghost chain times', () => {
+  assert.equal(DEFAULT_RULES.attackGraceMs, 8000);
+  const opp = opponent([
+    { t: 2000, chain: 2, scoreAfter: 50 },
+    { t: 5000, chain: 5, scoreAfter: 500 },
+    { t: 8000, chain: 3, scoreAfter: 700 },
+    { t: 20000, chain: 4, scoreAfter: 900 },
+  ]);
+  const atk = attacksFromTimeline(DEFAULT_RULES, 's', opp);
+  assert.deepEqual(atk.map((a) => [a.arriveT, a.stones, a.deadline]), [
+    [8000, 2, 11000],
+    [8000, 3, 11000],
+    [20000, 4, 23000],
+  ]);
+  const s = createGame(NO_RISE_GRACE, 'x', { opponent: opp });
+  const ev = advance(s, 7999);
+  assert.equal(ofType(ev, 'attackIncoming').length, 0);
+  const inc = ofType(advance(s, 8000), 'attackIncoming');
+  assert.deepEqual(inc.map((e) => [e.t, e.stones, e.deadline]), [[8000, 2, 11000], [8000, 3, 11000]]);
 });
 
 void test('stone landing columns are independent of player inputs', () => {
@@ -240,9 +265,53 @@ void test('validateTimeline accepts genuine and rejects tampered timelines', () 
   assert.equal(validateTimeline({ ver: tl.ver, events: 'x', final: tl.final }, DEFAULT_RULES).ok, false);
 });
 
+void test('validateTimeline rejects forged stacks of max-gain events; genuine timelines pass', () => {
+  const rules = DEFAULT_RULES;
+  const forge = (n: number, chain: number, gapMs: number): Timeline => {
+    const events: Timeline['events'] = [];
+    let score = 0;
+    for (let i = 0; i < n; i++) {
+      score += maxResolutionGain(rules, chain);
+      events.push({ t: (i + 1) * gapMs, chain, scoreAfter: score });
+    }
+    return { ver: rules.ver, events, final: { score, endT: rules.durationMs, reason: 'TIME' } };
+  };
+  const tooClose = (n: number, chain: number, gap: number) => validateTimeline(forge(n, chain, gap), rules);
+  // 400 max-chain resolutions, 100 ms apart.
+  assert.deepEqual(tooClose(400, rules.maxChain, 100), { ok: false, error: 'too many events' });
+  // Fewer events but overlapping resolutions (a 12-chain needs 12 * 250 ms).
+  assert.deepEqual(tooClose(14, rules.maxChain, rules.maxChain * rules.chainStepMs - 1), { ok: false, error: 'events too close' });
+  assert.deepEqual(tooClose(150, 1, rules.chainStepMs - 1), { ok: false, error: 'events too close' });
+  // Exactly the engine's minimum spacing is allowed.
+  assert.equal(tooClose(14, rules.maxChain, rules.maxChain * rules.chainStepMs).ok, true);
+  // The forged max is still under the absolute ceiling, which is above any genuine score.
+  assert.ok(maxScore(rules) > 14 * maxResolutionGain(rules, rules.maxChain));
+  assert.equal(maxEvents(rules), Math.floor((rules.durationMs + rules.endSlackMs) / rules.chainStepMs) + 1);
+  const over = forge(1, 1, 0);
+  over.final.score = maxScore(rules) + 1;
+  assert.deepEqual(validateTimeline(over, rules), { ok: false, error: 'score above ceiling' });
+  // A resolution cut short by the clock may end before its full span (only at endT).
+  const cut: Timeline = {
+    ver: rules.ver,
+    events: [{ t: 44_900, chain: 1, scoreAfter: 30 }, { t: 45_000, chain: 1, scoreAfter: 60 }],
+    final: { score: 60, endT: 45_000, reason: 'TIME' },
+  };
+  assert.equal(validateTimeline(cut, rules).ok, true);
+  // Genuine engine timelines (house ghosts across twists, random play vs a ghost) all pass.
+  for (const id of ['classic', 'rush', 'calm', 'heavy', 'deepStart'] as const) {
+    const r = rulesForTwist(id);
+    for (let i = 0; i < 5; i++) assert.equal(validateTimeline(generateHouseTimeline(r, `forge-${id}-${i}`), r).ok, true);
+  }
+  const opp = generateHouseTimeline(rules, 'forge-opp');
+  for (let i = 0; i < 10; i++) assert.equal(validateTimeline(playRandom(`forge-${i}`, opp).tl, rules).ok, true);
+});
+
 void test('twists cycle by day', () => {
-  assert.deepEqual([0, 1, 2, 3, 4, 5, -1].map((d) => twistForDay(d).id), ['classic', 'rush', 'calm', 'heavy', 'deepStart', 'classic', 'deepStart']);
-  assert.equal(twistForDay(1).rules.riseIntervalMs, 5000);
-  assert.equal(twistForDay(2).rules.colors, 3);
-  assert.equal(twistForDay(4).rules.ver, 'r1-deepStart');
+  const L = LAUNCH_DAY_INDEX;
+  assert.equal(TWIST_LAUNCH_DAY_INDEX, L);
+  assert.deepEqual([0, 1, 2, 3, 4, 5, -1].map((d) => twistForDay(L + d).id), ['classic', 'rush', 'calm', 'heavy', 'deepStart', 'classic', 'deepStart']);
+  assert.equal(twistForDay(L + 1).rules.riseIntervalMs, 5000);
+  assert.equal(twistForDay(L + 2).rules.colors, 3);
+  assert.equal(twistForDay(L + 4).rules.ver, 'r2-deepStart');
+  assert.equal(twistForDay(Math.floor(Date.UTC(2026, 11, 7) / 86_400_000)).id, 'classic');
 });
