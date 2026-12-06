@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { OnAppInstallRequest, OnAppUpgradeRequest, TriggerResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
-import { createPost } from '../core/post';
+import { createPost, ensureDemoPost } from '../core/post';
 import { runSelfTest } from '../core/selftest';
 
 export const triggers = new Hono();
@@ -12,6 +12,7 @@ triggers.post('/on-app-install', async (c) => {
     const input = await c.req.json<OnAppInstallRequest>();
     // Dev sub only (guarded inside); never fails the install.
     await runSelfTest('install').catch((error: unknown) => console.error('[SELFTEST] crashed', error));
+    await ensureDemoPost().catch((error: unknown) => console.error('[DEMO] failed', error));
 
     return c.json<TriggerResponse>(
       {
@@ -35,5 +36,6 @@ triggers.post('/on-app-install', async (c) => {
 triggers.post('/on-app-upgrade', async (c) => {
   const input = await c.req.json<OnAppUpgradeRequest>();
   await runSelfTest('upgrade').catch((error: unknown) => console.error('[SELFTEST] crashed', error));
+  await ensureDemoPost().catch((error: unknown) => console.error('[DEMO] failed', error));
   return c.json<TriggerResponse>({ status: 'success', message: `upgrade handled (trigger: ${input.type})` }, 200);
 });

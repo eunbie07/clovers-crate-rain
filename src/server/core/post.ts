@@ -1,4 +1,4 @@
-import { redis, reddit } from '@devvit/web/server';
+import { context, redis, reddit } from '@devvit/web/server';
 import type { T3 } from '@devvit/web/shared';
 import { twistForDay } from '../../shared/engine/rules';
 import { TWIST_INFO } from '../../shared/twists';
@@ -59,4 +59,38 @@ export const createDailyPost = async () => {
   });
   await createSiegeLog(post.id, index);
   return post;
+};
+
+const DEMO_SUB = 'throne_of_chains_dev';
+const DEMO_KEY = 'demo:postId';
+
+/**
+ * Dev sub only: keeps one permanent evergreen demo post for judges. Creates it when missing
+ * (or removed/deleted), stickies it best effort, and logs its permalink as `[DEMO]`.
+ */
+export const ensureDemoPost = async (): Promise<void> => {
+  if (context.subredditName !== DEMO_SUB) return;
+  let id = await redis.get(DEMO_KEY);
+  if (id) {
+    try {
+      const existing = await reddit.getPostById(id as T3);
+      if (existing.removed) id = undefined;
+    } catch {
+      id = undefined;
+    }
+  }
+  if (!id) {
+    const post = await createPost();
+    id = post.id;
+    await redis.set(DEMO_KEY, id);
+    try {
+      await post.sticky(1);
+    } catch (error) {
+      console.warn('[DEMO] sticky failed', error);
+    }
+  }
+  const bare = id.replace(/^t3_/, '');
+  console.log(
+    `[DEMO] ${JSON.stringify({ postId: id, url: `https://www.reddit.com/r/${DEMO_SUB}/comments/${bare}/` })}`
+  );
 };
