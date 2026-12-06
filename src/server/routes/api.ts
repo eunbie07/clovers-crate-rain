@@ -30,6 +30,7 @@ import {
   shareText,
   type Streak,
 } from '../../shared/social';
+import { setChampionFlair } from '../core/flair';
 import { createSiegeLog } from '../core/post';
 import {
   MAX_RUN_AGE_MS,
@@ -134,13 +135,7 @@ const crownFlair = async (d: Day, user: string): Promise<void> => {
         console.warn('flair clear failed', error);
       });
     }
-    await reddit.setUserFlair({
-      subredditName,
-      username: user,
-      text: `👑 Champion · Day ${dayNumber(d.index)}`,
-      backgroundColor: '#b3261e',
-      textColor: 'light',
-    });
+    await setChampionFlair(subredditName, user, d.index);
     await redis.set(keys.flairHolder, user);
   } catch (error) {
     console.warn('champion flair failed', error);
