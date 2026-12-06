@@ -50,18 +50,3 @@ menu.post('/selftest', async (c) => {
     return c.json<UiResponse>({ showToast: 'Self-test crashed (see logs)' }, 400);
   }
 });
-
-menu.post('/example-form', async (c) => {
-  return c.json<UiResponse>(
-    {
-      showForm: {
-        name: 'exampleForm',
-        form: {
-          title: 'Example form',
-          fields: [{ name: 'message', label: 'Message', type: 'string' }],
-        },
-      },
-    },
-    200
-  );
-});

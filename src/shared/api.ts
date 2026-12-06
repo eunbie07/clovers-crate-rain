@@ -70,6 +70,8 @@ export type SplashResponse = {
   total: number;
   playsLeft: number;
   streak: number;
+  /** Most recent throne change today (null while the House holds it). */
+  latest: { user: string; agoMs: number } | null;
 };
 
 export type RunStartResponse = {
@@ -102,6 +104,7 @@ export type SubmitResponse = {
   playsLeft: number;
   streak: number;
   bestStreak: number;
+  playersToday?: number;
 };
 
 export type ShareRequest = { runId: string };

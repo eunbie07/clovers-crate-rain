@@ -41,13 +41,6 @@
         "endpoint": "/internal/menu/daily-post-create"
       },
       {
-        "label": "Example form",
-        "description": "Show a simple form",
-        "location": "subreddit",
-        "forUserType": "moderator",
-        "endpoint": "/internal/menu/example-form"
-      },
-      {
         "label": "Run self-test",
         "description": "Throne of Chains server self-test (dev sub only)",
         "location": "subreddit",
@@ -55,9 +48,6 @@
         "endpoint": "/internal/menu/selftest"
       }
     ]
-  },
-  "forms": {
-    "exampleForm": "/internal/form/example-submit"
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install",
@@ -68,6 +58,10 @@
       "daily-post": {
         "endpoint": "/internal/scheduler/daily-post",
         "cron": "5 0 * * *"
+      },
+      "day-close": {
+        "endpoint": "/internal/scheduler/day-close",
+        "cron": "55 23 * * *"
       }
     }
   },

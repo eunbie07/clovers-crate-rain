@@ -3,7 +3,8 @@ import type { T1, T3 } from '@devvit/web/shared';
 import { twistForDay } from '../../shared/engine/rules';
 import type { Timeline } from '../../shared/engine/timeline';
 import { generateHouseTimeline } from '../../shared/gen/bot';
-import { CREATOR } from '../../shared/api';
+import { CREATOR, HOUSE_NAME } from '../../shared/api';
+import { dethroneText } from '../../shared/social';
 import { setChampionFlair } from './flair';
 import { createPost } from './post';
 import { checkSubmission, dayIndexOf, dayString, keys, seedForDay } from './throne';
@@ -154,6 +155,12 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
       ok: good.ok && !bad.ok,
       detail: { good: good.ok ? 'ok' : good.error, tampered: bad.ok ? 'ACCEPTED' : bad.error },
     };
+  });
+
+  await check('dethrone:text', async () => {
+    const text = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, prevScore: 1063, maxChain: 4 });
+    const want = 'Throne taken: Alice dethroned the House — 1,412 vs 1,063 (best chain 4)';
+    return { ok: text === want && !text.includes('u/'), detail: { text } };
   });
 
   await check('flair', async () => {

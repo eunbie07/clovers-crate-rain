@@ -1,9 +1,11 @@
 import { context, redis, reddit } from '@devvit/web/server';
-import type { T3 } from '@devvit/web/shared';
+import { isT1, type T3 } from '@devvit/web/shared';
 import { twistForDay } from '../../shared/engine/rules';
+import { validateTimeline } from '../../shared/engine/timeline';
+import { HOUSE_NAME } from '../../shared/api';
 import { TWIST_INFO } from '../../shared/twists';
-import { dayNumber, siegeLogText } from '../../shared/social';
-import { dayIndexOf, dayString, keys } from './throne';
+import { dailyTitle, finaleText, recapText, siegeLogText, type DaySummary } from '../../shared/social';
+import { dayIndexOf, dayString, keys, parseThrone, safeJson } from './throne';
 
 const THREAD_TTL_S = 30 * 86_400;
 
@@ -14,12 +16,13 @@ const THREAD_TTL_S = 30 * 86_400;
  */
 export const createSiegeLog = async (
   postId: T3,
-  dayIndex: number | null
+  dayIndex: number | null,
+  text: string = siegeLogText(dayIndex)
 ): Promise<string | null> => {
   try {
     const comment = await reddit.submitComment({
       id: postId,
-      text: siegeLogText(dayIndex),
+      text,
       runAs: 'APP',
     });
     try {
@@ -41,6 +44,29 @@ export const createSiegeLog = async (
   }
 };
 
+/**
+ * State of a day: champion, siege count and top 3. Null when nobody played (nothing worth
+ * announcing) or the house ghost was never generated.
+ */
+export const readDaySummary = async (dayIndex: number): Promise<DaySummary | null> => {
+  const d = dayString(dayIndex);
+  const { rules } = twistForDay(dayIndex);
+  const [throneRaw, totalRaw, topRaw] = await Promise.all([
+    redis.hGetAll(keys.throne(d)),
+    redis.get(keys.total(d)),
+    redis.zRange(keys.lb(d), 0, 2, { by: 'rank', reverse: true }),
+  ]);
+  const sieges = Number(totalRaw ?? 0) || 0;
+  if (sieges === 0) return null;
+  const top = topRaw.map((m) => m.member);
+  const throne = parseThrone(throneRaw, rules);
+  if (throne) return { champion: throne.user, score: throne.score, sieges, top };
+  const houseRaw = await redis.get(keys.house(d));
+  const house = houseRaw ? validateTimeline(safeJson(houseRaw), rules) : null;
+  if (!house?.ok) return null;
+  return { champion: HOUSE_NAME, score: house.timeline.final.score, sieges, top };
+};
+
 /** Evergreen post (always plays the current UTC day). */
 export const createPost = async () => {
   const post = await reddit.submitCustomPost({
@@ -50,15 +76,54 @@ export const createPost = async () => {
   return post;
 };
 
-/** Daily post titled with today's day number and twist. */
+/**
+ * Daily post: the title names today's twist and yesterday's champion; the sticky Siege Log opens
+ * with a twist discussion prompt and yesterday's recap.
+ */
 export const createDailyPost = async () => {
   const index = dayIndexOf(Date.now());
   const twist = TWIST_INFO[twistForDay(index).id];
+  let yesterday: DaySummary | null = null;
+  try {
+    yesterday = await readDaySummary(index - 1);
+  } catch (error) {
+    console.warn('recap read failed', error);
+  }
   const post = await reddit.submitCustomPost({
-    title: `Throne of Chains — Day ${dayNumber(index)} (${dayString(index)}): ${twist.name}`,
+    title: dailyTitle(index, twist.name, yesterday?.champion ?? null),
   });
-  await createSiegeLog(post.id, index);
+  await createSiegeLog(
+    post.id,
+    index,
+    siegeLogText(index, { twist, recap: yesterday ? recapText(yesterday) : null })
+  );
   return post;
+};
+
+const CLOSED_TTL_MS = 7 * 86_400_000;
+
+/**
+ * End-of-day finale (scheduler, 23:55 UTC): one app reply under the day's Siege Log with the final
+ * champion, top 3 and siege count. Once per day; skipped when there is no thread or nobody played.
+ */
+export const postDayClose = async (dayIndex: number): Promise<string | null> => {
+  const d = dayString(dayIndex);
+  const threadId = await redis.get(keys.dayThread(d));
+  if (!isT1(threadId)) return null;
+  const summary = await readDaySummary(dayIndex);
+  if (!summary) return null;
+  const claimed = await redis.set(keys.closed(d), '1', {
+    nx: true,
+    expiration: new Date(Date.now() + CLOSED_TTL_MS),
+  });
+  if (!claimed) return null;
+  try {
+    const reply = await reddit.submitComment({ id: threadId, text: finaleText(dayIndex, summary), runAs: 'APP' });
+    return reply.id;
+  } catch (error) {
+    await redis.del(keys.closed(d));
+    throw error;
+  }
 };
 
 const DEMO_SUB = 'throne_of_chains_dev';

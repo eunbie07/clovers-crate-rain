@@ -1,16 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { HOUSE_NAME } from './api.ts';
 import {
+  DETHRONE_FREE_PER_DAY,
+  DETHRONE_THROTTLE_MS,
   LAUNCH_DAY_INDEX,
+  MAX_TITLE,
+  agoText,
+  dailyTitle,
   dayNumber,
+  dethroneText,
   encodeStreak,
+  finaleText,
   formatCountdown,
+  latestLine,
   liveStreak,
   msUntilNextUtcDay,
   nextStreak,
   parseStreak,
+  recapText,
   shareText,
+  shouldAnnounceDethrone,
   siegeLogText,
+  splashHeadline,
 } from './social.ts';
 
 const D = LAUNCH_DAY_INDEX + 11; // Day 12
@@ -63,21 +75,84 @@ void test('streak hash round-trips and rejects junk', () => {
   assert.deepEqual(parseStreak({ last: String(D), count: '4', best: '2' }), { last: D, count: 4, best: 4 });
 });
 
-void test('shareText is a short spoiler-free line', () => {
+const emojiCount = (s: string): number => (s.match(/\p{Extended_Pictographic}/gu) ?? []).length;
+
+void test('shareText names the opponent and covers wins and losses', () => {
+  const base = { dayIndex: D, endT: 45_000 };
   assert.equal(
-    shareText({ dayIndex: D, score: 2340, maxChain: 5, result: 'took_throne' }),
-    '🏰 Day 12 · 2,340 pts · best chain 5 · took the throne 👑'
+    shareText({ ...base, score: 2340, maxChain: 5, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1063 } }),
+    "🏰 Day 12 · 2,340 pts · best chain 5 · beat the House's 1,063 and took the throne"
   );
   assert.equal(
-    shareText({ dayIndex: D, score: 870, maxChain: 2, result: 'defended' }),
-    '🏰 Day 12 · 870 pts · best chain 2 · the champion held 🛡️'
+    shareText({ ...base, score: 870, maxChain: 2, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
+    "🏰 Day 12 · 870 pts · best chain 2 · fell to Alice's 1,412"
   );
-  assert.match(shareText({ dayIndex: D, score: 0, maxChain: 0, result: 'lost' }), /walls breached/);
+  assert.equal(
+    shareText({ ...base, score: 1500, maxChain: 3, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
+    "🏰 Day 12 · 1,500 pts · best chain 3 · beat Alice's 1,412 but the throne had moved on"
+  );
+  const lost = shareText({ dayIndex: D, endT: 36_200, score: 300, maxChain: 1, result: 'lost', opponent: { name: 'Bob', score: 900 } });
+  assert.equal(lost, "🏰 Day 12 · 300 pts · best chain 1 · walls breached at 36s vs Bob's 900 — rematch tomorrow");
+  assert.equal(emojiCount(lost), 1);
+  assert.doesNotMatch(lost, /u\//);
+});
+
+void test('dethroneText: plain names, House label, formatted scores', () => {
+  assert.equal(
+    dethroneText({ user: 'Alice', prev: 'Bob', score: 1412, prevScore: 1063, maxChain: 4 }),
+    'Throne taken: Alice dethroned Bob — 1,412 vs 1,063 (best chain 4)'
+  );
+  const house = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, prevScore: 1063, maxChain: 4 });
+  assert.match(house, /dethroned the House/);
+  assert.doesNotMatch(house, /u\//);
+});
+
+void test('shouldAnnounceDethrone: first 5 per day always, then at most one per hour', () => {
+  const now = 10_000_000;
+  for (let n = 1; n <= DETHRONE_FREE_PER_DAY; n++) assert.equal(shouldAnnounceDethrone(n, now - 1, now), true);
+  assert.equal(shouldAnnounceDethrone(6, now - 60_000, now), false);
+  assert.equal(shouldAnnounceDethrone(6, now - DETHRONE_THROTTLE_MS, now), true);
+  assert.equal(shouldAnnounceDethrone(9, null, now), true);
+});
+
+void test('recap / finale text', () => {
+  const s = { champion: 'Alice', score: 1412, sieges: 37, top: ['Alice', 'Bob', 'Cara'] };
+  assert.equal(recapText(s), 'Yesterday: Alice held the throne with 1,412 — 37 sieges. Top: Alice, Bob, Cara.');
+  assert.equal(
+    recapText({ champion: HOUSE_NAME, score: 1063, sieges: 1, top: [] }),
+    'Yesterday: the House held the throne with 1,063 — 1 siege.'
+  );
+  assert.match(finaleText(D, s), /^Day 12 is over: Alice holds the throne with 1,412 after 37 sieges\. Top: Alice, Bob, Cara\./);
+});
+
+void test('dailyTitle names yesterday\'s human champion and stays under the title limit', () => {
+  assert.equal(dailyTitle(D, 'Heavy Boulders', 'Alice'), 'Throne of Chains — Day 12: Heavy Boulders · defend or dethrone Alice');
+  assert.equal(dailyTitle(D, 'Heavy Boulders', HOUSE_NAME), 'Throne of Chains — Day 12: Heavy Boulders');
+  assert.equal(dailyTitle(D, 'Heavy Boulders', null), 'Throne of Chains — Day 12: Heavy Boulders');
+  assert.ok(dailyTitle(D, 'Heavy Boulders', 'x'.repeat(400)).length <= MAX_TITLE);
 });
 
 void test('siegeLogText names the day for daily posts only', () => {
   assert.match(siegeLogText(D), /Siege Log for Day 12/);
   assert.doesNotMatch(siegeLogText(null), /Day \d/);
+});
+
+void test('siegeLogText adds a twist prompt and recap with at most one emoji', () => {
+  const t = siegeLogText(D, {
+    twist: { name: 'Heavy Boulders', blurb: 'Every volley hurls one extra stone.' },
+    recap: 'Yesterday: Alice held the throne with 1,412 — 37 sieges.',
+  });
+  assert.match(t, /Today's twist: Heavy Boulders — every volley hurls one extra stone\. How are you handling it\?/);
+  assert.match(t, /Yesterday: Alice/);
+  assert.equal(emojiCount(t), 1);
+});
+
+void test('splash headline and latest line', () => {
+  assert.equal(splashHeadline({ username: 'Alice', score: 1412 }), "Beat Alice's 1,412 in 45 seconds");
+  assert.equal(splashHeadline({ username: HOUSE_NAME, score: 1063 }), "Beat the House's 1,063 in 45 seconds");
+  assert.equal(latestLine('Alice', 12 * 60_000 + 5_000), 'Latest: Alice took the throne 12m ago');
+  assert.equal(agoText(-5), 'just now');
+  assert.equal(agoText(3 * 3_600_000 + 1), '3h ago');
 });
 
 void test('countdown to next UTC midnight', () => {

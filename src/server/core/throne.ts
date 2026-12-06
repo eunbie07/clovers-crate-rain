@@ -29,6 +29,10 @@ export const keys = {
   dayThread: (d: string) => `day:${d}:thread`,
   /** Stickied Siege Log comment of any game post (score replies go here). */
   postThread: (postId: string) => `post:${postId}:thread`,
+  /** Dethrone-reply throttle: hash { n: throne changes today, last: ms of last reply }. */
+  dethrone: (d: string) => `day:${d}:dethrone`,
+  /** Set once the day-close finale reply has been posted. */
+  closed: (d: string) => `day:${d}:closed`,
   streak: (user: string) => `user:${user}:streak`,
   subscribed: (user: string) => `user:${user}:sub`,
   /** Username currently wearing the app-set champion flair. */

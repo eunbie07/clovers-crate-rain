@@ -22,12 +22,14 @@ import {
 } from '../../shared/api';
 import {
   dayNumber,
+  dethroneText,
   encodeStreak,
   isSubmitResult,
   liveStreak,
   nextStreak,
   parseStreak,
   shareText,
+  shouldAnnounceDethrone,
   type Streak,
 } from '../../shared/social';
 import { setChampionFlair } from '../core/flair';
@@ -142,14 +144,41 @@ const crownFlair = async (d: Day, user: string): Promise<void> => {
   }
 };
 
+/**
+ * Best effort app reply under the Siege Log when the throne changes hands. First
+ * DETHRONE_FREE_PER_DAY per day individually, then at most one per hour. Never throws.
+ */
+const announceDethrone = async (
+  d: Day,
+  text: string
+): Promise<void> => {
+  try {
+    const threadId = await getThreadId(d);
+    if (!isT1(threadId)) return;
+    const key = keys.dethrone(d.str);
+    const n = await redis.hIncrBy(key, 'n', 1);
+    if (n === 1) await redis.expire(key, DAY_TTL_S);
+    const last = Number(await redis.hGet(key, 'last'));
+    const now = Date.now();
+    if (!shouldAnnounceDethrone(n, Number.isFinite(last) && last > 0 ? last : null, now)) return;
+    await redis.hSet(key, { last: String(now) });
+    await reddit.submitComment({ id: threadId, text, runAs: 'APP' });
+  } catch (error) {
+    console.warn('dethrone reply failed', error);
+  }
+};
+
 api.get('/splash', async (c) => {
   try {
-    const d = dayFor(dayIndexOf(Date.now()));
-    const [username, throne, total] = await Promise.all([
+    const now = Date.now();
+    const d = dayFor(dayIndexOf(now));
+    const [username, throne, total, logRaw] = await Promise.all([
       reddit.getCurrentUsername(),
       getThrone(d),
       getTotal(d),
+      redis.zRange(keys.log(d.str), 0, 0, { by: 'rank', reverse: true }),
     ]);
+    const last = logRaw[0] ? parseLogEntry(logRaw[0].member) : null;
     const champion = throne
       ? { username: throne.user, score: throne.score }
       : { username: HOUSE_NAME, score: (await getHouse(d)).final.score };
@@ -163,6 +192,7 @@ api.get('/splash', async (c) => {
       total,
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
       streak: liveStreak(streak, d.index),
+      latest: last ? { user: last.user, agoMs: Math.max(0, now - last.at) } : null,
     });
   } catch (error) {
     console.error('splash failed', error);
@@ -244,16 +274,17 @@ api.post('/run/start', async (c) => {
     const ver = throne ? throne.ver : 0;
     const runId = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
     const startedAt = Date.now();
-    await redis.hSet(
-      keys.run(runId),
-      encodeRun({
+    await redis.hSet(keys.run(runId), {
+      ...encodeRun({
         user: username,
         dayIndex: d.index,
         opponentVer: ver,
         opponentScore: opponent.final.score,
         startedAt,
-      })
-    );
+      }),
+      // Plain name of the ghost fought, for the share line.
+      opp: throne ? throne.user : HOUSE_NAME,
+    });
     await redis.expire(keys.run(runId), RUN_TTL_S);
     return c.json<RunStartResponse>({
       type: 'runStart',
@@ -270,7 +301,8 @@ api.post('/run/start', async (c) => {
   }
 });
 
-type TakeResult = { took: boolean; champion: Champion };
+/** `prev` = the champion dethroned (only when `took`). */
+type TakeResult = { took: boolean; champion: Champion; prev?: Champion };
 
 /** Optimistic CAS on the throne hash: watch → read → decide → multi/exec, retried on conflict. */
 const contestThrone = async (
@@ -334,6 +366,7 @@ const contestThrone = async (
       return {
         took: true,
         champion: { username: user, score: next.score, ver: next.ver },
+        prev: curChamp,
       };
   }
   // Persistent contention: report whoever holds it now; the score is still on the leaderboard.
@@ -391,11 +424,18 @@ api.post('/run/submit', async (c) => {
       await redis.expire(lbKey, DAY_TTL_S);
     }
     const house = await getHouse(d);
-    const { took, champion } = await contestThrone(d, username, tl, house);
-    if (took) await crownFlair(d, username);
+    const { took, champion, prev } = await contestThrone(d, username, tl, house);
     const ko = tl.final.reason === 'KO';
     const result = took ? 'took_throne' : ko ? 'lost' : 'defended';
     const maxChain = tl.events.reduce((m, e) => Math.max(m, e.chain), 0);
+    if (took) {
+      await crownFlair(d, username);
+      if (prev)
+        await announceDethrone(
+          d,
+          dethroneText({ user: username, prev: prev.username, score, prevScore: prev.score, maxChain })
+        );
+    }
     // Community extras never fail a recorded siege.
     let streak: Streak | null = null;
     try {
@@ -403,6 +443,7 @@ api.post('/run/submit', async (c) => {
       await redis.hSet(keys.run(runId), {
         score: String(score),
         maxChain: String(maxChain),
+        endT: String(tl.final.endT),
         result,
       });
       const totalKey = keys.total(d.str);
@@ -429,6 +470,7 @@ api.post('/run/submit', async (c) => {
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
       streak: liveStreak(streak, dayIndexOf(now)),
       bestStreak: streak?.best ?? 0,
+      playersToday: card,
     });
   } catch (error) {
     console.error('run/submit failed', error);
@@ -496,11 +538,14 @@ api.post('/share', async (c) => {
   try {
     const threadId = await ensureThread(dayFor(run.dayIndex));
     if (!isT1(threadId)) throw new Error('no siege log thread');
+    const endT = Number(h.endT);
     const text = shareText({
       dayIndex: run.dayIndex,
       score,
       maxChain: Number.isInteger(maxChain) ? maxChain : 0,
       result: h.result,
+      opponent: { name: h.opp || HOUSE_NAME, score: run.opponentScore },
+      endT: Number.isFinite(endT) ? endT : 0,
     });
     await reddit.submitComment({ id: threadId, text, runAs: 'USER' });
     return c.json<ShareResponse>({ type: 'share', text });
