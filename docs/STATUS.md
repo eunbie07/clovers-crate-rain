@@ -1,25 +1,30 @@
-# 진행 상황 (핸드오프) — 2026-12-05 23:25 KST
+# 진행 상황 (핸드오프) — 2026-12-07 08:40 KST
+
+마감 12/9(수) 11:00 KST, 내부 제출 목표 12/9 03:00. Devpost: https://redditgameofday2026.devpost.com/
 
 ## 끝난 것
-- 대회 규정: `docs/hackathon/RULES_CHECKLIST.md` (마감 12/9(수) 11:00 KST, 내부 제출 12/9 03:00)
-- 계획 v2 + 2회 비판 검토: `docs/PLAN.md`, `docs/reviews/R1_SYNTHESIS.md`, `R2_SYNTHESIS.md`
-- 테마: **성 공방전** (PLAN §6). 앱 `throne-of-chains`
-- 밸런스 시뮬: `tools/balance-sim/`
-- Devvit 조사: `docs/DEVVIT_NOTES.md`, 문서 사본 `docs/vendor/devvit-docs/`
-- **업로드 완료 (v0.0.1)**: https://developers.reddit.com/apps/throne-of-chains , 테스트 서브 https://www.reddit.com/r/throne_of_chains_dev (설치 시 템플릿 데모 포스트 자동 생성)
-- **엔진 완료 (commit 07c0def)**: `src/shared/engine/{board,rules,timeline,game}.ts`, `src/shared/gen/{rng,openings,bot}.ts`, 테스트 20/20. tsc/lint/build 통과
-  - API: `createGame(rules, seed, {opponent?})`, `applyInput(s,col,t)`, `advance(s,t)` → events(drop,buffered,reject,pop,resolveEnd,rise,attackIncoming,stonesBlocked,stonesLand,ko,end), `getTimeline`, `validateTimeline(unknown, rules)`, `attacksFromTimeline`, `rulesForTwist`, `twistForDay`, `pickOpening`, `generateHouseTimeline(rules, seed)`
-  - 셀: `EMPTY=-1`, `STONE=-2`, row 0 = 바닥
+- D0: 규정(`docs/hackathon/RULES_CHECKLIST.md`), 계획 v2(`docs/PLAN.md`), 엔진(07c0def), 폰 인프라 게이트 통과
+- D1 (be73d78): Phaser 게임 씬 `src/client/scenes/Play.ts`, 절차적 아트 `textures.ts`, 사운드 `audio.ts`, 시작/결과 카드
+- D2 (81e6224): `/api/today`, `/api/run/start`, `/api/run/submit`(validateTimeline+위조검사+왕좌 CAS), `/api/log`, 데일리 크론(`5 0 * * *`) + 모드 메뉴 "Create today's post"
+- 하우스 봇 강화 (dd67f0e): 판당 공격 ~4.7회, 근사 인간 승률 59–72%, KO 0. 평가 스크립트 `tools/house-bot-eval.ts`
+- D3 (efdd9f2): 고정 Siege Log 댓글, 유저 명의 결과 공유(`/api/share`), 챔피언 플레어, 연속 기록, 서브 구독(`/api/subscribe`), 시작/결과 카드 필수정보, 스플래시 통계(`/api/splash`). Day #1 = 2026-12-07 (`src/shared/social.ts`)
+- **업로드 & 테스트 서브 설치: v0.0.4** (r/throne_of_chains_dev). CLI로 직접 가능: `npx devvit upload` 후 `npx devvit install throne_of_chains_dev`
+- 로컬 헤드리스 플레이 확인: 시작→힌트 3연쇄→바위 경고/낙하→KO→결과 카드 정상
 
 ## 환경 메모
-- Node: `export NVM_DIR=$HOME/.nvm; . $NVM_DIR/nvm.sh; nvm use` (nvm.sh가 exit 3 반환 → `&&`로 잇지 말 것)
-- 업로드: `npx devvit upload` (대화형 질문은 별도 터미널에서). 개발자 계정 설정 완료
-- Codex CLI 한도 소진 → 리뷰는 Claude 서브에이전트/Gemini(`agy --model gemini-4-neon-high --print=...`)
+- Node: `export NVM_DIR=$HOME/.nvm; . $NVM_DIR/nvm.sh; nvm use` (exit 3 → `;`로 연결)
+- Reddit은 헤드리스 브라우저를 네트워크 보안 차단 → Reddit 내부 확인은 사람이 폰으로
+- 로컬 미리보기: `cd dist/client; python3 -m http.server 8765` → /game.html (서버 없으면 오프라인 모드)
+- rm은 훅으로 차단 → 템플릿 잔재(`src/client/scenes/{Boot,Game,GameOver,MainMenu,Preloader}.ts`, `public/snoo.png`, `public/assets/*`)는 사용자가 삭제
+- Codex 한도 소진 → 리뷰는 Claude 서브에이전트/Gemini(`agy`)
 
-## 대기 중
-- ✅ D0 게이트 통과 (23:40): 폰 Reddit 앱에서 인라인 스플래시(유저명 표시) → Start → 확장 모드 데모 정상. 확장 모드는 거의 전체화면
+## Reddit 실기기에서 아직 확인 안 된 것 (사용자 필요)
+- 새 포스트 생성(메뉴 "Create today's post") 후 게임/서버 동작, 왕좌 획득
+- 고정 댓글 sticky, 플레어 설정 권한, runAs USER 공유(승인 전엔 앱 계정으로 올라갈 수 있음), 구독
+- 크론 타임존
 
-## 다음 할 일 (PLAN §8)
-1. (D1) 클라이언트: Phaser 게임 씬 — 6×10 렌더(성 테마, 방패/검/왕관/보석 색+모양), 열 탭 입력, engine events 애니메이션 큐, 줄다리기 바, 바위 대기열/카운트다운, 결과 카드. 스플래시(인라인) 경량화
-2. (D2) 서버: /api/today(날짜·변주·챔피언·하우스 타임라인 캐시), /api/run/start, /api/run/submit(validateTimeline + 왕좌 CAS), Throne Log zset, 하루 3판
-3. 봇 약점: 오프닝 이후 연쇄 거의 없음 → 공격이 판 초반 1회뿐. D2에 봇 강화/공격 빈도 조정
+## 다음 할 일
+1. 디자인 다듬기: 판을 화면에 더 크게(위아래 빈 공간), KO 직전 경고, 스플래시 색 네모 → 문장 아이콘
+2. 실기기 피드백 반영
+3. README(필수, 템플릿 그대로면 거절), 스크린샷, 1분 미만 영상, Devpost 영문 설명, 피드백 설문
+4. 데모 포스트 = 상시 포스트 링크 (심사 기간 12/16까지 유지)
