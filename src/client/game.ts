@@ -1,5 +1,10 @@
 import * as Phaser from 'phaser';
-import { canRunAsUser, showToast } from '@devvit/web/client';
+import {
+  canRunAsUser,
+  exitExpandedMode,
+  getWebViewMode,
+  showToast,
+} from '@devvit/web/client';
 import {
   loadLog,
   loadToday,
@@ -412,6 +417,24 @@ const boot = async (): Promise<void> => {
   againBtn.addEventListener('click', () => void run('result'));
   shareBtn.addEventListener('click', (e) => void onShare(e));
   joinBtn.addEventListener('click', () => void onJoin());
+  // "Back to feed" only makes sense in the real expanded webview, not offline/local preview.
+  let expanded: boolean;
+  try {
+    expanded = getWebViewMode() === 'expanded';
+  } catch {
+    expanded = false;
+  }
+  for (const id of ['feed-btn-start', 'feed-btn-result']) {
+    const btn = el(id);
+    btn.classList.toggle('hidden', !expanded);
+    btn.addEventListener('click', (e) => {
+      try {
+        exitExpandedMode(e);
+      } catch (err) {
+        console.error('Could not exit expanded mode:', err);
+      }
+    });
+  }
   updateStart();
   updateAgain();
   updateSocial();
