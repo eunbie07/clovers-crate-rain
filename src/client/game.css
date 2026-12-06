@@ -214,3 +214,123 @@ body {
   padding-left: 0;
   list-style: none;
 }
+
+/* ---------------------------------------------------------------- start / result essentials */
+
+.stats3 {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.stats3 div {
+  padding: 6px 4px;
+  min-width: 0;
+}
+
+.stats3 dt {
+  font-size: 11px;
+  letter-spacing: 0.3px;
+}
+
+.stats3 dd {
+  font-size: 20px;
+}
+
+.stats dd.name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 14px;
+  line-height: 1.2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.stats dd.note {
+  margin: 0;
+  font-size: 12px;
+  font-weight: normal;
+  color: #5c4830;
+}
+
+.stats dd.note:empty {
+  display: none;
+}
+
+.card .twist {
+  margin-bottom: 12px;
+}
+
+.card .howto {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+.credit {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: #5c4830;
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.btn-alt {
+  padding: 10px 12px;
+  background: #efe0bd;
+  border: 2px solid #5a5148;
+  box-shadow: inset 0 -3px 0 #c9b083;
+  color: #3a2a1a;
+  font-size: 15px;
+}
+
+.btn-alt:active:not(:disabled) {
+  box-shadow: inset 0 -1px 0 #c9b083;
+}
+
+.btn-alt.hidden {
+  display: none;
+}
+
+.btn:focus-visible {
+  outline: 3px solid #e5b22a;
+  outline-offset: 2px;
+}
+
+details.log {
+  margin-top: 12px;
+  text-align: left;
+}
+
+details.log.hidden {
+  display: none;
+}
+
+details.log summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: bold;
+  color: #6b5639;
+  padding: 4px 0;
+}
+
+details.log .board {
+  margin: 6px 0 0;
+}
+
+@media (max-height: 700px) {
+  .card {
+    padding: 16px 16px 14px;
+  }
+  .card h1 {
+    font-size: 26px;
+  }
+  .card .howto {
+    display: none;
+  }
+}

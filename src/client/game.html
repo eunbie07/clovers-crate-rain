@@ -21,20 +21,35 @@
             ><span class="crest c3"></span>
           </div>
           <h1>Throne of Chains</h1>
-          <p class="sub" id="start-day">Today's siege</p>
+          <p class="sub">Chain-pop gems to out-siege today's champion</p>
           <div class="twist">
-            <strong id="twist-name">Classic Siege</strong>
+            <strong><span id="start-day">Today</span> · <span id="twist-name">Classic Siege</span></strong>
             <span id="twist-blurb"></span>
           </div>
-          <p class="throne-line" id="start-throne"></p>
+          <dl class="stats stats3">
+            <div>
+              <dt>Champion</dt>
+              <dd class="name" id="s-champ">—</dd>
+              <dd class="note" id="s-champ-score"></dd>
+            </div>
+            <div>
+              <dt>Sieges today</dt>
+              <dd id="s-total">—</dd>
+            </div>
+            <div>
+              <dt>Your streak</dt>
+              <dd id="s-streak">—</dd>
+              <dd class="note" id="s-best"></dd>
+            </div>
+          </dl>
           <ul class="howto">
             <li>Tap a column to drop the next crest.</li>
             <li>Join 3 of a kind to pop them. Falls can chain!</li>
-            <li>Out-score the champion in 45 seconds. Pop crests to smash their boulders.</li>
+            <li>Out-score the champion in 45s. Pops smash their boulders.</li>
           </ul>
-          <div id="start-board" class="board hidden"></div>
           <button id="start-btn" class="btn" disabled>Siege the Throne</button>
           <p class="msg hidden" id="start-msg"></p>
+          <p class="credit" id="credit"></p>
         </div>
       </section>
 
@@ -42,9 +57,9 @@
         <div class="card">
           <h1 id="result-title">You took the throne!</h1>
           <p class="sub" id="result-sub"></p>
-          <dl class="stats">
+          <dl class="stats stats3">
             <div>
-              <dt>Score</dt>
+              <dt>Your score</dt>
               <dd id="r-score">0</dd>
             </div>
             <div>
@@ -56,14 +71,29 @@
               <dd id="r-chain">0</dd>
             </div>
             <div>
+              <dt>Rank today</dt>
+              <dd id="r-rank">—</dd>
+            </div>
+            <div>
+              <dt>Streak</dt>
+              <dd id="r-streak">—</dd>
+            </div>
+            <div>
               <dt>Stones smashed</dt>
               <dd id="r-blocked">0</dd>
             </div>
           </dl>
           <p class="throne-line hidden" id="result-server"></p>
-          <div id="result-board" class="board hidden"></div>
           <button id="again-btn" class="btn">Play again</button>
+          <div class="actions">
+            <button id="share-btn" class="btn btn-alt hidden" type="button">Share to the Siege Log</button>
+            <button id="join-btn" class="btn btn-alt hidden" type="button">Join r/sub</button>
+          </div>
           <p class="msg hidden" id="result-msg"></p>
+          <details class="log hidden" id="result-log">
+            <summary>Throne Log &amp; today's top 10</summary>
+            <div id="result-board" class="board"></div>
+          </details>
         </div>
       </section>
     </div>

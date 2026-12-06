@@ -1,5 +1,6 @@
 import { Hono, type Context } from 'hono';
-import { redis, reddit } from '@devvit/web/server';
+import { context, redis, reddit } from '@devvit/web/server';
+import { isT1, isT3 } from '@devvit/web/shared';
 import { twistForDay, type Rules } from '../../shared/engine/rules';
 import { validateTimeline, type Timeline } from '../../shared/engine/timeline';
 import { generateHouseTimeline } from '../../shared/gen/bot';
@@ -13,9 +14,23 @@ import {
   type LogEntry,
   type LogResponse,
   type RunStartResponse,
+  type ShareResponse,
+  type SplashResponse,
   type SubmitResponse,
+  type SubscribeResponse,
   type TodayResponse,
 } from '../../shared/api';
+import {
+  dayNumber,
+  encodeStreak,
+  isSubmitResult,
+  liveStreak,
+  nextStreak,
+  parseStreak,
+  shareText,
+  type Streak,
+} from '../../shared/social';
+import { createSiegeLog } from '../core/post';
 import {
   MAX_RUN_AGE_MS,
   checkSubmission,
@@ -95,15 +110,88 @@ const houseChampion = (house: Timeline): Champion => ({
   ver: 0,
 });
 
+const getStreak = async (user: string): Promise<Streak | null> =>
+  parseStreak(await redis.hGetAll(keys.streak(user)));
+
+const getTotal = async (d: Day): Promise<number> =>
+  Number((await redis.get(keys.total(d.str))) ?? 0) || 0;
+
+/** Siege Log comment for the current post (falls back to the daily post's thread). */
+const getThreadId = async (d: Day): Promise<string | null> => {
+  const postId = context.postId;
+  const own = postId ? await redis.get(keys.postThread(postId)) : undefined;
+  return own ?? (await redis.get(keys.dayThread(d.str))) ?? null;
+};
+
+/** Best effort: give the new champion the 👑 flair and clear it from the previous holder. */
+const crownFlair = async (d: Day, user: string): Promise<void> => {
+  const subredditName = context.subredditName;
+  if (!subredditName) return;
+  try {
+    const prev = await redis.get(keys.flairHolder);
+    if (prev && prev !== user) {
+      await reddit.removeUserFlair(subredditName, prev).catch((error: unknown) => {
+        console.warn('flair clear failed', error);
+      });
+    }
+    await reddit.setUserFlair({
+      subredditName,
+      username: user,
+      text: `👑 Champion · Day ${dayNumber(d.index)}`,
+      backgroundColor: '#b3261e',
+      textColor: 'light',
+    });
+    await redis.set(keys.flairHolder, user);
+  } catch (error) {
+    console.warn('champion flair failed', error);
+  }
+};
+
+api.get('/splash', async (c) => {
+  try {
+    const d = dayFor(dayIndexOf(Date.now()));
+    const [username, throne, total] = await Promise.all([
+      reddit.getCurrentUsername(),
+      getThrone(d),
+      getTotal(d),
+    ]);
+    const champion = throne
+      ? { username: throne.user, score: throne.score }
+      : { username: HOUSE_NAME, score: (await getHouse(d)).final.score };
+    const [used, streak] = username
+      ? await Promise.all([playsUsed(d, username), getStreak(username)])
+      : [0, null];
+    return c.json<SplashResponse>({
+      type: 'splash',
+      dayNumber: dayNumber(d.index),
+      champion,
+      total,
+      playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
+      streak: liveStreak(streak, d.index),
+    });
+  } catch (error) {
+    console.error('splash failed', error);
+    return fail(c, 500, 'bad_request', 'Could not load the throne');
+  }
+});
+
 api.get('/today', async (c) => {
   try {
     const d = dayFor(dayIndexOf(Date.now()));
-    const [username, throne] = await Promise.all([
+    const [username, throne, total, threadId] = await Promise.all([
       reddit.getCurrentUsername(),
       getThrone(d),
+      getTotal(d),
+      getThreadId(d),
     ]);
     const house = throne ? null : await getHouse(d);
-    const used = username ? await playsUsed(d, username) : 0;
+    const [used, streak, subscribed] = username
+      ? await Promise.all([
+          playsUsed(d, username),
+          getStreak(username),
+          redis.get(keys.subscribed(username)),
+        ])
+      : [0, null, undefined];
     return c.json<TodayResponse>({
       type: 'today',
       day: d.str,
@@ -122,6 +210,13 @@ api.get('/today', async (c) => {
       house,
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
       username: username ?? null,
+      dayNumber: dayNumber(d.index),
+      total,
+      streak: liveStreak(streak, d.index),
+      bestStreak: streak?.best ?? 0,
+      threadId,
+      subreddit: context.subredditName ?? null,
+      subscribed: subscribed !== undefined && subscribed !== null,
     });
   } catch (error) {
     console.error('today failed', error);
@@ -302,21 +397,43 @@ api.post('/run/submit', async (c) => {
     }
     const house = await getHouse(d);
     const { took, champion } = await contestThrone(d, username, tl, house);
+    if (took) await crownFlair(d, username);
+    const ko = tl.final.reason === 'KO';
+    const result = took ? 'took_throne' : ko ? 'lost' : 'defended';
+    const maxChain = tl.events.reduce((m, e) => Math.max(m, e.chain), 0);
+    // Community extras never fail a recorded siege.
+    let streak: Streak | null = null;
+    try {
+      // Remembered on the run so "Share to the Siege Log" can only post what the server recorded.
+      await redis.hSet(keys.run(runId), {
+        score: String(score),
+        maxChain: String(maxChain),
+        result,
+      });
+      const totalKey = keys.total(d.str);
+      if ((await redis.incrBy(totalKey, 1)) === 1)
+        await redis.expire(totalKey, DAY_TTL_S);
+      streak = nextStreak(await getStreak(username), d.index);
+      await redis.hSet(keys.streak(username), encodeStreak(streak));
+    } catch (error) {
+      console.warn('submit extras failed', error);
+    }
     const [idx, card, used] = await Promise.all([
       redis.zRank(lbKey, username),
       redis.zCard(lbKey),
       playsUsed(dayFor(dayIndexOf(now)), username),
     ]);
-    const ko = tl.final.reason === 'KO';
     return c.json<SubmitResponse>({
       type: 'submit',
-      result: took ? 'took_throne' : ko ? 'lost' : 'defended',
+      result,
       beatOpponent: !ko && score > run.opponentScore,
       yourScore: score,
       throneScore: champion.score,
       rank: rankFrom(idx, card),
       champion,
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
+      streak: liveStreak(streak, dayIndexOf(now)),
+      bestStreak: streak?.best ?? 0,
     });
   } catch (error) {
     console.error('run/submit failed', error);
@@ -342,5 +459,73 @@ api.get('/log', async (c) => {
   } catch (error) {
     console.error('log failed', error);
     return fail(c, 500, 'bad_request', 'Could not load the log');
+  }
+});
+
+/** Siege Log for this post, creating it on first use (older posts predate the sticky thread). */
+const ensureThread = async (d: Day): Promise<string | null> => {
+  const existing = await getThreadId(d);
+  if (existing) return existing;
+  const postId = context.postId;
+  if (!isT3(postId)) return null;
+  const lock = `${keys.postThread(postId)}:lock`;
+  if ((await redis.hSetNX(lock, 'by', 'share')) !== 1) return null;
+  await redis.expire(lock, 60);
+  return createSiegeLog(postId, null);
+};
+
+// "Share to the Siege Log": explicit button click only. Posts as the user, as a reply to the one
+// stickied app comment, with the server-recorded result of one of the user's own runs. Once per run.
+api.post('/share', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return fail(c, 401, 'unauthenticated', 'Log in to share');
+  const body = safeJson(await c.req.text());
+  const runId =
+    typeof body === 'object' && body !== null && 'runId' in body
+      ? body.runId
+      : undefined;
+  if (typeof runId !== 'string' || !/^[a-z0-9]{6,32}$/.test(runId))
+    return fail(c, 400, 'bad_request', 'Bad runId');
+
+  const h = await redis.hGetAll(keys.run(runId));
+  const run = parseRun(h);
+  if (!run || run.user !== username)
+    return fail(c, 404, 'not_found', 'Run not found');
+  const score = Number(h.score);
+  const maxChain = Number(h.maxChain);
+  if (!run.submitted || !isSubmitResult(h.result) || !Number.isInteger(score))
+    return fail(c, 409, 'conflict', 'Finish the siege first');
+  if ((await redis.hSetNX(keys.run(runId), 'shared', '1')) !== 1)
+    return fail(c, 409, 'conflict', 'Already shared');
+
+  try {
+    const threadId = await ensureThread(dayFor(run.dayIndex));
+    if (!isT1(threadId)) throw new Error('no siege log thread');
+    const text = shareText({
+      dayIndex: run.dayIndex,
+      score,
+      maxChain: Number.isInteger(maxChain) ? maxChain : 0,
+      result: h.result,
+    });
+    await reddit.submitComment({ id: threadId, text, runAs: 'USER' });
+    return c.json<ShareResponse>({ type: 'share', text });
+  } catch (error) {
+    console.error('share failed', error);
+    await redis.hDel(keys.run(runId), ['shared']);
+    return fail(c, 500, 'unavailable', 'Could not post to the Siege Log');
+  }
+});
+
+// "Join r/sub": explicit button click only; never combined with another action.
+api.post('/subscribe', async (c) => {
+  const username = await reddit.getCurrentUsername();
+  if (!username) return fail(c, 401, 'unauthenticated', 'Log in to join');
+  try {
+    await reddit.subscribeToCurrentSubreddit();
+    await redis.set(keys.subscribed(username), '1');
+    return c.json<SubscribeResponse>({ type: 'subscribe' });
+  } catch (error) {
+    console.error('subscribe failed', error);
+    return fail(c, 500, 'unavailable', 'Could not join right now');
   }
 });

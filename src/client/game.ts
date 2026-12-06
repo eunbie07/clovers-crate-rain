@@ -1,9 +1,12 @@
 import * as Phaser from 'phaser';
+import { canRunAsUser, showToast } from '@devvit/web/client';
 import {
   loadLog,
   loadToday,
+  shareRun,
   startRun,
   submitRun,
+  subscribe,
   TWIST_INFO,
   type Today,
 } from './data';
@@ -20,10 +23,12 @@ import {
   type RunResult,
 } from './scenes/Play';
 import {
+  CREATOR,
   HOUSE_NAME,
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
+import { formatCountdown, msUntilNextUtcDay } from '../shared/social';
 
 const NO_PLAYS_MSG = 'No sieges left today — come back tomorrow';
 
@@ -51,6 +56,8 @@ const displayName = (name: string): string =>
 
 const sieges = (n: number): string =>
   `${n} siege${n === 1 ? '' : 's'} left today`;
+
+const streakText = (n: number): string => (n > 0 ? `🔥 ${n}` : '0');
 
 /** Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names are user data). */
 const renderBoard = (id: string, data: LogResponse): void => {
@@ -83,12 +90,12 @@ const renderBoard = (id: string, data: LogResponse): void => {
     'ol',
     data.leaderboard.map((e) => `${displayName(e.username)} — ${e.score}`)
   );
-  box.classList.toggle('hidden', box.childElementCount === 0);
+  el('result-log').classList.toggle('hidden', box.childElementCount === 0);
 };
 
-const showBoard = async (id: string): Promise<void> => {
+const showBoard = async (): Promise<void> => {
   const r = await loadLog();
-  if (r.ok && r.data.type === 'log') renderBoard(id, r.data);
+  if (r.ok && r.data.type === 'log') renderBoard('result-board', r.data);
 };
 
 const showLocalResult = (r: RunResult): void => {
@@ -104,9 +111,11 @@ const showLocalResult = (r: RunResult): void => {
   el('r-ghost').textContent = String(r.ghostScore);
   el('r-chain').textContent = String(r.maxChain);
   el('r-blocked').textContent = String(r.stonesBlocked);
+  el('r-rank').textContent = '—';
+  el('r-streak').textContent = '—';
   setText('result-server', null);
   setText('result-msg', null);
-  el('result-board').classList.add('hidden');
+  el('result-log').classList.add('hidden');
   el('result').classList.remove('hidden');
 };
 
@@ -123,25 +132,25 @@ const showServerResult = (s: SubmitResponse): void => {
   } else {
     el('result-title').textContent = 'The champion holds';
   }
-  const rank = s.rank === null ? '' : ` · Rank #${s.rank} today`;
+  el('r-ghost').textContent = String(s.throneScore);
+  el('r-rank').textContent = s.rank === null ? '—' : `#${s.rank}`;
+  el('r-streak').textContent = streakText(s.streak);
   setText(
     'result-server',
-    `👑 ${holder} — ${s.throneScore}${rank} · ${sieges(s.playsLeft)}`
+    `👑 ${holder} holds the throne · ${sieges(s.playsLeft)}`
   );
 };
 
 const showStartInfo = (today: Today): void => {
-  if (!today.online) {
-    setText(
-      'start-throne',
-      `👑 ${today.ghostName} — ${today.ghost.final.score} · offline practice`
-    );
-    return;
-  }
-  setText(
-    'start-throne',
-    `👑 ${today.ghostName} — ${today.ghost.final.score} · ${sieges(today.playsLeft)}`
-  );
+  el('s-champ').textContent = today.ghostName;
+  el('s-champ-score').textContent = `${today.ghost.final.score.toLocaleString('en-US')} pts`;
+  el('s-total').textContent = today.online ? today.total.toLocaleString('en-US') : '—';
+  el('s-streak').textContent = today.online ? streakText(today.streak) : '—';
+  el('s-best').textContent =
+    today.online && today.bestStreak > 0 ? `best ${today.bestStreak}` : '';
+  el('credit').textContent = today.online
+    ? `by u/${CREATOR} · a new siege every day at 00:00 UTC`
+    : `by u/${CREATOR} · offline practice`;
 };
 
 const boot = async (): Promise<void> => {
@@ -149,10 +158,8 @@ const boot = async (): Promise<void> => {
   const info = TWIST_INFO[today.twistId];
   el('twist-name').textContent = info.name;
   el('twist-blurb').textContent = info.blurb;
-  const date = new Date(today.day * 86_400_000).toISOString().slice(0, 10);
-  el('start-day').textContent = `${date} · vs ${today.ghostName}`;
+  el('start-day').textContent = `Day #${today.dayNumber}`;
   showStartInfo(today);
-  if (today.online) void showBoard('start-board');
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -167,16 +174,89 @@ const boot = async (): Promise<void> => {
 
   const startBtn = button('start-btn');
   const againBtn = button('again-btn');
+  const shareBtn = button('share-btn');
+  const joinBtn = button('join-btn');
   let ready = false;
   let busy = false;
   let runId: string | null = null;
+  /** Last run the server recorded: the one "Share to the Siege Log" posts. */
+  let sharedRunId: string | null = null;
   let playsLeft = today.playsLeft;
+  let subscribed = today.subscribed;
+  let countdown: number | undefined;
+
+  const updateStart = (): void => {
+    startBtn.disabled = !ready || (today.online && playsLeft <= 0);
+    startBtn.textContent = today.online
+      ? `Siege the Throne (${playsLeft} left)`
+      : 'Siege the Throne';
+  };
 
   const updateAgain = (): void => {
-    againBtn.disabled = busy || (today.online && playsLeft <= 0);
-    againBtn.textContent = today.online
-      ? `Siege again (${playsLeft} left)`
-      : 'Play again';
+    const out = today.online && playsLeft <= 0;
+    againBtn.disabled = busy || out;
+    if (!out) {
+      window.clearInterval(countdown);
+      countdown = undefined;
+      againBtn.textContent = today.online
+        ? `Siege again (${playsLeft} left)`
+        : 'Play again';
+      return;
+    }
+    const tick = (): void => {
+      againBtn.textContent = `Next siege in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
+    };
+    tick();
+    countdown ??= window.setInterval(tick, 1000);
+  };
+
+  const updateSocial = (): void => {
+    const canAct = today.online && today.username !== null;
+    shareBtn.classList.toggle('hidden', !canAct || sharedRunId === null);
+    joinBtn.classList.toggle(
+      'hidden',
+      !canAct || subscribed || today.subreddit === null
+    );
+    if (today.subreddit)
+      joinBtn.textContent = `Join r/${today.subreddit} for tomorrow's siege`;
+  };
+
+  const onShare = async (e: Event): Promise<void> => {
+    const id = sharedRunId;
+    if (!id || shareBtn.disabled) return;
+    shareBtn.disabled = true;
+    // Ask Reddit for comment-as-you consent if needed (experimental; older clients just say yes).
+    const allowed = await canRunAsUser(e).catch(() => true);
+    if (!allowed) {
+      shareBtn.disabled = false;
+      setText('result-msg', 'Sharing needs permission to comment as you.');
+      return;
+    }
+    shareBtn.textContent = 'Posting…';
+    const r = await shareRun(id);
+    if (r.ok && r.data.type === 'share') {
+      shareBtn.textContent = '✓ Shared to the Siege Log';
+      showToast('Posted to the Siege Log');
+      return;
+    }
+    if (r.ok || r.error?.code !== 'conflict') shareBtn.disabled = false;
+    shareBtn.textContent = 'Share to the Siege Log';
+    setText(
+      'result-msg',
+      r.ok ? 'Could not share.' : (r.error?.message ?? 'Could not share.')
+    );
+  };
+
+  const onJoin = async (): Promise<void> => {
+    if (joinBtn.disabled) return;
+    joinBtn.disabled = true;
+    const r = await subscribe();
+    joinBtn.disabled = false;
+    // On failure (e.g. user actions not approved yet) hide the button rather than nag.
+    subscribed = true;
+    if (r.ok) showToast(`Welcome to r/${today.subreddit ?? ''}!`);
+    else setText('result-msg', r.error?.message ?? 'Could not join right now.');
+    updateSocial();
   };
 
   const run = async (overlay: 'start' | 'result'): Promise<void> => {
@@ -198,7 +278,7 @@ const boot = async (): Promise<void> => {
       if (r.error?.code === 'no_plays') {
         playsLeft = 0;
         setText(msgId, NO_PLAYS_MSG);
-        void showBoard(overlay === 'start' ? 'start-board' : 'result-board');
+        if (overlay === 'start') updateStart();
       } else {
         setText(
           msgId,
@@ -211,6 +291,7 @@ const boot = async (): Promise<void> => {
     }
     runId = r.data.runId;
     playsLeft = r.data.playsLeft;
+    sharedRunId = null;
     const opp: RunOpponent = {
       ghost: r.data.opponent,
       ghostName: r.data.opponentName,
@@ -222,6 +303,9 @@ const boot = async (): Promise<void> => {
 
   const onRunEnd = async (result: RunResult): Promise<void> => {
     showLocalResult(result);
+    shareBtn.disabled = false;
+    shareBtn.textContent = 'Share to the Siege Log';
+    updateSocial();
     if (!today.online || !runId) {
       updateAgain();
       return;
@@ -235,9 +319,11 @@ const boot = async (): Promise<void> => {
     busy = false;
     if (r.ok && r.data.type === 'submit') {
       playsLeft = r.data.playsLeft;
+      sharedRunId = id;
       showServerResult(r.data);
-      setText('result-msg', playsLeft <= 0 ? NO_PLAYS_MSG : null);
-      void showBoard('result-board');
+      setText('result-msg', null);
+      updateSocial();
+      void showBoard();
     } else {
       setText(
         'result-msg',
@@ -251,13 +337,17 @@ const boot = async (): Promise<void> => {
 
   game.events.once(SCENE_READY, () => {
     ready = true;
-    startBtn.disabled = today.online && playsLeft <= 0;
+    updateStart();
   });
   if (today.online && playsLeft <= 0) setText('start-msg', NO_PLAYS_MSG);
   game.events.on(RUN_END, (result: RunResult) => void onRunEnd(result));
   startBtn.addEventListener('click', () => void run('start'));
   againBtn.addEventListener('click', () => void run('result'));
+  shareBtn.addEventListener('click', (e) => void onShare(e));
+  joinBtn.addEventListener('click', () => void onJoin());
+  updateStart();
   updateAgain();
+  updateSocial();
 
   game.scene.add('Play', Play, true, today);
 };

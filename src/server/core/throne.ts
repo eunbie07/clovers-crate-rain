@@ -23,6 +23,16 @@ export const keys = {
   plays: (d: string) => `day:${d}:plays`,
   log: (d: string) => `day:${d}:log`,
   run: (id: string) => `run:${id}`,
+  /** Sieges finished today (all players). */
+  total: (d: string) => `day:${d}:total`,
+  /** Stickied Siege Log comment of the daily post. */
+  dayThread: (d: string) => `day:${d}:thread`,
+  /** Stickied Siege Log comment of any game post (score replies go here). */
+  postThread: (postId: string) => `post:${postId}:thread`,
+  streak: (user: string) => `user:${user}:streak`,
+  subscribed: (user: string) => `user:${user}:sub`,
+  /** Username currently wearing the app-set champion flair. */
+  flairHolder: 'flair:champion',
 };
 
 export type Run = {

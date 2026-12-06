@@ -25,8 +25,10 @@ export type DecrementResponse = {
 
 export const MAX_PLAYS_PER_DAY = 3;
 export const HOUSE_NAME = 'House Champion';
+/** Reddit username credited on the start screen (without "u/"). Edit before upload. */
+export const CREATOR = 'your_username';
 
-export type ErrorCode = 'unauthenticated' | 'no_plays' | 'bad_request' | 'not_found' | 'conflict' | 'invalid_run';
+export type ErrorCode = 'unauthenticated' | 'no_plays' | 'bad_request' | 'not_found' | 'conflict' | 'invalid_run' | 'unavailable';
 export type ErrorResponse = { status: 'error'; code: ErrorCode; message: string };
 
 /** Current throne holder. `ver` 0 = the house ghost (the day's first champion). */
@@ -46,6 +48,28 @@ export type TodayResponse = {
   house: Timeline | null;
   playsLeft: number;
   username: string | null;
+  /** Launch-relative day number ("Day #N"). */
+  dayNumber: number;
+  /** Sieges finished today across everyone. */
+  total: number;
+  /** Your live streak (0 if lapsed) and best ever. */
+  streak: number;
+  bestStreak: number;
+  /** Stickied Siege Log comment for this post (null until created). */
+  threadId: string | null;
+  subreddit: string | null;
+  /** True once you used the Join button (Reddit exposes no subscription check). */
+  subscribed: boolean;
+};
+
+/** Lightweight feed-card data for the inline splash. */
+export type SplashResponse = {
+  type: 'splash';
+  dayNumber: number;
+  champion: { username: string; score: number };
+  total: number;
+  playsLeft: number;
+  streak: number;
 };
 
 export type RunStartResponse = {
@@ -76,7 +100,13 @@ export type SubmitResponse = {
   rank: number | null;
   champion: Champion;
   playsLeft: number;
+  streak: number;
+  bestStreak: number;
 };
+
+export type ShareRequest = { runId: string };
+export type ShareResponse = { type: 'share'; text: string };
+export type SubscribeResponse = { type: 'subscribe' };
 
 export type LogEntry = { user: string; prev: string; score: number; ver: number; at: number };
 export type LeaderboardEntry = { username: string; score: number };

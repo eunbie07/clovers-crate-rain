@@ -10,9 +10,12 @@ import {
   type ErrorResponse,
   type LogResponse,
   type RunStartResponse,
+  type ShareResponse,
   type SubmitResponse,
+  type SubscribeResponse,
   type TodayResponse,
 } from '../shared/api';
+import { dayNumber } from '../shared/social';
 
 export { TWIST_INFO } from './twists';
 
@@ -27,6 +30,12 @@ export type Today = {
   online: boolean;
   playsLeft: number;
   username: string | null;
+  dayNumber: number;
+  total: number;
+  streak: number;
+  bestStreak: number;
+  subreddit: string | null;
+  subscribed: boolean;
 };
 
 const DAY_MS = 86_400_000;
@@ -45,6 +54,12 @@ const offlineToday = (): Today => {
     online: false,
     playsLeft: MAX_PLAYS_PER_DAY,
     username: null,
+    dayNumber: dayNumber(day),
+    total: 0,
+    streak: 0,
+    bestStreak: 0,
+    subreddit: null,
+    subscribed: false,
   };
 };
 
@@ -83,6 +98,12 @@ export const loadToday = async (): Promise<Today> => {
     online: true,
     playsLeft: t.playsLeft,
     username: t.username,
+    dayNumber: t.dayNumber,
+    total: t.total,
+    streak: t.streak,
+    bestStreak: t.bestStreak,
+    subreddit: t.subreddit,
+    subscribed: t.subscribed,
   };
 };
 
@@ -97,3 +118,13 @@ export const submitRun = (runId: string, timeline: Timeline): Promise<ApiResult<
   });
 
 export const loadLog = (): Promise<ApiResult<LogResponse>> => call<LogResponse>('/api/log');
+
+export const shareRun = (runId: string): Promise<ApiResult<ShareResponse>> =>
+  call<ShareResponse>('/api/share', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ runId }),
+  });
+
+export const subscribe = (): Promise<ApiResult<SubscribeResponse>> =>
+  call<SubscribeResponse>('/api/subscribe', { method: 'POST' });
