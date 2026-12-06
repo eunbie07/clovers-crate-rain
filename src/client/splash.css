@@ -42,29 +42,57 @@ body {
   text-align: center;
 }
 
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 .crest-row {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  margin-bottom: 2px;
 }
 
 .crest {
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  border: 2px solid rgba(0, 0, 0, 0.35);
+  width: 34px;
+  height: 34px;
+  filter: drop-shadow(0 2px 0 rgba(42, 28, 14, 0.35));
+  animation: settle 420ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
 }
 
-.c0 {
-  background: #2d62c4;
+.crest:nth-child(even) {
+  --lift: 4px;
 }
-.c1 {
-  background: #c23a2f;
+
+.crest:nth-child(2) {
+  animation-delay: 60ms;
 }
-.c2 {
-  background: #e5b22a;
+.crest:nth-child(3) {
+  animation-delay: 120ms;
 }
-.c3 {
-  background: #2f9a58;
+.crest:nth-child(4) {
+  animation-delay: 180ms;
+}
+
+/* Crests drop into place like pieces into a column. */
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(var(--lift, 0));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crest {
+    animation: none;
+    transform: translateY(var(--lift, 0));
+  }
 }
 
 .title {
@@ -73,7 +101,7 @@ body {
 }
 
 .description {
-  color: #6b5639;
+  color: #5a4426;
   font-style: italic;
 }
 
@@ -131,8 +159,9 @@ body {
 }
 
 @media (max-width: 340px) {
-  .crest-row {
-    display: none;
+  .crest {
+    width: 26px;
+    height: 26px;
   }
   .title {
     font-size: 1.6em;

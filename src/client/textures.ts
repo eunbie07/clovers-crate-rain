@@ -8,6 +8,8 @@ export const gemKey = (color: number): string => `gem${color}`;
 export const STONE_KEY = 'stone';
 export const SPARK_KEY = 'spark';
 export const SHARD_KEY = 'shard';
+export const DANGER_KEY = 'danger-glow';
+export const CRACK_KEY = 'crack';
 
 export const PALETTE = {
   parchment: 0xefe0bd,
@@ -218,5 +220,38 @@ export const createTextures = (scene: Phaser.Scene): void => {
     g.strokeStyle = '#2f2b27';
     g.lineWidth = 2;
     g.stroke();
+  });
+  // Red heat rising from the top of an endangered column (fades downwards).
+  canvasTexture(scene, DANGER_KEY, 32, 128, (g) => {
+    const grad = g.createLinearGradient(0, 0, 0, 128);
+    grad.addColorStop(0, 'rgba(229,57,43,0.95)');
+    grad.addColorStop(0.35, 'rgba(179,38,30,0.55)');
+    grad.addColorStop(1, 'rgba(179,38,30,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 32, 128);
+  });
+  // Jagged fracture spreading down from the wall's top lip.
+  canvasTexture(scene, CRACK_KEY, 64, 64, (g) => {
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    const crack = (w: number, color: string): void => {
+      g.strokeStyle = color;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(30, 0);
+      g.lineTo(26, 14);
+      g.lineTo(34, 24);
+      g.lineTo(28, 40);
+      g.lineTo(33, 58);
+      g.moveTo(26, 14);
+      g.lineTo(12, 22);
+      g.lineTo(6, 34);
+      g.moveTo(34, 24);
+      g.lineTo(50, 30);
+      g.lineTo(56, 44);
+      g.stroke();
+    };
+    crack(7, '#ffb199');
+    crack(3.5, '#1a0d08');
   });
 };

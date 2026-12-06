@@ -13,12 +13,9 @@ import {
 import { unlockAudio } from './audio';
 import {
   Play,
-  RENDER_ZOOM,
   RUN_END,
   RUN_START,
   SCENE_READY,
-  WORLD_H,
-  WORLD_W,
   type RunOpponent,
   type RunResult,
 } from './scenes/Play';
@@ -98,12 +95,20 @@ const showBoard = async (): Promise<void> => {
   if (r.ok && r.data.type === 'log') renderBoard('result-board', r.data);
 };
 
+/** Small-caps outcome line above the result headline. */
+const setKicker = (text: string, win: boolean): void => {
+  const k = el('result-kicker');
+  k.textContent = text;
+  k.classList.toggle('win', win);
+};
+
 const showLocalResult = (r: RunResult): void => {
+  setKicker(r.ko ? 'Walls breached' : r.win ? 'Victory' : 'Defeat', r.win);
   el('result-title').textContent = r.win
     ? 'You took the throne!'
     : 'The champion holds';
   el('result-sub').textContent = r.ko
-    ? 'Your walls were breached.'
+    ? 'A column reached the battlements. Keep your stacks low.'
     : r.win
       ? `You beat ${r.ghostName} by ${r.score - r.ghostScore}.`
       : `${r.ghostName} wins by ${r.ghostScore - r.score}.`;
@@ -121,6 +126,9 @@ const showLocalResult = (r: RunResult): void => {
 
 const showServerResult = (s: SubmitResponse): void => {
   const holder = displayName(s.champion.username);
+  const won = s.result === 'took_throne' || s.beatOpponent;
+  if (won) setKicker('Victory', true);
+  else if (el('result-kicker').classList.contains('win')) setKicker('Defeat', false);
   if (s.result === 'took_throne') {
     el('result-title').textContent = 'You took the throne!';
   } else if (s.result === 'lost') {
@@ -153,6 +161,19 @@ const showStartInfo = (today: Today): void => {
     : `by u/${CREATOR} · offline practice`;
 };
 
+/**
+ * Canvas size in device pixels matching the container's aspect, so the scene can lay itself
+ * out edge to edge instead of letterboxing a fixed 9:16 world.
+ */
+const canvasSize = (): { width: number; height: number } => {
+  const box = el('game-container');
+  const w = Math.max(1, box.clientWidth || window.innerWidth);
+  const h = Math.max(1, box.clientHeight || window.innerHeight);
+  let k = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1));
+  k = Math.min(k, 2600 / Math.max(w, h));
+  return { width: Math.round(w * k), height: Math.round(h * k) };
+};
+
 const boot = async (): Promise<void> => {
   const today = await loadToday();
   const info = TWIST_INFO[today.twistId];
@@ -161,12 +182,13 @@ const boot = async (): Promise<void> => {
   el('start-day').textContent = `Day #${today.dayNumber}`;
   showStartInfo(today);
 
+  const size = canvasSize();
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game-container',
-    backgroundColor: '#d9c393',
-    width: WORLD_W * RENDER_ZOOM,
-    height: WORLD_H * RENDER_ZOOM,
+    backgroundColor: '#3c352f',
+    width: size.width,
+    height: size.height,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     input: { activePointers: 2 },
     scene: [],
@@ -350,6 +372,19 @@ const boot = async (): Promise<void> => {
   updateSocial();
 
   game.scene.add('Play', Play, true, today);
+
+  // Rotation / window resize / Reddit expanded-mode changes: re-lay out once the size settles.
+  let resizeTimer: number | undefined;
+  window.addEventListener('resize', () => {
+    window.clearTimeout(resizeTimer);
+    resizeTimer = window.setTimeout(() => {
+      const scene = game.scene.getScene('Play');
+      if (scene instanceof Play) {
+        const next = canvasSize();
+        scene.relayout(next.width, next.height);
+      }
+    }, 200);
+  });
 };
 
 document.addEventListener('DOMContentLoaded', () => {

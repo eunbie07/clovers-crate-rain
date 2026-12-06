@@ -8,7 +8,7 @@ body {
   padding: 0;
   height: 100%;
   overflow: hidden;
-  background: #d9c393;
+  background: #3c352f;
   color: #3a2a1a;
   font-family: Georgia, 'Times New Roman', serif;
   -webkit-tap-highlight-color: transparent;
@@ -88,10 +88,29 @@ body {
 
 .howto {
   margin: 0 0 18px;
-  padding-left: 20px;
+  padding: 0;
+  list-style: none;
   text-align: left;
   font-size: 14px;
   line-height: 1.45;
+}
+
+.howto li {
+  position: relative;
+  padding-left: 18px;
+}
+
+/* Small gilt lozenge instead of a default disc bullet. */
+.howto li::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 0.55em;
+  width: 7px;
+  height: 7px;
+  background: #b3261e;
+  border: 1px solid #7a1d16;
+  transform: rotate(45deg);
 }
 
 .btn {
@@ -118,30 +137,56 @@ body {
   box-shadow: inset 0 -2px 0 #7a1d16;
 }
 
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 .crest-row {
   display: flex;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .crest {
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  border: 2px solid rgba(0, 0, 0, 0.35);
+  width: 30px;
+  height: 30px;
+  filter: drop-shadow(0 2px 0 rgba(42, 28, 14, 0.35));
 }
 
-.c0 {
-  background: #2d62c4;
+.crest:nth-child(even) {
+  transform: translateY(3px);
 }
-.c1 {
-  background: #c23a2f;
+
+/* Result headline kicker: a heraldic rule with the outcome in small caps. */
+.kicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 2.5px;
+  text-transform: uppercase;
+  color: #7a1d16;
 }
-.c2 {
-  background: #e5b22a;
+
+.kicker::before,
+.kicker::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #b89b62);
 }
-.c3 {
-  background: #2f9a58;
+
+.kicker::after {
+  background: linear-gradient(90deg, #b89b62, transparent);
+}
+
+.kicker.win {
+  color: #173a7a;
 }
 
 .stats {
@@ -160,7 +205,15 @@ body {
 .stats dt {
   font-size: 12px;
   text-transform: uppercase;
-  color: #6b5639;
+  color: #5a4426;
+}
+
+.stats .you dd {
+  color: #173a7a;
+}
+
+.stats .foe dd {
+  color: #7a1d16;
 }
 
 .stats dd {
@@ -201,7 +254,7 @@ body {
   margin: 0 0 4px;
   font-size: 12px;
   text-transform: uppercase;
-  color: #6b5639;
+  color: #5a4426;
 }
 
 .board ol,
@@ -315,7 +368,7 @@ details.log summary {
   cursor: pointer;
   font-size: 13px;
   font-weight: bold;
-  color: #6b5639;
+  color: #5a4426;
   padding: 4px 0;
 }
 

@@ -11,14 +11,55 @@
   </head>
 
   <body>
+    <svg class="sprite" aria-hidden="true" focusable="false">
+      <symbol id="tile-blue" viewBox="0 0 128 128">
+        <rect x="4" y="4" width="120" height="120" rx="20" fill="#173a7a" />
+        <rect x="10" y="8" width="108" height="106" rx="16" fill="#2d62c4" />
+        <path d="M10 44V24A16 16 0 0 1 26 8h76a16 16 0 0 1 16 16v20z" fill="#6f9be6" opacity=".55" />
+        <path d="M34 28h60v34q0 30-30 46-30-16-30-46z" fill="#fff4dc" stroke="#0f2550" stroke-width="5" stroke-linejoin="round" />
+        <path d="M59 36h10v56H59zM44 52h40v10H44z" fill="#2d62c4" />
+      </symbol>
+      <symbol id="tile-red" viewBox="0 0 128 128">
+        <rect x="4" y="4" width="120" height="120" rx="20" fill="#7a1d16" />
+        <rect x="10" y="8" width="108" height="106" rx="16" fill="#c23a2f" />
+        <path d="M10 44V24A16 16 0 0 1 26 8h76a16 16 0 0 1 16 16v20z" fill="#e9786d" opacity=".55" />
+        <g transform="rotate(45 64 64)" fill="#fff4dc" stroke="#4d0f0a" stroke-width="5" stroke-linejoin="round">
+          <path d="M64 10l9 14v54H55V24z" />
+          <rect x="38" y="76" width="52" height="11" rx="4" />
+          <rect x="58" y="87" width="12" height="18" />
+          <circle cx="64" cy="111" r="8" />
+        </g>
+      </symbol>
+      <symbol id="tile-gold" viewBox="0 0 128 128">
+        <rect x="4" y="4" width="120" height="120" rx="20" fill="#8a6510" />
+        <rect x="10" y="8" width="108" height="106" rx="16" fill="#e5b22a" />
+        <path d="M10 44V24A16 16 0 0 1 26 8h76a16 16 0 0 1 16 16v20z" fill="#f7d978" opacity=".6" />
+        <g fill="#5a3d05" stroke="#3b2802" stroke-width="5" stroke-linejoin="round">
+          <path d="M28 94V44l18 20 18-32 18 32 18-20v50z" />
+          <circle cx="28" cy="42" r="7" />
+          <circle cx="64" cy="30" r="7" />
+          <circle cx="100" cy="42" r="7" />
+        </g>
+        <path d="M34 80h60v7H34z" fill="#e5b22a" />
+      </symbol>
+      <symbol id="tile-green" viewBox="0 0 128 128">
+        <rect x="4" y="4" width="120" height="120" rx="20" fill="#175c32" />
+        <rect x="10" y="8" width="108" height="106" rx="16" fill="#2f9a58" />
+        <path d="M10 44V24A16 16 0 0 1 26 8h76a16 16 0 0 1 16 16v20z" fill="#79cf97" opacity=".55" />
+        <path d="M42 34h44l18 24-40 50-40-50z" fill="#fff4dc" stroke="#0c3a1e" stroke-width="5" stroke-linejoin="round" />
+        <path d="M24 58h80M42 34l10 24 12 50 12-50 10-24M52 58l12-24 12 24" fill="none" stroke="#0c3a1e" stroke-width="3.5" stroke-linejoin="round" />
+      </symbol>
+    </svg>
     <div id="app">
       <div id="game-container"></div>
 
       <section id="start" class="overlay">
         <div class="card">
           <div class="crest-row" aria-hidden="true">
-            <span class="crest c0"></span><span class="crest c1"></span><span class="crest c2"></span
-            ><span class="crest c3"></span>
+            <svg class="crest"><use href="#tile-blue" /></svg>
+            <svg class="crest"><use href="#tile-red" /></svg>
+            <svg class="crest"><use href="#tile-gold" /></svg>
+            <svg class="crest"><use href="#tile-green" /></svg>
           </div>
           <h1>Throne of Chains</h1>
           <p class="sub">Chain-pop gems to out-siege today's champion</p>
@@ -55,14 +96,15 @@
 
       <section id="result" class="overlay hidden">
         <div class="card">
+          <p class="kicker" id="result-kicker">Siege over</p>
           <h1 id="result-title">You took the throne!</h1>
           <p class="sub" id="result-sub"></p>
           <dl class="stats stats3">
-            <div>
+            <div class="you">
               <dt>Your score</dt>
               <dd id="r-score">0</dd>
             </div>
-            <div>
+            <div class="foe">
               <dt>Champion</dt>
               <dd id="r-ghost">0</dd>
             </div>
