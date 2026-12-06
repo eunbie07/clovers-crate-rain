@@ -3,6 +3,7 @@ import {
   canRunAsUser,
   exitExpandedMode,
   getWebViewMode,
+  navigateTo,
   showToast,
 } from '@devvit/web/client';
 import {
@@ -58,8 +59,11 @@ const displayName = (name: string): string =>
 
 const streakText = (n: number): string => (n > 0 ? `🔥 ${n}` : '0');
 
-/** Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names are user data). */
-const renderBoard = (id: string, data: LogResponse): void => {
+/**
+ * Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names
+ * are user data) and shows its `wrapId` disclosure when there is anything to show.
+ */
+const renderBoard = (id: string, wrapId: string, data: LogResponse): void => {
   const box = el(id);
   box.replaceChildren();
   const section = (title: string, tag: 'ul' | 'ol', lines: string[]) => {
@@ -89,12 +93,12 @@ const renderBoard = (id: string, data: LogResponse): void => {
     'ol',
     data.leaderboard.map((e) => `${displayName(e.username)} — ${e.score}`)
   );
-  el('result-log').classList.toggle('hidden', box.childElementCount === 0);
+  el(wrapId).classList.toggle('hidden', box.childElementCount === 0);
 };
 
-const showBoard = async (): Promise<void> => {
+const showBoard = async (id: string, wrapId: string): Promise<void> => {
   const r = await loadLog();
-  if (r.ok && r.data.type === 'log') renderBoard('result-board', r.data);
+  if (r.ok && r.data.type === 'log') renderBoard(id, wrapId, r.data);
 };
 
 /** Shows or hides a stats cell (unknown values are hidden, never shown as a dash). */
@@ -223,14 +227,9 @@ const canvasSize = (): { width: number; height: number } => {
 };
 
 const boot = async (): Promise<void> => {
-  const today = await loadToday();
-  const info = TWIST_INFO[today.twistId];
-  el('twist-name').textContent = info.name;
-  el('twist-blurb').textContent = info.blurb;
-  el('start-day').textContent = `Day #${today.dayNumber}`;
-  showStartInfo(today);
+  let today = await loadToday();
   /** Today's house ghost score, when the house still held the throne at load. */
-  const todayHouse = today.ghostName === HOUSE_NAME ? today.ghost.final.score : null;
+  let todayHouse: number | null = null;
 
   const size = canvasSize();
   const game = new Phaser.Game({
@@ -248,9 +247,16 @@ const boot = async (): Promise<void> => {
   const againBtn = button('again-btn');
   const shareBtn = button('share-btn');
   const joinBtn = button('join-btn');
+  const retryBtn = button('retry-btn');
+  const discussBtn = button('discuss-btn');
+  const retryConnBtn = button('retry-conn-btn');
+  const resumeBtn = button('resume-btn');
+  const pauseEl = el('pause');
   let ready = false;
   let busy = false;
   let runId: string | null = null;
+  /** Finished run the server has not confirmed yet; kept so a failed submit can be retried. */
+  let pending: { id: string; result: RunResult } | null = null;
   /** Last run the server recorded: the one "Share to the Siege Log" posts. */
   let sharedRunId: string | null = null;
   let playsLeft = today.playsLeft;
@@ -266,7 +272,7 @@ const boot = async (): Promise<void> => {
 
   const updateAgain = (): void => {
     const out = today.online && playsLeft <= 0;
-    againBtn.disabled = busy || out;
+    againBtn.disabled = busy || out || pending !== null;
     if (!out) {
       window.clearInterval(countdown);
       countdown = undefined;
@@ -291,6 +297,16 @@ const boot = async (): Promise<void> => {
     );
     if (today.subreddit)
       joinBtn.textContent = `Join r/${today.subreddit} for tomorrow's siege`;
+    discussBtn.classList.toggle('hidden', !today.online || !today.threadUrl);
+  };
+
+  const onDiscuss = (): void => {
+    if (!today.threadUrl) return;
+    try {
+      navigateTo(today.threadUrl);
+    } catch (err) {
+      console.error('Could not open the Siege Log:', err);
+    }
   };
 
   const onShare = async (e: Event): Promise<void> => {
@@ -324,10 +340,11 @@ const boot = async (): Promise<void> => {
     joinBtn.disabled = true;
     const r = await subscribe();
     joinBtn.disabled = false;
-    // On failure (e.g. user actions not approved yet) hide the button rather than nag.
-    subscribed = true;
-    if (r.ok) showToast(`Welcome to r/${today.subreddit ?? ''}!`);
-    else setText('result-msg', r.error?.message ?? 'Could not join right now.');
+    // Only a confirmed join hides the button; on failure it stays so the player can retry.
+    if (r.ok) {
+      subscribed = true;
+      showToast(`Welcome to r/${today.subreddit ?? ''}!`);
+    } else setText('result-msg', r.error?.message ?? 'Could not join right now.');
     updateSocial();
   };
 
@@ -382,37 +399,150 @@ const boot = async (): Promise<void> => {
       updateAgain();
       return;
     }
-    const id = runId;
+    pending = { id: runId, result };
     runId = null;
+    await submitPending();
+  };
+
+  /** Sends the pending run; it is only dropped once the server has it (or rejects it for good). */
+  const submitPending = async (): Promise<void> => {
+    const p = pending;
+    if (!p || busy) return;
     busy = true;
+    retryBtn.classList.add('hidden');
     updateAgain();
     setText('result-msg', 'Sending your siege to the throne…');
-    const r = await submitRun(id, result.timeline);
+    const r = await submitRun(p.id, p.result.timeline);
     busy = false;
     if (r.ok && r.data.type === 'submit') {
+      pending = null;
       playsLeft = r.data.playsLeft;
-      sharedRunId = id;
+      sharedRunId = p.id;
       showServerResult(r.data);
       setText('result-msg', null);
       updateSocial();
-      void showBoard();
+      void showBoard('result-board', 'result-log');
+    } else if (!r.ok && r.error?.code === 'conflict') {
+      // An earlier attempt reached the castle but its reply was lost: the run is recorded.
+      pending = null;
+      sharedRunId = p.id;
+      setText('result-msg', 'Your siege was recorded.');
+      updateSocial();
+      void showBoard('result-board', 'result-log');
+    } else if (
+      !r.ok &&
+      r.error &&
+      ['invalid_run', 'not_found', 'unauthenticated'].includes(r.error.code)
+    ) {
+      pending = null;
+      setText('result-msg', r.error.message);
     } else {
-      setText(
-        'result-msg',
-        r.ok
-          ? 'Unexpected reply from the throne.'
-          : (r.error?.message ?? 'Could not reach the throne.')
-      );
+      // Network failure / server hiccup: keep the run and offer a retry of the same payload.
+      setText('result-msg', null);
+      retryBtn.classList.remove('hidden');
     }
     updateAgain();
   };
 
-  game.events.once(SCENE_READY, () => {
+  // ---------------------------------------------------------------- auto-pause
+
+  const playScene = (): Play | null => {
+    const scene = game.scene.getScene('Play');
+    return scene instanceof Play ? scene : null;
+  };
+  let pauseState: 'none' | 'paused' | 'counting' = 'none';
+  let countTimer: number | undefined;
+
+  /** Freezes the clock and hides the board behind an opaque card (no-op outside a live run). */
+  const pause = (): void => {
+    if (pauseState === 'none' && !playScene()?.pauseRun()) return;
+    window.clearInterval(countTimer);
+    countTimer = undefined;
+    pauseState = 'paused';
+    pauseEl.classList.remove('counting', 'hidden');
+    if (!document.hidden) resumeBtn.focus();
+  };
+
+  /** "Tap to resume": a short 3-2-1 with the board visible, then the clock restarts. */
+  const resume = (): void => {
+    if (pauseState !== 'paused' || document.hidden) return;
+    unlockAudio();
+    pauseState = 'counting';
+    let n = 3;
+    pauseEl.dataset.count = String(n);
+    pauseEl.classList.add('counting');
+    countTimer = window.setInterval(() => {
+      n -= 1;
+      if (n > 0) {
+        pauseEl.dataset.count = String(n);
+        return;
+      }
+      window.clearInterval(countTimer);
+      countTimer = undefined;
+      pauseState = 'none';
+      pauseEl.classList.add('hidden');
+      pauseEl.classList.remove('counting');
+      playScene()?.resumeRun();
+    }, 700);
+  };
+
+  // ---------------------------------------------------------------- today / reconnect
+
+  /** Fills the start card from `today` (first load, and again after a successful reconnect). */
+  const applyToday = (): void => {
+    const info = TWIST_INFO[today.twistId];
+    el('twist-name').textContent = info.name;
+    el('twist-blurb').textContent = info.blurb;
+    el('start-day').textContent = `Day #${today.dayNumber}`;
+    showStartInfo(today);
+    todayHouse = today.ghostName === HOUSE_NAME ? today.ghost.final.score : null;
+    playsLeft = today.playsLeft;
+    subscribed = today.subscribed;
+    el('practice').classList.toggle('hidden', today.online);
+    setText('start-msg', today.online && playsLeft <= 0 ? NO_PLAYS_MSG : null);
+    if (today.online) {
+      const startLog = el('start-log');
+      if (startLog instanceof HTMLDetailsElement) startLog.open = playsLeft <= 0;
+      void showBoard('start-board', 'start-log');
+    }
+    updateStart();
+    updateAgain();
+    updateSocial();
+  };
+
+  const onRetryConnection = async (): Promise<void> => {
+    if (retryConnBtn.disabled) return;
+    retryConnBtn.disabled = true;
+    retryConnBtn.textContent = 'Connecting…';
+    const next = await loadToday();
+    retryConnBtn.disabled = false;
+    retryConnBtn.textContent = 'Retry connection';
+    if (!next.online) {
+      setText('start-msg', 'Still offline. Practice away, or retry in a moment.');
+      return;
+    }
+    // Only swap days from the idle start card, never under a practice run.
+    if (el('start').classList.contains('hidden')) return;
+    today = next;
+    ready = false;
+    applyToday();
+    playScene()?.scene.restart(today);
+  };
+
+  // Also fires after a scene restart (relayout / reconnect).
+  game.events.on(SCENE_READY, () => {
     ready = true;
     updateStart();
   });
-  if (today.online && playsLeft <= 0) setText('start-msg', NO_PLAYS_MSG);
   game.events.on(RUN_END, (result: RunResult) => void onRunEnd(result));
+  retryBtn.addEventListener('click', () => void submitPending());
+  discussBtn.addEventListener('click', onDiscuss);
+  retryConnBtn.addEventListener('click', () => void onRetryConnection());
+  resumeBtn.addEventListener('click', resume);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) pause();
+  });
+  game.events.on(Phaser.Core.Events.BLUR, pause);
   startBtn.addEventListener('click', () => void run('start'));
   againBtn.addEventListener('click', () => void run('result'));
   shareBtn.addEventListener('click', (e) => void onShare(e));
@@ -435,9 +565,7 @@ const boot = async (): Promise<void> => {
       }
     });
   }
-  updateStart();
-  updateAgain();
-  updateSocial();
+  applyToday();
 
   game.scene.add('Play', Play, true, today);
 
@@ -446,11 +574,8 @@ const boot = async (): Promise<void> => {
   window.addEventListener('resize', () => {
     window.clearTimeout(resizeTimer);
     resizeTimer = window.setTimeout(() => {
-      const scene = game.scene.getScene('Play');
-      if (scene instanceof Play) {
-        const next = canvasSize();
-        scene.relayout(next.width, next.height);
-      }
+      const next = canvasSize();
+      playScene()?.relayout(next.width, next.height);
     }, 200);
   });
 };

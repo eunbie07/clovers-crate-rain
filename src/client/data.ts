@@ -36,6 +36,8 @@ export type Today = {
   bestStreak: number;
   subreddit: string | null;
   subscribed: boolean;
+  /** Siege Log comment permalink (null offline / before the thread exists). */
+  threadUrl: string | null;
 };
 
 const DAY_MS = 86_400_000;
@@ -60,6 +62,7 @@ const offlineToday = (): Today => {
     bestStreak: 0,
     subreddit: null,
     subscribed: false,
+    threadUrl: null,
   };
 };
 
@@ -104,6 +107,7 @@ export const loadToday = async (): Promise<Today> => {
     bestStreak: t.bestStreak,
     subreddit: t.subreddit,
     subscribed: t.subscribed,
+    threadUrl: t.threadUrl ?? null,
   };
 };
 

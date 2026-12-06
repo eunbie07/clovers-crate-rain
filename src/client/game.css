@@ -437,6 +437,9 @@ details.log.hidden {
 }
 
 details.log summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   cursor: pointer;
   font-size: 13px;
   font-weight: bold;
@@ -446,6 +449,62 @@ details.log summary {
 
 details.log .board {
   margin: 6px 0 0;
+}
+
+details.log summary:focus-visible {
+  outline: 3px solid #e5b22a;
+  outline-offset: 2px;
+}
+
+details.log .howto {
+  margin: 4px 0 0;
+}
+
+.btn-wide {
+  display: block;
+  width: 100%;
+  margin: 0 0 10px;
+}
+
+.practice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-style: italic;
+  color: #5c4830;
+}
+
+.practice.hidden {
+  display: none;
+}
+
+.practice .btn-link {
+  margin: 0;
+}
+
+/* Opaque while paused so the board can't be studied; dims only for the 3-2-1 countdown. */
+.overlay.pause {
+  z-index: 20;
+  background: #3c352f;
+}
+
+.overlay.pause.counting {
+  background: rgba(42, 28, 14, 0.55);
+}
+
+.overlay.pause.counting .card {
+  display: none;
+}
+
+.overlay.pause.counting::after {
+  content: attr(data-count);
+  font-size: 96px;
+  font-weight: bold;
+  color: #efe0bd;
+  text-shadow: 0 4px 0 #1a0f06;
 }
 
 @media (max-height: 700px) {

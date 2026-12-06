@@ -25,7 +25,7 @@ Crests differ in both color and shape, so color is not required to tell them apa
   | Twist | Change |
   |---|---|
   | Classic Siege | The standard assault |
-  | Rush | A row rises every 5 seconds |
+  | Rush | A row rises every 6 seconds |
   | Calm Banners | Three crest types instead of four |
   | Heavy Boulders | Every volley hurls one extra boulder |
   | Deep Start | The board starts with four rows instead of three |

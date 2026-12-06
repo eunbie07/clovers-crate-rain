@@ -64,7 +64,7 @@ export type TwistId = (typeof TWIST_IDS)[number];
 
 export const TWIST_OVERRIDES: Record<TwistId, Partial<Rules>> = {
   classic: {},
-  rush: { riseIntervalMs: 5000 },
+  rush: { riseIntervalMs: 6000 },
   calm: { colors: 3 },
   heavy: { attackBonus: 1 },
   deepStart: { startRows: 4 },

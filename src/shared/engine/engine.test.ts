@@ -310,7 +310,7 @@ void test('twists cycle by day', () => {
   const L = LAUNCH_DAY_INDEX;
   assert.equal(TWIST_LAUNCH_DAY_INDEX, L);
   assert.deepEqual([0, 1, 2, 3, 4, 5, -1].map((d) => twistForDay(L + d).id), ['classic', 'rush', 'calm', 'heavy', 'deepStart', 'classic', 'deepStart']);
-  assert.equal(twistForDay(L + 1).rules.riseIntervalMs, 5000);
+  assert.equal(twistForDay(L + 1).rules.riseIntervalMs, 6000);
   assert.equal(twistForDay(L + 2).rules.colors, 3);
   assert.equal(twistForDay(L + 4).rules.ver, 'r2-deepStart');
   assert.equal(twistForDay(Math.floor(Date.UTC(2026, 11, 7) / 86_400_000)).id, 'classic');

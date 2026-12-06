@@ -57,6 +57,8 @@ export type TodayResponse = {
   bestStreak: number;
   /** Stickied Siege Log comment for this post (null until created). */
   threadId: string | null;
+  /** Web permalink of the Siege Log comment (null when unknown). */
+  threadUrl: string | null;
   subreddit: string | null;
   /** True once you used the Join button (Reddit exposes no subscription check). */
   subscribed: boolean;

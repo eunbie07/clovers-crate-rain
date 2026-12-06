@@ -127,6 +127,24 @@ const getThreadId = async (d: Day): Promise<string | null> => {
   return own ?? (await redis.get(keys.dayThread(d.str))) ?? null;
 };
 
+/**
+ * Web link to the Siege Log comment. Built from ids when the thread belongs to this post;
+ * otherwise (daily post's thread) read the comment's permalink. Best effort: null on failure.
+ */
+const threadUrlFor = async (threadId: string | null): Promise<string | null> => {
+  if (!isT1(threadId)) return null;
+  try {
+    const postId = context.postId;
+    const sub = context.subredditName;
+    if (postId && sub && (await redis.get(keys.postThread(postId))) === threadId)
+      return `https://www.reddit.com/r/${sub}/comments/${postId.slice(3)}/comment/${threadId.slice(3)}/`;
+    return (await reddit.getCommentById(threadId)).url;
+  } catch (error) {
+    console.warn('siege log link failed', error);
+    return null;
+  }
+};
+
 /** Best effort: give the new champion the 👑 flair and clear it from the previous holder. */
 const crownFlair = async (d: Day, user: string): Promise<void> => {
   const subredditName = context.subredditName;
@@ -210,7 +228,10 @@ api.get('/today', async (c) => {
       getTotal(d),
       getThreadId(d),
     ]);
-    const house = throne ? null : await getHouse(d);
+    const [house, threadUrl] = await Promise.all([
+      throne ? null : getHouse(d),
+      threadUrlFor(threadId),
+    ]);
     const [used, streak, subscribed] = username
       ? await Promise.all([
           playsUsed(d, username),
@@ -241,6 +262,7 @@ api.get('/today', async (c) => {
       streak: liveStreak(streak, d.index),
       bestStreak: streak?.best ?? 0,
       threadId,
+      threadUrl,
       subreddit: context.subredditName ?? null,
       subscribed: subscribed !== undefined && subscribed !== null,
     });

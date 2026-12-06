@@ -90,6 +90,14 @@
           </ul>
           <button id="start-btn" class="btn" disabled>Siege the Throne</button>
           <p class="msg hidden" id="start-msg"></p>
+          <div class="practice hidden" id="practice">
+            <span>Practice mode</span>
+            <button id="retry-conn-btn" class="btn-link" type="button">Retry connection</button>
+          </div>
+          <details class="log hidden" id="start-log">
+            <summary>Today's throne</summary>
+            <div id="start-board" class="board"></div>
+          </details>
           <p class="credit" id="credit"></p>
           <button id="feed-btn-start" class="btn-link hidden" type="button">Back to feed</button>
         </div>
@@ -130,8 +138,10 @@
             </div>
           </dl>
           <p class="throne-line hidden" id="result-server"></p>
+          <button id="retry-btn" class="btn btn-alt btn-wide hidden" type="button">Couldn't reach the castle — Retry</button>
           <button id="again-btn" class="btn">Play again</button>
           <div class="actions">
+            <button id="discuss-btn" class="btn btn-alt hidden" type="button">Discuss in the Siege Log</button>
             <button id="share-btn" class="btn btn-alt hidden" type="button">Share to the Siege Log</button>
             <button id="join-btn" class="btn btn-alt hidden" type="button">Join r/sub</button>
             <button id="feed-btn-result" class="btn-link hidden" type="button">Back to feed</button>
@@ -141,6 +151,22 @@
             <summary>Throne Log &amp; today's top 10</summary>
             <div id="result-board" class="board"></div>
           </details>
+          <details class="log" id="result-howto">
+            <summary>How to play</summary>
+            <ul class="howto">
+              <li>Tap a column to drop the next crest.</li>
+              <li>Join 3 of a kind to pop them. Falls can chain!</li>
+              <li>You have 45 seconds to out-score the champion. Your pops smash their boulders.</li>
+            </ul>
+          </details>
+        </div>
+      </section>
+
+      <section id="pause" class="overlay pause hidden" aria-live="polite">
+        <div class="card">
+          <h1 id="pause-title">Paused</h1>
+          <p class="sub" id="pause-sub">The clock is stopped.</p>
+          <button id="resume-btn" class="btn" type="button">Tap to resume</button>
         </div>
       </section>
     </div>

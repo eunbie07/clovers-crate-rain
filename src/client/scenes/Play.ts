@@ -188,6 +188,8 @@ export class Play extends Phaser.Scene {
   private grid: (Cell | null)[] = [];
   private mode: 'idle' | 'playing' | 'ended' = 'idle';
   private startAt = 0;
+  /** performance.now() when the run was paused (tab hidden); null while the clock runs. */
+  private pausedAt: number | null = null;
   private ghostIdx = 0;
   private ghostScore = 0;
   private tugRatio = 0.5;
@@ -571,22 +573,40 @@ export class Play extends Phaser.Scene {
     this.prepareRun();
     this.mode = 'playing';
     this.startAt = performance.now();
+    this.pausedAt = null;
     this.updateHud(0);
   }
 
+  /**
+   * Freezes the game clock mid-run (tab hidden / window blurred). Game time t stops, so the
+   * timeline and the ghost replay stay consistent. Returns false when there is nothing to pause.
+   */
+  pauseRun(): boolean {
+    if (this.mode !== 'playing' || this.s.over) return false;
+    if (this.pausedAt === null) this.pausedAt = performance.now();
+    return true;
+  }
+
+  /** Restarts the clock where it stopped: paused wall time never counts as game time. */
+  resumeRun(): void {
+    if (this.pausedAt === null) return;
+    this.startAt += performance.now() - this.pausedAt;
+    this.pausedAt = null;
+  }
+
   private now(): number {
-    return performance.now() - this.startAt;
+    return (this.pausedAt ?? performance.now()) - this.startAt;
   }
 
   override update(): void {
-    if (this.mode !== 'playing') return;
+    if (this.mode !== 'playing' || this.pausedAt !== null) return;
     const t = this.now();
     this.handle(advance(this.s, t));
     this.updateHud(Math.min(t, this.s.rules.durationMs));
   }
 
   private onPointer(x: number, y: number): void {
-    if (this.mode !== 'playing' || this.s.over) return;
+    if (this.mode !== 'playing' || this.s.over || this.pausedAt !== null) return;
     if (y < this.L.boardTop - 50 || y > this.boardBottom + 30) return;
     const col = this.colAt(x);
     if (col === null) return;
