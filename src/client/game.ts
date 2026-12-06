@@ -423,12 +423,10 @@ const boot = async (): Promise<void> => {
       updateSocial();
       void showBoard('result-board', 'result-log');
     } else if (!r.ok && r.error?.code === 'conflict') {
-      // An earlier attempt reached the castle but its reply was lost: the run is recorded.
-      pending = null;
-      sharedRunId = p.id;
-      setText('result-msg', 'Your siege was recorded.');
-      updateSocial();
-      void showBoard('result-board', 'result-log');
+      // An earlier attempt is still being recorded (a finished one replays its result with 200):
+      // keep the run so Retry fetches the real outcome.
+      setText('result-msg', 'Still recording your siege — tap Retry in a moment.');
+      retryBtn.classList.remove('hidden');
     } else if (
       !r.ok &&
       r.error &&

@@ -70,9 +70,14 @@ const isTwist = (v: unknown): v is TwistId => typeof v === 'string' && (TWIST_ID
 
 export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ErrorResponse | null };
 
+/** A hung request must still end so the caller's Retry path appears. */
+const FETCH_TIMEOUT_MS = 15_000;
+
 const call = async <T>(path: string, init?: RequestInit): Promise<ApiResult<T>> => {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS);
   try {
-    const res = await fetch(path, init);
+    const res = await fetch(path, { ...init, signal: ctrl.signal });
     const body = (await res.json().catch(() => null)) as unknown;
     if (!res.ok) {
       const err = body && typeof body === 'object' && 'status' in body ? (body as ErrorResponse) : null;
@@ -81,6 +86,8 @@ const call = async <T>(path: string, init?: RequestInit): Promise<ApiResult<T>> 
     return { ok: true, data: body as T };
   } catch {
     return { ok: false, error: null };
+  } finally {
+    clearTimeout(timer);
   }
 };
 

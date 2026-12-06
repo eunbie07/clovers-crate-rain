@@ -11,7 +11,9 @@ import {
   decideThrone,
   encodeRun,
   encodeThrone,
+  parseDoneResponse,
   parseLogEntry,
+  parseTakeResult,
   parseRun,
   parseThrone,
   playsLeftFrom,
@@ -104,4 +106,34 @@ void test('plays and rank helpers', () => {
   assert.equal(rankFrom(undefined, 4), null);
   assert.equal(rankFrom(3, 4), 1);
   assert.equal(rankFrom(0, 4), 4);
+});
+
+void test('parseTakeResult round-trips and rejects junk', () => {
+  const champion = { username: 'alice', score: 900, ver: 2 };
+  const prev = { username: 'bob', score: 800, ver: 1 };
+  assert.deepEqual(parseTakeResult(JSON.stringify({ took: true, champion, prev })), { took: true, champion, prev });
+  assert.deepEqual(parseTakeResult(JSON.stringify({ took: false, champion })), { took: false, champion });
+  assert.equal(parseTakeResult(undefined), null);
+  assert.equal(parseTakeResult('nope'), null);
+  assert.equal(parseTakeResult(JSON.stringify({ took: 'yes', champion })), null);
+  assert.equal(parseTakeResult(JSON.stringify({ took: true, champion, prev: { username: 1 } })), null);
+});
+
+void test('parseDoneResponse replays a stored submit response only', () => {
+  const done = {
+    type: 'submit',
+    result: 'defended',
+    beatOpponent: false,
+    yourScore: 120,
+    throneScore: 900,
+    rank: 3,
+    champion: { username: 'alice', score: 900, ver: 2 },
+    playsLeft: 2,
+    streak: 1,
+    bestStreak: 1,
+  };
+  assert.deepEqual(parseDoneResponse(JSON.stringify(done)), done);
+  assert.equal(parseDoneResponse(undefined), null);
+  assert.equal(parseDoneResponse('{'), null);
+  assert.equal(parseDoneResponse(JSON.stringify({ ...done, type: 'today' })), null);
 });

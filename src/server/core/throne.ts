@@ -2,7 +2,7 @@
 
 import type { Rules } from '../../shared/engine/rules.ts';
 import { validateTimeline, type Timeline } from '../../shared/engine/timeline.ts';
-import type { LogEntry } from '../../shared/api.ts';
+import type { Champion, LogEntry, SubmitResponse } from '../../shared/api.ts';
 
 export const DAY_MS = 86_400_000;
 /** Max timeline events accepted (a 45s game cannot produce anywhere near this many resolutions). */
@@ -31,6 +31,10 @@ export const keys = {
   postThread: (postId: string) => `post:${postId}:thread`,
   /** Dethrone-reply throttle: hash { n: throne changes today, last: ms of last reply }. */
   dethrone: (d: string) => `day:${d}:dethrone`,
+  /** Hourly dethrone-reply slot (SET NX with a 1h expiry). */
+  dethroneSlot: (d: string) => `day:${d}:dethrone:slot`,
+  /** Cached permalink of a Siege Log comment. */
+  threadUrl: (commentId: string) => `thread:${commentId}:url`,
   /** Set once the day-close finale reply has been posted. */
   closed: (d: string) => `day:${d}:closed`,
   streak: (user: string) => `user:${user}:streak`,
@@ -143,3 +147,34 @@ export const playsLeftFrom = (used: number, max: number): number => Math.max(0, 
 /** 1-based descending rank from an ascending zRank index and the set size. */
 export const rankFrom = (ascIndex: number | undefined, card: number): number | null =>
   ascIndex === undefined ? null : card - ascIndex;
+
+/** Throne CAS outcome, remembered on the run so a retried submit never re-contests. `prev` only when `took`. */
+export type TakeResult = { took: boolean; champion: Champion; prev?: Champion };
+
+const isChampion = (v: unknown): v is Champion =>
+  typeof v === 'object' &&
+  v !== null &&
+  typeof (v as Champion).username === 'string' &&
+  Number.isInteger((v as Champion).score) &&
+  Number.isInteger((v as Champion).ver);
+
+export const parseTakeResult = (raw: string | undefined): TakeResult | null => {
+  if (raw === undefined) return null;
+  const o = safeJson(raw);
+  if (typeof o !== 'object' || o === null) return null;
+  const { took, champion, prev } = o as Record<string, unknown>;
+  if (typeof took !== 'boolean' || !isChampion(champion)) return null;
+  if (prev !== undefined && !isChampion(prev)) return null;
+  return prev === undefined ? { took, champion } : { took, champion, prev };
+};
+
+/** Final submit response stored on the run (`done`): a repeated submit replays it instead of 409. */
+export const parseDoneResponse = (raw: string | undefined): SubmitResponse | null => {
+  if (raw === undefined) return null;
+  const o = safeJson(raw);
+  if (typeof o !== 'object' || o === null) return null;
+  const r = o as Record<string, unknown>;
+  if (r.type !== 'submit' || typeof r.result !== 'string' || !Number.isInteger(r.yourScore) || !isChampion(r.champion))
+    return null;
+  return o as SubmitResponse;
+};

@@ -131,9 +131,10 @@ const DEMO_KEY = 'demo:postId';
 
 /**
  * Dev sub only: keeps one permanent evergreen demo post for judges. Creates it when missing
- * (or removed/deleted), stickies it best effort, and logs its permalink as `[DEMO]`.
+ * (or removed/deleted), stickies it best effort, and logs its permalink as `[DEMO]`. `created`: an
+ * evergreen post just made by the install trigger, reused instead of creating a second one.
  */
-export const ensureDemoPost = async (): Promise<void> => {
+export const ensureDemoPost = async (created?: Awaited<ReturnType<typeof createPost>>): Promise<void> => {
   if (context.subredditName !== DEMO_SUB) return;
   let id = await redis.get(DEMO_KEY);
   if (id) {
@@ -145,7 +146,7 @@ export const ensureDemoPost = async (): Promise<void> => {
     }
   }
   if (!id) {
-    const post = await createPost();
+    const post = created ?? (await createPost());
     id = post.id;
     await redis.set(DEMO_KEY, id);
     try {

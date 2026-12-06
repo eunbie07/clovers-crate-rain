@@ -47,3 +47,8 @@
 2. 실기기 피드백 반영
 3. README(필수, 템플릿 그대로면 거절), 스크린샷, 1분 미만 영상, Devpost 영문 설명, 피드백 설문
 4. 데모 포스트 = 상시 포스트 링크 (심사 기간 12/16까지 유지)
+
+## Note: Day 1 state reset at r2 deploy
+The RULES r2 version bump was deployed before any real players (launch day had none). Stored
+Day-1 throne/house timelines no longer validated under r2, so Day 1 state was effectively reset at
+the r2 deploy (house ghost regenerated; no human throne lost).

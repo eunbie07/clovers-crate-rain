@@ -17,9 +17,10 @@ scheduler.post('/daily-post', async (c) => {
 });
 
 // Cron "55 23 * * *": finale reply under the day's Siege Log (champion, top 3, siege count).
+// Looks back 30 min so a run delayed past 00:00 UTC still closes the day it was meant for.
 scheduler.post('/day-close', async (c) => {
   try {
-    const id = await postDayClose(dayIndexOf(Date.now()));
+    const id = await postDayClose(dayIndexOf(Date.now() - 30 * 60_000));
     console.log(`day close: ${id ?? 'skipped'}`);
   } catch (error) {
     console.error('day close failed', error);

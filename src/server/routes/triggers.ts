@@ -12,7 +12,7 @@ triggers.post('/on-app-install', async (c) => {
     const input = await c.req.json<OnAppInstallRequest>();
     // Dev sub only (guarded inside); never fails the install.
     await runSelfTest('install').catch((error: unknown) => console.error('[SELFTEST] crashed', error));
-    await ensureDemoPost().catch((error: unknown) => console.error('[DEMO] failed', error));
+    await ensureDemoPost(post).catch((error: unknown) => console.error('[DEMO] failed', error));
 
     return c.json<TriggerResponse>(
       {

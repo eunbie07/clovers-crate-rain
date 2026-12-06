@@ -22,6 +22,8 @@ import {
 } from '../../shared/api';
 import {
   dayNumber,
+  DETHRONE_FREE_PER_DAY,
+  DETHRONE_THROTTLE_MS,
   dethroneText,
   encodeStreak,
   isSubmitResult,
@@ -29,7 +31,6 @@ import {
   nextStreak,
   parseStreak,
   shareText,
-  shouldAnnounceDethrone,
   type Streak,
 } from '../../shared/social';
 import { setChampionFlair } from '../core/flair';
@@ -43,13 +44,16 @@ import {
   encodeRun,
   encodeThrone,
   keys,
+  parseDoneResponse,
   parseLogEntry,
   parseRun,
+  parseTakeResult,
   parseThrone,
   playsLeftFrom,
   rankFrom,
   safeJson,
   seedForDay,
+  type TakeResult,
   type Throne,
 } from '../core/throne';
 
@@ -59,6 +63,7 @@ const RUN_TTL_S = 86_400;
 const MAX_BODY_BYTES = 64 * 1024;
 const LOG_KEEP = 50;
 const CAS_RETRIES = 3;
+const THREAD_URL_TTL_S = 30 * 86_400;
 
 export const api = new Hono();
 
@@ -134,11 +139,18 @@ const getThreadId = async (d: Day): Promise<string | null> => {
 const threadUrlFor = async (threadId: string | null): Promise<string | null> => {
   if (!isT1(threadId)) return null;
   try {
+    const cached = await redis.get(keys.threadUrl(threadId));
+    if (cached) return cached;
     const postId = context.postId;
     const sub = context.subredditName;
-    if (postId && sub && (await redis.get(keys.postThread(postId))) === threadId)
-      return `https://www.reddit.com/r/${sub}/comments/${postId.slice(3)}/comment/${threadId.slice(3)}/`;
-    return (await reddit.getCommentById(threadId)).url;
+    const url =
+      postId && sub && (await redis.get(keys.postThread(postId))) === threadId
+        ? `https://www.reddit.com/r/${sub}/comments/${postId.slice(3)}/comment/${threadId.slice(3)}/`
+        : (await reddit.getCommentById(threadId)).url;
+    await redis.set(keys.threadUrl(threadId), url, {
+      expiration: new Date(Date.now() + THREAD_URL_TTL_S * 1000),
+    });
+    return url;
   } catch (error) {
     console.warn('siege log link failed', error);
     return null;
@@ -164,23 +176,26 @@ const crownFlair = async (d: Day, user: string): Promise<void> => {
 };
 
 /**
- * Best effort app reply under the Siege Log when the throne changes hands. First
- * DETHRONE_FREE_PER_DAY per day individually, then at most one per hour. Never throws.
+ * Best effort app reply under the day's Siege Log (falls back to this post's) when the throne
+ * changes hands. First DETHRONE_FREE_PER_DAY per day individually, then at most one per hour
+ * (slot claimed atomically with SET NX). Never throws.
  */
 const announceDethrone = async (
   d: Day,
   text: string
 ): Promise<void> => {
   try {
-    const threadId = await getThreadId(d);
+    const threadId = (await redis.get(keys.dayThread(d.str))) ?? (await getThreadId(d));
     if (!isT1(threadId)) return;
     const key = keys.dethrone(d.str);
     const n = await redis.hIncrBy(key, 'n', 1);
     if (n === 1) await redis.expire(key, DAY_TTL_S);
-    const last = Number(await redis.hGet(key, 'last'));
-    const now = Date.now();
-    if (!shouldAnnounceDethrone(n, Number.isFinite(last) && last > 0 ? last : null, now)) return;
-    await redis.hSet(key, { last: String(now) });
+    const expiration = new Date(Date.now() + DETHRONE_THROTTLE_MS);
+    if (n <= DETHRONE_FREE_PER_DAY) {
+      await redis.set(keys.dethroneSlot(d.str), '1', { expiration });
+    } else if (!(await redis.set(keys.dethroneSlot(d.str), '1', { nx: true, expiration }))) {
+      return;
+    }
     await reddit.submitComment({ id: threadId, text, runAs: 'APP' });
   } catch (error) {
     console.warn('dethrone reply failed', error);
@@ -211,7 +226,7 @@ api.get('/splash', async (c) => {
       total,
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
       streak: liveStreak(streak, d.index),
-      latest: last ? { user: last.user, agoMs: Math.max(0, now - last.at) } : null,
+      latest: throne && last ? { user: last.user, agoMs: Math.max(0, now - last.at) } : null,
     });
   } catch (error) {
     console.error('splash failed', error);
@@ -324,9 +339,6 @@ api.post('/run/start', async (c) => {
   }
 });
 
-/** `prev` = the champion dethroned (only when `took`). */
-type TakeResult = { took: boolean; champion: Champion; prev?: Champion };
-
 /** Optimistic CAS on the throne hash: watch → read → decide → multi/exec, retried on conflict. */
 const contestThrone = async (
   d: Day,
@@ -417,9 +429,14 @@ api.post('/run/submit', async (c) => {
   if (typeof runId !== 'string' || !/^[a-z0-9]{6,32}$/.test(runId))
     return fail(c, 400, 'bad_request', 'Bad runId');
 
-  const run = parseRun(await redis.hGetAll(keys.run(runId)));
+  const runHash = await redis.hGetAll(keys.run(runId));
+  const run = parseRun(runHash);
   if (!run || run.user !== username)
     return fail(c, 404, 'not_found', 'Run not found');
+  // Already fully recorded: replay the stored result so a client retry sees the real outcome.
+  const done = parseDoneResponse(runHash.done);
+  if (done) return c.json<SubmitResponse>(done);
+  // `submitted` without `done` = another request is recording it right now (a failed one clears it).
   if (run.submitted) return fail(c, 409, 'conflict', 'Run already submitted');
   const now = Date.now();
   if (now - run.startedAt > MAX_RUN_AGE_MS)
@@ -432,7 +449,7 @@ api.post('/run/submit', async (c) => {
     console.warn(`rejected run ${runId} by ${username}: ${check.error}`);
     return fail(c, 400, 'invalid_run', `Rejected: ${check.error}`);
   }
-  // Atomic single-use guard.
+  // Atomic single-use guard; cleared again if recording fails so the client can retry.
   if ((await redis.hSetNX(keys.run(runId), 'submitted', String(now))) !== 1) {
     return fail(c, 409, 'conflict', 'Run already submitted');
   }
@@ -446,12 +463,18 @@ api.post('/run/submit', async (c) => {
       await redis.zAdd(lbKey, { member: username, score });
       await redis.expire(lbKey, DAY_TTL_S);
     }
-    const house = await getHouse(d);
-    const { took, champion, prev } = await contestThrone(d, username, tl, house);
+    // A retry after a failed attempt reuses the remembered CAS outcome instead of re-contesting.
+    let take = parseTakeResult(runHash.take);
+    if (!take) {
+      take = await contestThrone(d, username, tl, await getHouse(d));
+      await redis.hSet(keys.run(runId), { take: JSON.stringify(take) });
+    }
+    const { took, champion, prev } = take;
     const ko = tl.final.reason === 'KO';
     const result = took ? 'took_throne' : ko ? 'lost' : 'defended';
     const maxChain = tl.events.reduce((m, e) => Math.max(m, e.chain), 0);
-    if (took) {
+    // Flair + dethrone reply at most once per run, even across retries.
+    if (took && (await redis.hSetNX(keys.run(runId), 'crowned', '1')) === 1) {
       await crownFlair(d, username);
       if (prev)
         await announceDethrone(
@@ -470,7 +493,10 @@ api.post('/run/submit', async (c) => {
         result,
       });
       const totalKey = keys.total(d.str);
-      if ((await redis.incrBy(totalKey, 1)) === 1)
+      if (
+        (await redis.hSetNX(keys.run(runId), 'counted', '1')) === 1 &&
+        (await redis.incrBy(totalKey, 1)) === 1
+      )
         await redis.expire(totalKey, DAY_TTL_S);
       streak = nextStreak(await getStreak(username), d.index);
       await redis.hSet(keys.streak(username), encodeStreak(streak));
@@ -482,7 +508,7 @@ api.post('/run/submit', async (c) => {
       redis.zCard(lbKey),
       playsUsed(dayFor(dayIndexOf(now)), username),
     ]);
-    return c.json<SubmitResponse>({
+    const response: SubmitResponse = {
       type: 'submit',
       result,
       beatOpponent: !ko && score > run.opponentScore,
@@ -494,9 +520,14 @@ api.post('/run/submit', async (c) => {
       streak: liveStreak(streak, dayIndexOf(now)),
       bestStreak: streak?.best ?? 0,
       playersToday: card,
-    });
+    };
+    await redis.hSet(keys.run(runId), { done: JSON.stringify(response) });
+    return c.json<SubmitResponse>(response);
   } catch (error) {
     console.error('run/submit failed', error);
+    await redis
+      .hDel(keys.run(runId), ['submitted'])
+      .catch((e: unknown) => console.warn('submit unlock failed', e));
     return fail(c, 500, 'bad_request', 'Could not record the siege');
   }
 });
