@@ -51,9 +51,6 @@ const setText = (id: string, text: string | null): void => {
 const displayName = (name: string): string =>
   name === HOUSE_NAME ? name : `u/${name}`;
 
-const sieges = (n: number): string =>
-  `${n} siege${n === 1 ? '' : 's'} left today`;
-
 const streakText = (n: number): string => (n > 0 ? `🔥 ${n}` : '0');
 
 /** Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names are user data). */
@@ -95,29 +92,70 @@ const showBoard = async (): Promise<void> => {
   if (r.ok && r.data.type === 'log') renderBoard('result-board', r.data);
 };
 
-/** Small-caps outcome line above the result headline. */
-const setKicker = (text: string, win: boolean): void => {
-  const k = el('result-kicker');
-  k.textContent = text;
-  k.classList.toggle('win', win);
+/** Shows or hides a stats cell (unknown values are hidden, never shown as a dash). */
+const showCell = (id: string, on: boolean): void => {
+  el(id).classList.toggle('hidden', !on);
 };
 
-const showLocalResult = (r: RunResult): void => {
-  setKicker(r.ko ? 'Walls breached' : r.win ? 'Victory' : 'Defeat', r.win);
-  el('result-title').textContent = r.win
-    ? 'You took the throne!'
-    : 'The champion holds';
-  el('result-sub').textContent = r.ko
-    ? 'A column reached the battlements. Keep your stacks low.'
+const pts = (n: number): string => `${n.toLocaleString('en-US')} pt${n === 1 ? '' : 's'}`;
+
+type Progress = {
+  score: number;
+  ko: boolean;
+  /** House ghost score when known to the client (it was today's or this run's opponent). */
+  houseScore: number | null;
+  rank: number | null;
+  players: number | null;
+  /** Throne to compare against; null when there is nothing to chase (you took it). */
+  champ: { name: string; score: number } | null;
+};
+
+/** The single best consolation/progress line a run earned (null if none applies). */
+const progressLine = (p: Progress): string | null => {
+  if (!p.ko && p.houseScore !== null && p.score > p.houseScore) return 'Beat the House ✓';
+  if (p.rank !== null && p.players) {
+    const pct = Math.max(1, Math.ceil((p.rank / p.players) * 100));
+    if (pct <= 50) return `Top ${pct}% today`;
+  }
+  if (p.champ && p.score <= p.champ.score) return `${pts(p.champ.score - p.score + 1)} short of ${p.champ.name}`;
+  return null;
+};
+
+/** Last local result, so the server reply can refine the same card. */
+let shown: { r: RunResult; houseScore: number | null } | null = null;
+
+const showLocalResult = (r: RunResult, knownHouse: number | null): void => {
+  const houseScore = r.ghostName === HOUSE_NAME ? r.ghostScore : knownHouse;
+  shown = { r, houseScore };
+  el('result-title').textContent = r.ko
+    ? 'Knocked out'
     : r.win
-      ? `You beat ${r.ghostName} by ${r.score - r.ghostScore}.`
-      : `${r.ghostName} wins by ${r.ghostScore - r.score}.`;
-  el('r-score').textContent = String(r.score);
-  el('r-ghost').textContent = String(r.ghostScore);
+      ? 'You took the throne!'
+      : 'The champion holds';
+  setText(
+    'result-sub',
+    r.ko && r.koT !== null
+      ? `${r.koCol === null ? 'A column' : `Column ${r.koCol + 1}`} reached the top at ${(r.koT / 1000).toFixed(1)}s`
+      : null
+  );
+  el('r-score').textContent = r.score.toLocaleString('en-US');
+  el('r-ghost-name').textContent = r.ghostName;
+  el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
   el('r-blocked').textContent = String(r.stonesBlocked);
-  el('r-rank').textContent = '—';
-  el('r-streak').textContent = '—';
+  showCell('r-rank-cell', false);
+  showCell('r-streak-cell', false);
+  setText(
+    'result-progress',
+    progressLine({
+      score: r.score,
+      ko: r.ko,
+      houseScore,
+      rank: null,
+      players: null,
+      champ: r.win ? null : { name: r.ghostName, score: r.ghostScore },
+    })
+  );
   setText('result-server', null);
   setText('result-msg', null);
   el('result-log').classList.add('hidden');
@@ -126,39 +164,44 @@ const showLocalResult = (r: RunResult): void => {
 
 const showServerResult = (s: SubmitResponse): void => {
   const holder = displayName(s.champion.username);
-  const won = s.result === 'took_throne' || s.beatOpponent;
-  if (won) setKicker('Victory', true);
-  else if (el('result-kicker').classList.contains('win')) setKicker('Defeat', false);
   if (s.result === 'took_throne') {
     el('result-title').textContent = 'You took the throne!';
-  } else if (s.result === 'lost') {
+  } else if (s.result === 'defended') {
     el('result-title').textContent = 'The champion holds';
-  } else if (s.beatOpponent) {
-    el('result-title').textContent = 'Victory — but the throne moved on';
-    el('result-sub').textContent =
-      `${holder} already holds it with ${s.throneScore}.`;
-  } else {
-    el('result-title').textContent = 'The champion holds';
+    if (s.beatOpponent)
+      setText('result-sub', `You won your duel, but ${holder} took the throne first with ${s.throneScore.toLocaleString('en-US')}.`);
   }
-  el('r-ghost').textContent = String(s.throneScore);
-  el('r-rank').textContent = s.rank === null ? '—' : `#${s.rank}`;
+  el('r-rank').textContent = s.rank === null ? '' : `#${s.rank}`;
+  showCell('r-rank-cell', s.rank !== null);
   el('r-streak').textContent = streakText(s.streak);
-  setText(
-    'result-server',
-    `👑 ${holder} holds the throne · ${sieges(s.playsLeft)}`
-  );
+  showCell('r-streak-cell', s.streak > 0);
+  if (shown) {
+    setText(
+      'result-progress',
+      progressLine({
+        score: s.yourScore,
+        ko: shown.r.ko,
+        houseScore: shown.houseScore,
+        rank: s.rank,
+        players: s.playersToday ?? null,
+        champ: s.result === 'took_throne' ? null : { name: holder, score: s.throneScore },
+      })
+    );
+  }
+  setText('result-server', `👑 ${holder} holds the throne`);
 };
 
 const showStartInfo = (today: Today): void => {
   el('s-champ').textContent = today.ghostName;
-  el('s-champ-score').textContent = `${today.ghost.final.score.toLocaleString('en-US')} pts`;
-  el('s-total').textContent = today.online ? today.total.toLocaleString('en-US') : '—';
-  el('s-streak').textContent = today.online ? streakText(today.streak) : '—';
-  el('s-best').textContent =
-    today.online && today.bestStreak > 0 ? `best ${today.bestStreak}` : '';
+  el('s-champ-score').textContent = pts(today.ghost.final.score);
+  el('s-total').textContent = today.total.toLocaleString('en-US');
+  showCell('s-total-cell', today.online);
+  el('s-streak').textContent = streakText(today.streak);
+  showCell('s-streak-cell', today.online && today.streak > 0);
+  el('s-best').textContent = today.bestStreak > today.streak ? `best ${today.bestStreak}` : '';
   el('credit').textContent = today.online
-    ? `by u/${CREATOR} · a new siege every day at 00:00 UTC`
-    : `by u/${CREATOR} · offline practice`;
+    ? `by u/${CREATOR}\nA new siege every day at 00:00 UTC`
+    : `by u/${CREATOR}\nOffline practice`;
 };
 
 /**
@@ -181,6 +224,8 @@ const boot = async (): Promise<void> => {
   el('twist-blurb').textContent = info.blurb;
   el('start-day').textContent = `Day #${today.dayNumber}`;
   showStartInfo(today);
+  /** Today's house ghost score, when the house still held the throne at load. */
+  const todayHouse = today.ghostName === HOUSE_NAME ? today.ghost.final.score : null;
 
   const size = canvasSize();
   const game = new Phaser.Game({
@@ -324,7 +369,7 @@ const boot = async (): Promise<void> => {
   };
 
   const onRunEnd = async (result: RunResult): Promise<void> => {
-    showLocalResult(result);
+    showLocalResult(result, todayHouse);
     shareBtn.disabled = false;
     shareBtn.textContent = 'Share to the Siege Log';
     updateSocial();

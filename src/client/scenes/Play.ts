@@ -8,7 +8,7 @@ import { advance, applyInput, createGame, getTimeline, type GameEvent, type Game
 import type { Timeline } from '../../shared/engine/timeline';
 import { comboMultHundredths } from '../../shared/engine/rules';
 import { TWIST_INFO, type Today } from '../data';
-import { isMuted, setMuted, sfx } from '../audio';
+import { isMuted, readStore, setMuted, sfx, writeStore } from '../audio';
 import {
   CRACK_KEY,
   DANGER_KEY,
@@ -54,7 +54,8 @@ export type Layout = {
   bestLabel: Anchor;
   bestText: Anchor;
   dividers: number[];
-  mute: Anchor;
+  /** HUD label font size: >= 13 CSS px at the zoom this layout is used at on phones. */
+  labelSize: number;
 };
 
 /** Picks the layout for a viewport aspect (height / width). */
@@ -75,18 +76,18 @@ export const layoutFor = (aspect: number, cols: number, rows: number): Layout =>
       panel: { x: 18, y: 148, w: WORLD_W - 36, h: 68 },
       nextLabel: a(32, 182, 0, 0.5),
       queue: [
-        { x: 108, y: 182, size: 54 },
-        { x: 160, y: 186, size: 38 },
-        { x: 200, y: 189, size: 30 },
+        { x: 116, y: 182, size: 54 },
+        { x: 168, y: 186, size: 38 },
+        { x: 205, y: 189, size: 30 },
       ],
-      comboLabel: a(238, 156),
-      comboText: a(238, 172),
-      pips: { x: 352, y: 168 },
-      bar: { x: 344, y: 194, w: 64 },
-      bestLabel: a(426, 156),
-      bestText: a(426, 172),
-      dividers: [224, 414],
-      mute: a(WORLD_W - 30, 182, 1, 0.5),
+      comboLabel: a(236, 152),
+      comboText: a(236, 176),
+      pips: { x: 324, y: 164 },
+      bar: { x: 312, y: 196, w: 60 },
+      bestLabel: a(392, 152),
+      bestText: a(392, 176),
+      dividers: [224, 382],
+      labelSize: 18,
     };
   }
   const c = 68;
@@ -107,14 +108,14 @@ export const layoutFor = (aspect: number, cols: number, rows: number): Layout =>
       { x: px, y: 346, size: 45 },
       { x: px, y: 400, size: 35 },
     ],
-    comboLabel: m(px, 446),
-    comboText: m(px, 464),
-    pips: { x: px - 24, y: 500 },
-    bar: { x: px - 32, y: 516, w: 64 },
-    bestLabel: m(px, 560),
-    bestText: m(px, 578),
+    comboLabel: m(px, 440),
+    comboText: m(px, 466),
+    pips: { x: px - 24, y: 514 },
+    bar: { x: px - 32, y: 530, w: 64 },
+    bestLabel: m(px, 562),
+    bestText: m(px, 612),
     dividers: [],
-    mute: { x: px, y: 214 + rows * c - 10, ox: 0.5, oy: 1 },
+    labelSize: 20,
   };
 };
 
@@ -132,6 +133,18 @@ const RISE_MS = 170;
 
 const CHAIN_COLORS = ['#fff4dc', '#ffe08a', '#ffb347', '#ff7a3d', '#ff3d6e', '#d96bff'];
 
+/** Speaker toggle, in the header gap between the timer and the title. */
+const MUTE_X = 142;
+const MUTE_Y = 34;
+/** Set once the "pop crests to smash boulders" tip has been shown in this browser. */
+const TIP_KEY = 'toc-tip-smash';
+/** The opening hint stays up until the first 2+ chain or this many drops. */
+const HINT_MAX_DROPS = 3;
+/** The bottom row nudges this long before a rise. */
+const RISE_WARN_MS = 1000;
+
+const reducedMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 type Cell = { img: Phaser.GameObjects.Image; v: number };
 type Ev<K extends GameEvent['type']> = Extract<GameEvent, { type: K }>;
 
@@ -143,6 +156,9 @@ export type RunResult = {
   ghostName: string;
   win: boolean;
   ko: boolean;
+  /** KO only: game time (ms) and 0-based column that overflowed. */
+  koT: number | null;
+  koCol: number | null;
   timeline: Timeline;
 };
 
@@ -179,7 +195,11 @@ export class Play extends Phaser.Scene {
   private stonesBlocked = 0;
   private hintStep = 0;
   private hintOn = false;
-  private tipShown = false;
+  private hintDrops = 0;
+  private tipOn = false;
+  private ko: { t: number; col: number } | null = null;
+  private reduceMotion = false;
+  private zoom = 1;
   private endTimer: Phaser.Time.TimerEvent | null = null;
 
   private timerText: Phaser.GameObjects.Text;
@@ -198,7 +218,8 @@ export class Play extends Phaser.Scene {
   private comboPips: Phaser.GameObjects.Arc[] = [];
   private comboBar: Phaser.GameObjects.Rectangle;
   private bestText: Phaser.GameObjects.Text;
-  private muteText: Phaser.GameObjects.Text;
+  private muteIcon: Phaser.GameObjects.Graphics;
+  private riseBar: Phaser.GameObjects.Rectangle;
   private hintGlow: Phaser.GameObjects.Rectangle;
   private hintArrow: Phaser.GameObjects.Triangle;
   private colFlash: Phaser.GameObjects.Rectangle;
@@ -238,7 +259,9 @@ export class Play extends Phaser.Scene {
     this.L = layoutFor(gh / gw, this.cols, this.rows);
     this.sc = (this.L.cell - 4) / TEX;
     const zoom = Math.min(gw / WORLD_W, gh / this.L.h);
+    this.zoom = zoom;
     textRes = Math.max(1, Math.ceil(zoom));
+    this.reduceMotion = reducedMotion();
 
     createTextures(this);
     this.fx = this.add.group();
@@ -364,15 +387,18 @@ export class Play extends Phaser.Scene {
 
   private createHud(): void {
     const L = this.L;
+    const ls = L.labelSize;
     const label = (a: Anchor, s: string) =>
-      txt(this, a.x, a.y, s, 13, LABEL, { fontStyle: 'bold' }).setOrigin(a.ox, a.oy);
+      txt(this, a.x, a.y, s, ls, LABEL, { fontStyle: 'bold', align: a.ox === 0.5 ? 'center' : 'left' })
+        .setLineSpacing(-4)
+        .setOrigin(a.ox, a.oy);
 
-    txt(this, 22, 12, 'TIME', 13, LABEL, { fontStyle: 'bold' });
-    this.timerText = txt(this, 22, 26, '45.0', 40, INK, { fontStyle: 'bold' });
-    txt(this, WORLD_W - 22, 12, 'SCORE', 13, LABEL, { fontStyle: 'bold' }).setOrigin(1, 0);
-    this.scoreText = txt(this, WORLD_W - 22, 26, '0', 40, INK, { fontStyle: 'bold' }).setOrigin(1, 0);
-    txt(this, WORLD_W / 2, 18, 'THRONE OF CHAINS', 15, LABEL, { fontStyle: 'bold' }).setOrigin(0.5, 0);
-    txt(this, WORLD_W / 2, 40, `Today: ${TWIST_INFO[this.today.twistId].name}`, 14, LABEL, {
+    txt(this, 22, 8, 'TIME', ls, LABEL, { fontStyle: 'bold' });
+    this.timerText = txt(this, 22, 28, '45.0', 40, INK, { fontStyle: 'bold' });
+    txt(this, WORLD_W - 22, 8, 'SCORE', ls, LABEL, { fontStyle: 'bold' }).setOrigin(1, 0);
+    this.scoreText = txt(this, WORLD_W - 22, 28, '0', 40, INK, { fontStyle: 'bold' }).setOrigin(1, 0);
+    txt(this, WORLD_W / 2 + 18, 14, 'THRONE OF CHAINS', ls, LABEL, { fontStyle: 'bold' }).setOrigin(0.5, 0);
+    txt(this, WORLD_W / 2 + 18, 40, TWIST_INFO[this.today.twistId].name, ls, LABEL, {
       fontStyle: 'italic',
     }).setOrigin(0.5, 0);
 
@@ -385,8 +411,8 @@ export class Play extends Phaser.Scene {
     this.tugYou = this.add.rectangle(BAR_X0, ty, BAR_W / 2, 20, 0x2d62c4).setOrigin(0, 0.5);
     this.add.rectangle(BAR_X0 + BAR_W / 2, ty, 2, 28, PALETTE.ink, 0.5);
     this.tugKnob = this.add.image(BAR_X0 + BAR_W / 2, ty, STONE_KEY).setScale(0.22);
-    this.youScoreText = txt(this, BAR_X0, ty + 16, '0', 14, '#173a7a', { fontStyle: 'bold' });
-    this.ghostScoreText = txt(this, BAR_X0 + BAR_W, ty + 16, '', 14, '#7a1d16', { fontStyle: 'bold' }).setOrigin(
+    this.youScoreText = txt(this, BAR_X0, ty + 15, '0', ls, '#173a7a', { fontStyle: 'bold' });
+    this.ghostScoreText = txt(this, BAR_X0 + BAR_W, ty + 15, '', ls, '#7a1d16', { fontStyle: 'bold' }).setOrigin(
       1,
       0
     );
@@ -418,23 +444,22 @@ export class Play extends Phaser.Scene {
     this.add.rectangle(L.bar.x, L.bar.y, L.bar.w, 5, PALETTE.wall, 0.25).setOrigin(0, 0.5);
     this.comboBar = this.add.rectangle(L.bar.x, L.bar.y, 0, 5, PALETTE.gold).setOrigin(0, 0.5);
 
-    label(L.bestLabel, 'BEST');
+    label(L.bestLabel, L.tall ? 'BEST CHAIN' : 'BEST\nCHAIN');
     this.bestText = txt(this, L.bestText.x, L.bestText.y, '–', 20, INK, { fontStyle: 'bold' }).setOrigin(
       L.bestText.ox,
       L.bestText.oy
     );
 
-    this.muteText = txt(this, L.mute.x, L.mute.y, '', 15, INK, {
-      fontStyle: 'bold',
-      backgroundColor: '#d9c393',
-      padding: { x: 10, y: 9 },
-    })
-      .setOrigin(L.mute.ox, L.mute.oy)
-      .setInteractive({ useHandCursor: true });
-    this.muteText.on('pointerdown', () => {
-      setMuted(!isMuted());
-      this.refreshMute();
-    });
+    // Sound toggle: drawn speaker icon with a >= 44 CSS px hit area.
+    this.muteIcon = this.add.graphics({ x: MUTE_X, y: MUTE_Y });
+    const hit = Math.max(48, Math.ceil(48 / this.zoom));
+    this.add
+      .zone(MUTE_X, MUTE_Y, hit, hit)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        setMuted(!isMuted());
+        this.refreshMute();
+      });
     this.refreshMute();
 
     // Column feedback + onboarding hint.
@@ -443,9 +468,15 @@ export class Play extends Phaser.Scene {
     const bh = this.rows * cell;
     this.colFlash = this.add.rectangle(0, top + bh / 2, cell, bh, 0xfff4dc, 0).setDepth(1);
     this.hintGlow = this.add.rectangle(0, top + bh / 2, cell - 2, bh, PALETTE.gold, 0.18).setDepth(1);
-    this.hintArrow = this.add.triangle(0, top - 30, 0, 0, 28, 0, 14, 18, PALETTE.gold).setDepth(5);
+    this.hintArrow = this.add.triangle(0, top - 14, 0, 0, 28, 0, 14, 18, PALETTE.gold).setDepth(5);
     this.hintArrow.setStrokeStyle(2, PALETTE.ink);
     this.setHintVisible(false);
+
+    // Rising-row telegraph: a thin bar along the wall foot that fills until the next rise.
+    this.riseBar = this.add
+      .rectangle(L.boardX, this.boardBottom + 8, 0, 4, PALETTE.gold, 0.85)
+      .setOrigin(0, 0.5)
+      .setDepth(1);
 
     // Danger cue per column: red heat from the top plus a crack in the wall lip.
     for (let c = 0; c < this.cols; c++) {
@@ -467,7 +498,8 @@ export class Play extends Phaser.Scene {
       );
     }
 
-    this.tip = txt(this, L.boardX + (this.cols * cell) / 2, top + 40, '', 17, '#fff4dc', {
+    // First-volley tip, anchored just under the INCOMING band.
+    this.tip = txt(this, WORLD_W / 2, L.bandY + 24, 'Pop crests to smash incoming boulders!', 18, '#fff4dc', {
       fontStyle: 'bold',
       backgroundColor: '#3a2a1a',
       padding: { x: 10, y: 6 },
@@ -478,8 +510,28 @@ export class Play extends Phaser.Scene {
       .setVisible(false);
   }
 
+  /** Speaker glyph: sound waves when on, a cross when muted. */
   private refreshMute(): void {
-    this.muteText.setText(isMuted() ? '♪ off' : '♪ on');
+    const muted = isMuted();
+    const g = this.muteIcon.clear();
+    g.fillStyle(PALETTE.parchmentDark, 1).fillCircle(0, 0, 20);
+    g.lineStyle(2, PALETTE.ink, 0.35).strokeCircle(0, 0, 20);
+    g.fillStyle(PALETTE.ink, 1);
+    g.fillRect(-12, -5, 7, 10);
+    g.fillTriangle(-6, -5, 3, -12, 3, 12);
+    g.fillTriangle(-6, -5, 3, 12, -6, 5);
+    g.lineStyle(3, PALETTE.ink, 1);
+    if (muted) {
+      g.lineBetween(7, -6, 15, 6);
+      g.lineBetween(15, -6, 7, 6);
+    } else {
+      g.beginPath().arc(4, 0, 7, -0.9, 0.9).strokePath();
+      g.beginPath().arc(4, 0, 13, -0.9, 0.9).strokePath();
+    }
+  }
+
+  private shake(duration: number, intensity: number): void {
+    if (!this.reduceMotion) this.cameras.main.shake(duration, intensity);
   }
 
   // ---------------------------------------------------------------- run lifecycle
@@ -506,8 +558,10 @@ export class Play extends Phaser.Scene {
     this.maxChain = 0;
     this.stonesBlocked = 0;
     this.hintStep = 0;
+    this.hintDrops = 0;
     this.hintOn = this.s.opening.hintMoves.length > 0;
-    this.tip.setVisible(false);
+    this.ko = null;
+    this.hideTip();
     this.updateHud(0);
   }
 
@@ -557,6 +611,8 @@ export class Play extends Phaser.Scene {
       ghostName: this.today.ghostName,
       win,
       ko,
+      koT: this.ko?.t ?? null,
+      koCol: this.ko?.col ?? null,
       timeline: getTimeline(this.s),
     };
     this.game.events.emit(RUN_END, result);
@@ -590,6 +646,7 @@ export class Play extends Phaser.Scene {
           break;
         case 'resolveEnd':
           this.maxChain = Math.max(this.maxChain, e.chain);
+          if (e.chain >= 2) this.hintOn = false;
           sync = true;
           break;
         case 'rise':
@@ -607,6 +664,7 @@ export class Play extends Phaser.Scene {
           sync = true;
           break;
         case 'ko':
+          this.ko = { t: e.t, col: e.col };
           this.onKo();
           break;
         case 'end':
@@ -657,9 +715,10 @@ export class Play extends Phaser.Scene {
     this.tweens.add({ targets: cell.img, y: this.cellY(e.row), alpha: 1, duration: DROP_MS, ease: 'Quad.easeIn' });
     sfx.drop();
     if (this.hintOn) {
+      // Off-hint taps keep the hint up (for a few drops) instead of hiding it silently.
+      this.hintDrops++;
       if (e.col === this.s.opening.hintMoves[this.hintStep]) this.hintStep++;
-      else this.hintOn = false;
-      if (this.hintStep >= this.s.opening.hintMoves.length) this.hintOn = false;
+      if (this.hintStep >= this.s.opening.hintMoves.length || this.hintDrops >= HINT_MAX_DROPS) this.hintOn = false;
     }
   }
 
@@ -693,11 +752,14 @@ export class Play extends Phaser.Scene {
     const first = e.cells[0];
     if (first) this.ring(sx / n, sy / n, crestCss(first.color), delay, e.step);
     this.floater(sx / n, sy / n, `+${e.gained}`, 22 + Math.min(e.step, 5) * 3, '#fff4dc', delay);
-    this.tweens.killTweensOf(this.scoreText);
-    this.scoreText.setScale(1.18);
-    this.tweens.add({ targets: this.scoreText, scale: 1, delay, duration: 220, ease: 'Back.easeOut' });
+    if (!this.reduceMotion) {
+      this.tweens.killTweensOf(this.scoreText);
+      this.scoreText.setScale(1.18);
+      this.tweens.add({ targets: this.scoreText, scale: 1, delay, duration: 220, ease: 'Back.easeOut' });
+    }
     if (e.step >= 2) this.chainBanner(e.step);
-    if (e.step >= 3) this.cameras.main.shake(120, 0.002 * Math.min(e.step, 6));
+    if (e.step >= 3) this.shake(120, 0.002 * Math.min(e.step, 6));
+    if (this.tipOn) this.hideTip();
     sfx.pop(e.step);
   }
 
@@ -795,16 +857,16 @@ export class Play extends Phaser.Scene {
     })
       .setOrigin(0.5)
       .setDepth(16)
-      .setScale(0.3)
-      .setAngle(-5);
+      .setScale(this.reduceMotion ? 1 : 0.3)
+      .setAngle(this.reduceMotion ? -3 : -5);
     this.chainText = t;
     this.fx.add(t);
-    this.tweens.add({ targets: t, scale: 1, angle: -3, duration: 170, ease: 'Back.easeOut' });
+    if (!this.reduceMotion) this.tweens.add({ targets: t, scale: 1, angle: -3, duration: 170, ease: 'Back.easeOut' });
     this.tweens.add({
       targets: t,
       alpha: 0,
-      y: y - 26,
-      scale: 0.92,
+      y: this.reduceMotion ? y : y - 26,
+      scale: this.reduceMotion ? 1 : 0.92,
       delay: 460,
       duration: 220,
       ease: 'Quad.easeIn',
@@ -813,6 +875,7 @@ export class Play extends Phaser.Scene {
         t.destroy();
       },
     });
+    if (this.reduceMotion) return;
     // Gold flare behind the text.
     const flare = this.add.circle(x, y, size * 0.9, PALETTE.gold, 0.35).setDepth(15).setScale(0.4);
     this.fx.add(flare);
@@ -845,38 +908,45 @@ export class Play extends Phaser.Scene {
       this.put(c, 0, cell);
       this.tweens.add({ targets: cell.img, scaleY: this.sc, alpha: 1, duration: RISE_MS, ease: 'Cubic.easeOut' });
     });
-    this.cameras.main.shake(140, 0.003);
+    this.shake(140, 0.003);
     sfx.rise();
+  }
+
+  /** Boulders fly in below the tug-of-war bar and its score labels (never across them). */
+  private get flightTopY(): number {
+    return this.L.tugY + 40;
   }
 
   private onAttackIncoming(): void {
     sfx.incoming();
     for (let i = 0; i < 3; i++) {
-      const b = this.add.image(CROWN_X, this.L.tugY, STONE_KEY).setScale(0.25).setDepth(18);
+      const b = this.add.image(CROWN_X, this.flightTopY, STONE_KEY).setScale(0.25).setDepth(18).setAlpha(0);
       this.fx.add(b);
       const tx = 60 + i * 30;
-      this.tweens.add({ targets: b, x: tx, duration: 520, delay: i * 70, ease: 'Sine.easeInOut' });
+      this.tweens.add({ targets: b, x: tx, alpha: 1, duration: 520, delay: i * 70, ease: 'Sine.easeInOut' });
       this.tweens.add({
         targets: b,
-        y: { from: this.L.tugY, to: this.L.bandY },
+        y: { from: this.flightTopY, to: this.L.bandY },
         angle: 360,
         duration: 520,
         delay: i * 70,
-        ease: 'Back.easeIn',
+        ease: 'Quad.easeIn',
         onComplete: () => b.destroy(),
       });
     }
-    if (!this.tipShown) {
-      this.tipShown = true;
-      this.tip.setText('Pop crests to smash\nincoming stones!').setVisible(true).setAlpha(1);
-      this.tweens.add({
-        targets: this.tip,
-        alpha: 0,
-        delay: 2400,
-        duration: 400,
-        onComplete: () => this.tip.setVisible(false),
-      });
+    if (readStore(TIP_KEY) !== '1') {
+      writeStore(TIP_KEY, '1');
+      this.tipOn = true;
+      this.tweens.killTweensOf(this.tip);
+      this.tip.setVisible(true).setAlpha(1);
     }
+  }
+
+  /** Hides the smash tip (first pop after it appeared, the volley landing, or a new run). */
+  private hideTip(): void {
+    this.tipOn = false;
+    this.tweens.killTweensOf(this.tip);
+    this.tip.setVisible(false);
   }
 
   private onStonesBlocked(e: Ev<'stonesBlocked'>): void {
@@ -891,9 +961,9 @@ export class Play extends Phaser.Scene {
       this.tweens.add({
         targets: sh,
         x: CROWN_X,
-        y: this.L.tugY,
+        y: this.flightTopY,
         angle: 540,
-        alpha: { from: 1, to: 0.2 },
+        alpha: { from: 1, to: 0 },
         duration: 480,
         delay: i * 40,
         ease: 'Cubic.easeIn',
@@ -909,18 +979,20 @@ export class Play extends Phaser.Scene {
       this.put(p.c, p.r, cell);
       this.tweens.add({ targets: cell.img, y: this.cellY(p.r), delay: i * 60, duration: 380, ease: 'Bounce.easeOut' });
     });
-    this.time.delayedCall(220, () => this.cameras.main.shake(180, 0.006));
+    this.time.delayedCall(220, () => this.shake(180, 0.006));
+    if (this.tipOn) this.hideTip();
     sfx.stoneLand();
   }
 
   private onKo(): void {
-    this.cameras.main.flash(300, 179, 38, 30);
-    this.cameras.main.shake(400, 0.01);
+    if (!this.reduceMotion) this.cameras.main.flash(300, 179, 38, 30);
+    this.shake(400, 0.01);
     this.banner('WALLS BREACHED', '#ff7a6e');
   }
 
   private onEnd(e: Ev<'end'>): void {
     this.setHintVisible(false);
+    this.hideTip();
     if (e.reason === 'TIME') this.banner('TIME!', '#ffe08a');
     this.endTimer = this.time.delayedCall(e.reason === 'KO' ? 1300 : 1000, () => this.finishRun());
   }
@@ -933,9 +1005,9 @@ export class Play extends Phaser.Scene {
     })
       .setOrigin(0.5)
       .setDepth(19)
-      .setScale(0.4);
+      .setScale(this.reduceMotion ? 1 : 0.4);
     this.fx.add(t);
-    this.tweens.add({ targets: t, scale: 1, duration: 220, ease: 'Back.easeOut' });
+    if (!this.reduceMotion) this.tweens.add({ targets: t, scale: 1, duration: 220, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, alpha: 0, delay: 1200, duration: 300, onComplete: () => t.destroy() });
   }
 
@@ -981,13 +1053,13 @@ export class Play extends Phaser.Scene {
         const pulse = 0.5 + 0.5 * Math.sin(now / (level === 2 ? 90 : 140));
         glow.setAlpha((level === 2 ? 0.55 : 0.3) + 0.3 * pulse);
         crack.setAlpha(0.75 + 0.25 * pulse);
-        if (prev < level) this.cameras.main.shake(110, 0.0025 * level);
+        if (prev < level) this.shake(110, 0.0025 * level);
       }
       // Tremble the top two crests of the column (only when nothing is animating them).
       for (let r = Math.max(0, h - 2); r < h; r++) {
         const img = this.grid[this.idx(c, r)]?.img;
         if (!img || this.tweens.isTweening(img)) continue;
-        const dx = level > 0 ? Math.sin(now / 26 + c * 1.7 + r) * (level === 2 ? 1.8 : 1.1) : 0;
+        const dx = level > 0 && !this.reduceMotion ? Math.sin(now / 26 + c * 1.7 + r) * (level === 2 ? 1.8 : 1.1) : 0;
         img.setX(this.cellX(c) + dx);
       }
     }
@@ -1047,10 +1119,10 @@ export class Play extends Phaser.Scene {
       .setFontSize(20 + stacks * 3);
     this.comboPips.forEach((p, i) => p.setFillStyle(i < stacks ? PALETTE.gold : PALETTE.wall, i < stacks ? 1 : 0.35));
     this.comboBar.width = s.lastResolveEnd === null ? 0 : this.L.bar.w * (windowLeft / rules.comboWindowMs);
-    const best = this.maxChain > 0 ? String(this.maxChain) : '–';
-    this.bestText.setText(this.maxChain > 0 && !this.L.tall ? `${best} chain` : best);
+    this.bestText.setText(this.maxChain > 0 ? String(this.maxChain) : '–');
 
     this.updateDanger();
+    this.updateRise(t);
 
     // Onboarding hint.
     const hintCol = this.s.opening.hintMoves[this.hintStep];
@@ -1060,7 +1132,23 @@ export class Play extends Phaser.Scene {
       const x = this.cellX(hintCol);
       const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 160);
       this.hintGlow.setX(x).setFillStyle(PALETTE.gold, 0.12 + 0.18 * pulse);
-      this.hintArrow.setPosition(x, this.L.boardTop - 34 + pulse * 6);
+      this.hintArrow.setPosition(x, this.L.boardTop - 14 + pulse * 3);
+    }
+  }
+
+  /** Fills the wall-foot bar toward the next rise; the bottom row lifts slightly just before it. */
+  private updateRise(t: number): void {
+    const s = this.s;
+    const active = this.mode === 'playing' && !s.over;
+    const left = s.nextRiseT - t;
+    const frac = Phaser.Math.Clamp(1 - left / s.rules.riseIntervalMs, 0, 1);
+    const warn = active && left <= RISE_WARN_MS;
+    this.riseBar.setVisible(active).setFillStyle(warn ? PALETTE.danger : PALETTE.gold, 0.85);
+    this.riseBar.width = this.cols * this.L.cell * frac;
+    const lift = warn && !this.reduceMotion ? 2 + 1.5 * Math.sin(performance.now() / 45) : 0;
+    for (let c = 0; c < this.cols; c++) {
+      const img = this.grid[this.idx(c, 0)]?.img;
+      if (img && !this.tweens.isTweening(img)) img.setY(this.cellY(0) - lift);
     }
   }
 }

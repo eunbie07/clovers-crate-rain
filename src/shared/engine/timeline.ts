@@ -18,6 +18,28 @@ export const maxResolutionGain = (rules: Rules, chain: number): number => {
   return total;
 };
 
+/**
+ * Engine timing (game.ts): a resolution's step k pops at startT + (k-1)*chainStepMs and its
+ * resolveEnd (the timeline event) is recorded one tick later, at startT + chain*chainStepMs.
+ * The next resolution can only start at/after that end, so consecutive events are at least
+ * chain*chainStepMs apart. Only a resolution cut short by the clock (event at endT) can end
+ * early, but never before its last pop: (chain-1)*chainStepMs.
+ */
+const minGapMs = (rules: Rules, chain: number, t: number, endT: number): number =>
+  (t === endT ? chain - 1 : chain) * rules.chainStepMs;
+
+/** Every event but a clock-truncated last one spans >= 1 chain step, so at most this many fit. */
+export const maxEvents = (rules: Rules): number =>
+  Math.floor((rules.durationMs + rules.endSlackMs) / rules.chainStepMs) + 1;
+
+/**
+ * Absolute score ceiling: each chain step (at most maxEvents of them over the game, by the
+ * spacing above) can gain at most one max-size pop at the deepest chain multiplier and full
+ * combo. Loose by design (defense in depth over the per-event checks); real scores are far lower.
+ */
+export const maxScore = (rules: Rules): number =>
+  maxEvents(rules) * stepScore(rules, rules.maxGemsPerStep, rules.maxChain, rules.comboMaxStacks);
+
 /** Structural + plausibility check for an untrusted timeline (e.g. parsed JSON from a client). */
 export const validateTimeline = (input: unknown, rules: Rules): ValidationResult => {
   const fail = (error: string): ValidationResult => ({ ok: false, error });
@@ -31,10 +53,14 @@ export const validateTimeline = (input: unknown, rules: Rules): ValidationResult
   if (!isInt(score) || !isInt(endT) || score < 0 || endT < 0) return fail('final malformed');
   if (reason !== 'TIME' && reason !== 'KO') return fail('bad reason');
   if (endT > rules.durationMs + rules.endSlackMs) return fail('endT too late');
+  if (input.events.length > maxEvents(rules)) return fail('too many events');
+  if (score > maxScore(rules)) return fail('score above ceiling');
 
   const events: TimelineEvent[] = [];
   let prevT = 0;
   let prevScore = 0;
+  // Reported after the structural/score checks so their errors keep precedence.
+  let tooClose = false;
   for (const e of input.events) {
     if (typeof e !== 'object' || e === null || !('t' in e) || !('chain' in e) || !('scoreAfter' in e)) {
       return fail('event malformed');
@@ -46,10 +72,12 @@ export const validateTimeline = (input: unknown, rules: Rules): ValidationResult
     if (chain < 1 || chain > rules.maxChain) return fail('chain out of range');
     if (scoreAfter < prevScore) return fail('score not monotonic');
     if (scoreAfter - prevScore > maxResolutionGain(rules, chain)) return fail('score gain too large');
+    if (t - prevT < minGapMs(rules, chain, t, endT)) tooClose = true;
     events.push({ t, chain, scoreAfter });
     prevT = t;
     prevScore = scoreAfter;
   }
   if (score !== prevScore) return fail('final score mismatch');
+  if (tooClose) return fail('events too close');
   return { ok: true, timeline: { ver: rules.ver, events, final: { score, endT, reason } } };
 };

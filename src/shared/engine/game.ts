@@ -5,6 +5,7 @@
 import {
   STONE,
   cloneBoard,
+  columnHeight,
   dropInto,
   findGroups,
   resolveStep,
@@ -50,7 +51,8 @@ export type GameEvent =
   | { type: 'attackIncoming'; t: number; id: number; stones: number; deadline: number }
   | { type: 'stonesBlocked'; t: number; id: number; count: number; remaining: number }
   | { type: 'stonesLand'; t: number; id: number; cols: number[]; cells: Pos[] }
-  | { type: 'ko'; t: number }
+  /** col: the column that overflowed (leftmost if several). */
+  | { type: 'ko'; t: number; col: number }
   | { type: 'end'; t: number; reason: EndReason; score: number };
 
 type Resolution = { startT: number; inputT: number; step: number; nextT: number };
@@ -89,7 +91,7 @@ export type GameOptions = {
   queue?: number[];
 };
 
-/** Derives incoming attacks from an opponent timeline (cooldown counted between accepted attacks). */
+/** Derives incoming attacks from an opponent timeline (cooldown counted between accepted ghost chains). */
 export const attacksFromTimeline = (rules: Rules, seed: string, opponent: Timeline): Attack[] => {
   const out: Attack[] = [];
   let last: number | null = null;
@@ -102,7 +104,9 @@ export const attacksFromTimeline = (rules: Rules, seed: string, opponent: Timeli
     const id = out.length;
     const rng = createRng(seed, `attack:${id}`);
     const cols = Array.from({ length: stones }, () => rng.int(rules.cols));
-    out.push({ id, stones, remaining: stones, arriveT: e.t, deadline: e.t + rules.attackCountdownMs, cols });
+    // Grace period: early attacks are delayed to arrive at attackGraceMs (cooldown stays on ghost chain times).
+    const arriveT = Math.max(e.t, rules.attackGraceMs);
+    out.push({ id, stones, remaining: stones, arriveT, deadline: arriveT + rules.attackCountdownMs, cols });
   }
   return out;
 };
@@ -137,13 +141,13 @@ export const createGame = (rules: Rules, seed: string, opts: GameOptions = {}): 
   };
 };
 
-const finish = (s: GameState, t: number, reason: EndReason, ev: GameEvent[]): void => {
+const finish = (s: GameState, t: number, reason: EndReason, ev: GameEvent[], koCol = 0): void => {
   if (s.res) endResolution(s, t, ev);
   s.over = true;
   s.endReason = reason;
   s.endT = t;
   s.buffered = null;
-  if (reason === 'KO') ev.push({ type: 'ko', t });
+  if (reason === 'KO') ev.push({ type: 'ko', t, col: koCol });
   ev.push({ type: 'end', t, reason, score: s.score });
 };
 
@@ -233,9 +237,11 @@ const doRise = (s: GameState, t: number, ev: GameEvent[]): void => {
   }
   s.riseIndex++;
   s.nextRiseT += s.rules.riseIntervalMs;
+  let fullCol = 0;
+  while (fullCol < s.rules.cols - 1 && columnHeight(s.board, fullCol) < s.rules.rows) fullCol++;
   const ok = insertBottomRow(s.board, row);
   ev.push({ type: 'rise', t, index, row: row.slice() });
-  if (!ok) finish(s, t, 'KO', ev);
+  if (!ok) finish(s, t, 'KO', ev, fullCol);
 };
 
 const landStones = (s: GameState, t: number, ev: GameEvent[]): void => {
@@ -243,15 +249,15 @@ const landStones = (s: GameState, t: number, ev: GameEvent[]): void => {
   if (!a || a.remaining <= 0) return;
   const cols = a.cols.slice(0, a.remaining);
   const cells: Pos[] = [];
-  let ko = false;
+  let koCol: number | null = null;
   for (const c of cols) {
     const r = dropInto(s.board, c, STONE);
-    if (r === null) ko = true;
+    if (r === null) koCol ??= c;
     else cells.push({ c, r });
   }
   a.remaining = 0;
   ev.push({ type: 'stonesLand', t, id: a.id, cols, cells });
-  if (ko) finish(s, t, 'KO', ev);
+  if (koCol !== null) finish(s, t, 'KO', ev, koCol);
 };
 
 const INF = Number.POSITIVE_INFINITY;

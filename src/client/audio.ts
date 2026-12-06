@@ -2,8 +2,25 @@
 
 const MUTE_KEY = 'toc-muted';
 
+/** localStorage that never throws (strict webviews / disabled storage): misses read as null. */
+export const readStore = (key: string): string | null => {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
+export const writeStore = (key: string, value: string): void => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable: the setting just won't persist.
+  }
+};
+
 let ctx: AudioContext | null = null;
-let muted = localStorage.getItem(MUTE_KEY) === '1';
+let muted = readStore(MUTE_KEY) === '1';
 
 export const unlockAudio = (): void => {
   if (!ctx) {
@@ -20,7 +37,7 @@ export const isMuted = (): boolean => muted;
 
 export const setMuted = (m: boolean): void => {
   muted = m;
-  localStorage.setItem(MUTE_KEY, m ? '1' : '0');
+  writeStore(MUTE_KEY, m ? '1' : '0');
 };
 
 document.addEventListener('visibilitychange', () => {

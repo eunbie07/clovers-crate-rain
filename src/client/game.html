@@ -62,31 +62,31 @@
             <svg class="crest"><use href="#tile-green" /></svg>
           </div>
           <h1>Throne of Chains</h1>
-          <p class="sub">Chain-pop gems to out-siege today's champion</p>
+          <p class="sub">Chain-pop crests to out-siege today's champion</p>
           <div class="twist">
-            <strong><span id="start-day">Today</span> · <span id="twist-name">Classic Siege</span></strong>
-            <span id="twist-blurb"></span>
+            <strong><span id="start-day">Today</span>: <span id="twist-name">Classic Siege</span></strong>
+            <span class="blurb" id="twist-blurb"></span>
           </div>
-          <dl class="stats stats3">
+          <dl class="stats strip">
             <div>
               <dt>Champion</dt>
-              <dd class="name" id="s-champ">—</dd>
+              <dd class="name" id="s-champ"></dd>
               <dd class="note" id="s-champ-score"></dd>
             </div>
-            <div>
+            <div class="hidden" id="s-total-cell">
               <dt>Sieges today</dt>
-              <dd id="s-total">—</dd>
+              <dd id="s-total"></dd>
             </div>
-            <div>
+            <div class="hidden" id="s-streak-cell">
               <dt>Your streak</dt>
-              <dd id="s-streak">—</dd>
+              <dd id="s-streak"></dd>
               <dd class="note" id="s-best"></dd>
             </div>
           </dl>
           <ul class="howto">
             <li>Tap a column to drop the next crest.</li>
             <li>Join 3 of a kind to pop them. Falls can chain!</li>
-            <li>Out-score the champion in 45s. Pops smash their boulders.</li>
+            <li>You have 45 seconds to out-score the champion. Your pops smash their boulders.</li>
           </ul>
           <button id="start-btn" class="btn" disabled>Siege the Throne</button>
           <p class="msg hidden" id="start-msg"></p>
@@ -96,33 +96,36 @@
 
       <section id="result" class="overlay hidden">
         <div class="card">
-          <p class="kicker" id="result-kicker">Siege over</p>
           <h1 id="result-title">You took the throne!</h1>
-          <p class="sub" id="result-sub"></p>
-          <dl class="stats stats3">
+          <p class="sub hidden" id="result-sub"></p>
+          <div class="versus">
             <div class="you">
-              <dt>Your score</dt>
-              <dd id="r-score">0</dd>
+              <span class="label">Your score</span>
+              <strong id="r-score">0</strong>
             </div>
+            <span class="vs">vs</span>
             <div class="foe">
-              <dt>Champion</dt>
-              <dd id="r-ghost">0</dd>
+              <span class="label" id="r-ghost-name">Champion</span>
+              <strong id="r-ghost">0</strong>
             </div>
+          </div>
+          <p class="progress hidden" id="result-progress"></p>
+          <dl class="stats strip">
             <div>
               <dt>Best chain</dt>
               <dd id="r-chain">0</dd>
             </div>
             <div>
-              <dt>Rank today</dt>
-              <dd id="r-rank">—</dd>
-            </div>
-            <div>
-              <dt>Streak</dt>
-              <dd id="r-streak">—</dd>
-            </div>
-            <div>
-              <dt>Stones smashed</dt>
+              <dt>Boulders smashed</dt>
               <dd id="r-blocked">0</dd>
+            </div>
+            <div class="hidden" id="r-rank-cell">
+              <dt>Rank today</dt>
+              <dd id="r-rank"></dd>
+            </div>
+            <div class="hidden" id="r-streak-cell">
+              <dt>Streak</dt>
+              <dd id="r-streak"></dd>
             </div>
           </dl>
           <p class="throne-line hidden" id="result-server"></p>
