@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { findGroups } from '../engine/board.ts';
-import { advance, applyInput, createGame, getTimeline } from '../engine/game.ts';
+import { advance, applyInput, attacksFromTimeline, createGame, getTimeline } from '../engine/game.ts';
 import { DEFAULT_RULES, TWIST_IDS, rulesForTwist } from '../engine/rules.ts';
 import { validateTimeline } from '../engine/timeline.ts';
 import { BOT_THINK_MS, generateHouseTimeline } from './bot.ts';
@@ -55,20 +55,28 @@ void test('seeded openings for every twist: valid colors, no initial match, hint
   }
 });
 
-void test('bot: 50 seeds complete; stats', () => {
-  let early = 0;
-  let total = 0;
-  let maxChain = 0;
-  let kos = 0;
-  for (let i = 0; i < 50; i++) {
-    const tl = generateHouseTimeline(DEFAULT_RULES, `bot-${i}`);
-    assert.equal(validateTimeline(tl, DEFAULT_RULES).ok, true);
-    if (tl.events.some((e) => e.chain >= 2 && e.t <= 20000)) early++;
-    total += tl.final.score;
-    maxChain = Math.max(maxChain, ...tl.events.map((e) => e.chain));
-    if (tl.final.reason === 'KO') kos++;
+void test('house bot: every twist completes without KO, attacks spread across the game, deterministic', () => {
+  for (const id of TWIST_IDS) {
+    const rules = rulesForTwist(id);
+    const n = 20;
+    let total = 0;
+    let attacks = 0;
+    let late = 0;
+    let maxChain = 0;
+    for (let i = 0; i < n; i++) {
+      const seed = `bot-${id}-${i}`;
+      const tl = generateHouseTimeline(rules, seed);
+      assert.equal(validateTimeline(tl, rules).ok, true);
+      assert.notEqual(tl.final.reason, 'KO', `${id} seed ${i}: house ghost KO`);
+      const atk = attacksFromTimeline(rules, seed, tl);
+      attacks += atk.length;
+      late += atk.filter((a) => a.arriveT >= rules.durationMs / 2).length;
+      total += tl.final.score;
+      maxChain = Math.max(maxChain, ...tl.events.map((e) => e.chain));
+    }
+    console.log(`[bot] ${id} think=${BOT_THINK_MS}ms avg score ${Math.round(total / n)} | attacks/game ${(attacks / n).toFixed(2)} (2nd half ${(late / n).toFixed(2)}) | max chain ${maxChain}`);
+    assert.ok(attacks / n >= 3, `${id}: too few attacks`);
+    assert.ok(late / n >= 1, `${id}: no late-game attacks`);
+    assert.deepEqual(generateHouseTimeline(rules, `bot-${id}-0`), generateHouseTimeline(rules, `bot-${id}-0`));
   }
-  console.log(`[bot] think=${BOT_THINK_MS}ms attack-worthy chain in first 20s: ${(early / 50) * 100}% | avg score ${Math.round(total / 50)} | max chain ${maxChain} | KO ${kos}/50`);
-  assert.deepEqual(generateHouseTimeline(DEFAULT_RULES, 'bot-0'), generateHouseTimeline(DEFAULT_RULES, 'bot-0'));
-  assert.ok(total > 0);
 });
