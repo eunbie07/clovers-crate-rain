@@ -55,6 +55,8 @@ body {
     0 0 0 2px #3c352f,
     0 12px 30px rgba(0, 0, 0, 0.45);
   text-align: center;
+  max-height: 100%;
+  overflow-y: auto;
 }
 
 .card h1 {
@@ -165,4 +167,50 @@ body {
   margin: 2px 0 0;
   font-size: 24px;
   font-weight: bold;
+}
+
+.throne-line {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #7a1d16;
+}
+
+.msg {
+  margin: 10px 0 0;
+  font-size: 14px;
+  font-style: italic;
+  color: #7a1d16;
+}
+
+.hidden {
+  display: none;
+}
+
+.board {
+  margin: 0 0 14px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #e3d0a3;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.board h2 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: #6b5639;
+}
+
+.board ol,
+.board ul {
+  margin: 0 0 6px;
+  padding-left: 20px;
+}
+
+.board ul {
+  padding-left: 0;
+  list-style: none;
 }

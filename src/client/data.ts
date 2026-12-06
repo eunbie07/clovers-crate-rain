@@ -1,9 +1,18 @@
-// Daily data source. Offline for now: everything derives from the UTC date.
-// Later this becomes a fetch('/api/today') call; keep the shape stable.
+// Daily data source. Online: /api/*. If /api/today fails (local preview), fall back to an offline
+// day derived from the UTC date with the house ghost.
 
-import { twistForDay, type Rules, type TwistId } from '../shared/engine/rules';
+import { rulesForTwist, twistForDay, TWIST_IDS, type Rules, type TwistId } from '../shared/engine/rules';
 import type { Timeline } from '../shared/engine/timeline';
 import { generateHouseTimeline } from '../shared/gen/bot';
+import {
+  HOUSE_NAME,
+  MAX_PLAYS_PER_DAY,
+  type ErrorResponse,
+  type LogResponse,
+  type RunStartResponse,
+  type SubmitResponse,
+  type TodayResponse,
+} from '../shared/api';
 
 export { TWIST_INFO } from './twists';
 
@@ -14,13 +23,77 @@ export type Today = {
   rules: Rules;
   ghost: Timeline;
   ghostName: string;
+  /** False when the server could not be reached (local preview / offline). */
+  online: boolean;
+  playsLeft: number;
+  username: string | null;
 };
 
 const DAY_MS = 86_400_000;
 
-export const loadToday = async (): Promise<Today> => {
+const offlineToday = (): Today => {
   const day = Math.floor(Date.now() / DAY_MS);
   const { id: twistId, rules } = twistForDay(day);
   const seed = `day-${day}`;
-  return { day, seed, twistId, rules, ghost: generateHouseTimeline(rules, seed), ghostName: 'House Champion' };
+  return {
+    day,
+    seed,
+    twistId,
+    rules,
+    ghost: generateHouseTimeline(rules, seed),
+    ghostName: HOUSE_NAME,
+    online: false,
+    playsLeft: MAX_PLAYS_PER_DAY,
+    username: null,
+  };
 };
+
+const isTwist = (v: unknown): v is TwistId => typeof v === 'string' && (TWIST_IDS as readonly string[]).includes(v);
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ErrorResponse | null };
+
+const call = async <T>(path: string, init?: RequestInit): Promise<ApiResult<T>> => {
+  try {
+    const res = await fetch(path, init);
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!res.ok) {
+      const err = body && typeof body === 'object' && 'status' in body ? (body as ErrorResponse) : null;
+      return { ok: false, error: err };
+    }
+    return { ok: true, data: body as T };
+  } catch {
+    return { ok: false, error: null };
+  }
+};
+
+export const loadToday = async (): Promise<Today> => {
+  const r = await call<TodayResponse>('/api/today');
+  if (!r.ok || r.data?.type !== 'today' || !isTwist(r.data.twist)) return offlineToday();
+  const t = r.data;
+  const rules = rulesForTwist(t.twist);
+  const ghost = t.champion?.timeline ?? t.house;
+  if (!ghost || rules.ver !== t.rulesVer) return offlineToday();
+  return {
+    day: t.dayIndex,
+    seed: t.seed,
+    twistId: t.twist,
+    rules,
+    ghost,
+    ghostName: t.champion ? `u/${t.champion.username}` : HOUSE_NAME,
+    online: true,
+    playsLeft: t.playsLeft,
+    username: t.username,
+  };
+};
+
+export const startRun = (): Promise<ApiResult<RunStartResponse>> =>
+  call<RunStartResponse>('/api/run/start', { method: 'POST' });
+
+export const submitRun = (runId: string, timeline: Timeline): Promise<ApiResult<SubmitResponse>> =>
+  call<SubmitResponse>('/api/run/submit', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ runId, timeline }),
+  });
+
+export const loadLog = (): Promise<ApiResult<LogResponse>> => call<LogResponse>('/api/log');

@@ -1,0 +1,131 @@
+// Pure throne / submission logic (no Devvit imports) so it can be unit-tested with node --test.
+
+import type { Rules } from '../../shared/engine/rules.ts';
+import { validateTimeline, type Timeline } from '../../shared/engine/timeline.ts';
+import type { LogEntry } from '../../shared/api.ts';
+
+export const DAY_MS = 86_400_000;
+/** Max timeline events accepted (a 45s game cannot produce anywhere near this many resolutions). */
+export const MAX_EVENTS = 400;
+/** Wall-clock lower bound as a fraction of the claimed game length (~20s for a 45s game). */
+export const MIN_WALL_RATIO = 0.44;
+/** Runs may be submitted up to this long after start (covers crossing UTC midnight). */
+export const MAX_RUN_AGE_MS = 2 * 60 * 60 * 1000;
+
+export const dayIndexOf = (nowMs: number): number => Math.floor(nowMs / DAY_MS);
+export const dayString = (dayIndex: number): string => new Date(dayIndex * DAY_MS).toISOString().slice(0, 10);
+export const seedForDay = (dayIndex: number): string => `day-${dayIndex}`;
+
+export const keys = {
+  throne: (d: string) => `day:${d}:throne`,
+  house: (d: string) => `day:${d}:house`,
+  lb: (d: string) => `day:${d}:lb`,
+  plays: (d: string) => `day:${d}:plays`,
+  log: (d: string) => `day:${d}:log`,
+  run: (id: string) => `run:${id}`,
+};
+
+export type Run = {
+  user: string;
+  dayIndex: number;
+  opponentVer: number;
+  opponentScore: number;
+  startedAt: number;
+  submitted: boolean;
+};
+
+export type Throne = { user: string; score: number; ver: number; timeline: Timeline; at: number };
+
+const toInt = (v: string | undefined): number | null => {
+  if (v === undefined || !/^-?\d+$/.test(v)) return null;
+  const n = Number(v);
+  return Number.isSafeInteger(n) ? n : null;
+};
+
+export const safeJson = (raw: string): unknown => {
+  try {
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
+  }
+};
+
+export const encodeRun = (r: Omit<Run, 'submitted'>): Record<string, string> => ({
+  user: r.user,
+  dayIndex: String(r.dayIndex),
+  opponentVer: String(r.opponentVer),
+  opponentScore: String(r.opponentScore),
+  startedAt: String(r.startedAt),
+});
+
+export const parseRun = (h: Record<string, string> | undefined): Run | null => {
+  if (!h || typeof h.user !== 'string' || h.user === '') return null;
+  const dayIndex = toInt(h.dayIndex);
+  const opponentVer = toInt(h.opponentVer);
+  const opponentScore = toInt(h.opponentScore);
+  const startedAt = toInt(h.startedAt);
+  if (dayIndex === null || opponentVer === null || opponentScore === null || startedAt === null) return null;
+  return { user: h.user, dayIndex, opponentVer, opponentScore, startedAt, submitted: h.submitted !== undefined };
+};
+
+export const encodeThrone = (t: Throne): Record<string, string> => ({
+  user: t.user,
+  score: String(t.score),
+  ver: String(t.ver),
+  timeline: JSON.stringify(t.timeline),
+  at: String(t.at),
+});
+
+/** Parses a stored throne. The timeline is re-validated so a corrupt record degrades to "no throne". */
+export const parseThrone = (h: Record<string, string> | undefined, rules: Rules): Throne | null => {
+  if (!h || !h.user || h.timeline === undefined) return null;
+  const score = toInt(h.score);
+  const ver = toInt(h.ver);
+  const at = toInt(h.at) ?? 0;
+  if (score === null || ver === null) return null;
+  const v = validateTimeline(safeJson(h.timeline), rules);
+  if (!v.ok) return null;
+  return { user: h.user, score, ver, timeline: v.timeline, at };
+};
+
+export const parseLogEntry = (member: string): LogEntry | null => {
+  const o = safeJson(member);
+  if (typeof o !== 'object' || o === null) return null;
+  const { user, prev, score, ver, at } = o as Record<string, unknown>;
+  if (typeof user !== 'string' || typeof prev !== 'string') return null;
+  if (typeof score !== 'number' || typeof ver !== 'number' || typeof at !== 'number') return null;
+  return { user, prev, score, ver, at };
+};
+
+export type SubmissionCheck = { ok: true; timeline: Timeline } | { ok: false; error: string };
+
+/** Validates an untrusted submitted timeline against the run's rules and wall-clock timing. */
+export const checkSubmission = (input: unknown, rules: Rules, startedAt: number, now: number): SubmissionCheck => {
+  if (typeof input === 'object' && input !== null && 'events' in input && Array.isArray(input.events)) {
+    if (input.events.length > MAX_EVENTS) return { ok: false, error: 'too many events' };
+  }
+  const v = validateTimeline(input, rules);
+  if (!v.ok) return v;
+  const tl = v.timeline;
+  if (tl.final.reason === 'TIME' && tl.final.endT < rules.durationMs - rules.endSlackMs) {
+    return { ok: false, error: 'ended early' };
+  }
+  const elapsed = now - startedAt;
+  if (elapsed < 0) return { ok: false, error: 'clock skew' };
+  if (elapsed < tl.final.endT * MIN_WALL_RATIO) return { ok: false, error: 'too fast' };
+  return { ok: true, timeline: tl };
+};
+
+/**
+ * Throne decision (PLAN §3). Fighting the current version and winning is just a special case of
+ * "beat whoever holds the throne now", so both branches collapse to `score > current`.
+ * Ties keep the champion; KO never takes the throne.
+ */
+export const decideThrone = (score: number, ko: boolean, currentScore: number): 'take' | 'hold' =>
+  !ko && score > currentScore ? 'take' : 'hold';
+
+export const playsLeftFrom = (used: number, max: number): number => Math.max(0, max - used);
+
+/** 1-based descending rank from an ascending zRank index and the set size. */
+export const rankFrom = (ascIndex: number | undefined, card: number): number | null =>
+  ascIndex === undefined ? null : card - ascIndex;

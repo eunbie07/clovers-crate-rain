@@ -26,12 +26,15 @@
             <strong id="twist-name">Classic Siege</strong>
             <span id="twist-blurb"></span>
           </div>
+          <p class="throne-line" id="start-throne"></p>
           <ul class="howto">
             <li>Tap a column to drop the next crest.</li>
             <li>Join 3 of a kind to pop them. Falls can chain!</li>
             <li>Out-score the champion in 45 seconds. Pop crests to smash their boulders.</li>
           </ul>
+          <div id="start-board" class="board hidden"></div>
           <button id="start-btn" class="btn" disabled>Siege the Throne</button>
+          <p class="msg hidden" id="start-msg"></p>
         </div>
       </section>
 
@@ -57,7 +60,10 @@
               <dd id="r-blocked">0</dd>
             </div>
           </dl>
+          <p class="throne-line hidden" id="result-server"></p>
+          <div id="result-board" class="board hidden"></div>
           <button id="again-btn" class="btn">Play again</button>
+          <p class="msg hidden" id="result-msg"></p>
         </div>
       </section>
     </div>

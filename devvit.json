@@ -27,6 +27,13 @@
         "endpoint": "/internal/menu/post-create"
       },
       {
+        "label": "Create today's post",
+        "description": "Throne of Chains daily siege",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/daily-post-create"
+      },
+      {
         "label": "Example form",
         "description": "Show a simple form",
         "location": "subreddit",
@@ -40,6 +47,14 @@
   },
   "triggers": {
     "onAppInstall": "/internal/triggers/on-app-install"
+  },
+  "scheduler": {
+    "tasks": {
+      "daily-post": {
+        "endpoint": "/internal/scheduler/daily-post",
+        "cron": "5 0 * * *"
+      }
+    }
   },
   "scripts": {
     "build": "vite build",

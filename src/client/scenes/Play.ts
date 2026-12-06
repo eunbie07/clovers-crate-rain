@@ -4,7 +4,8 @@
 
 import * as Phaser from 'phaser';
 import { EMPTY, STONE } from '../../shared/engine/board';
-import { advance, applyInput, createGame, type GameEvent, type GameState } from '../../shared/engine/game';
+import { advance, applyInput, createGame, getTimeline, type GameEvent, type GameState } from '../../shared/engine/game';
+import type { Timeline } from '../../shared/engine/timeline';
 import { comboMultHundredths } from '../../shared/engine/rules';
 import { TWIST_INFO, type Today } from '../data';
 import { isMuted, setMuted, sfx } from '../audio';
@@ -46,7 +47,11 @@ export type RunResult = {
   ghostName: string;
   win: boolean;
   ko: boolean;
+  timeline: Timeline;
 };
+
+/** Optional RUN_START payload: the ghost assigned by the server for this run. */
+export type RunOpponent = { ghost: Timeline; ghostName: string };
 
 export const RUN_START = 'start-run';
 export const RUN_END = 'run-end';
@@ -120,7 +125,7 @@ export class Play extends Phaser.Scene {
     this.drawBackdrop();
     this.createHud();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointer(p.worldX, p.worldY));
-    this.game.events.on(RUN_START, () => this.startRun());
+    this.game.events.on(RUN_START, (opp?: RunOpponent) => this.startRun(opp));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(RUN_START));
     this.prepareRun();
     this.game.events.emit(SCENE_READY);
@@ -308,8 +313,10 @@ export class Play extends Phaser.Scene {
     this.updateHud(0);
   }
 
-  private startRun(): void {
-    if (this.mode !== 'idle') this.prepareRun();
+  private startRun(opp?: RunOpponent): void {
+    if (opp) this.today = { ...this.today, ...opp };
+    // Always rebuild: the opponent may have changed since the scene was prepared.
+    this.prepareRun();
     this.mode = 'playing';
     this.startAt = performance.now();
     this.updateHud(0);
@@ -352,6 +359,7 @@ export class Play extends Phaser.Scene {
       ghostName: this.today.ghostName,
       win,
       ko,
+      timeline: getTimeline(this.s),
     };
     this.game.events.emit(RUN_END, result);
   }
