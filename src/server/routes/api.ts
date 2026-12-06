@@ -88,7 +88,8 @@ const dayFor = (index: number): Day => {
   };
 };
 
-/** House ghost: deterministic, so a concurrent double-generate is harmless (set NX keeps the first). */
+/** House ghost: deterministic, so a concurrent double-generate is harmless. A cached copy that no longer
+ * validates (e.g. after a rules-version bump) is overwritten. */
 const getHouse = async (d: Day): Promise<Timeline> => {
   const raw = await redis.get(keys.house(d.str));
   if (raw) {
@@ -96,7 +97,7 @@ const getHouse = async (d: Day): Promise<Timeline> => {
     if (v.ok) return v.timeline;
   }
   const tl = generateHouseTimeline(d.rules, d.seed);
-  await redis.set(keys.house(d.str), JSON.stringify(tl), { nx: true });
+  await redis.set(keys.house(d.str), JSON.stringify(tl));
   await redis.expire(keys.house(d.str), DAY_TTL_S);
   return tl;
 };
