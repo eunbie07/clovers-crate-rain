@@ -1,6 +1,6 @@
 # Throne of Chains
 
-A daily castle-siege chain puzzle that runs inside a Reddit post. Every day, everyone gets the same 45-second board. You tap columns to drop crests, line up three or more to pop them, and let the falling pieces set off chains. You are racing the day's champion: a recorded ghost of whoever holds the throne. When the ghost chains, boulders fly over and pile up on your board. Your own pops smash them before they land. Finish with a higher score and you take the throne, and your run becomes the next challenger's ghost.
+A daily castle-siege chain puzzle that runs inside a Reddit post. The champion's ghost hurls boulders at you, and your run becomes the next challenger's boss. Every day, everyone gets the same 45-second board. You tap columns to drop crests, line up three or more to pop them, and let the falling pieces set off chains. You are racing the day's champion: a recorded ghost of whoever holds the throne. When the ghost chains, boulders fly over and pile up on your board. Your own pops smash them before they land. Finish with a higher score and you take the throne, and your run becomes the next challenger's ghost.
 
 Built for Reddit's Game of the Day Hackathon on Devvit Web.
 

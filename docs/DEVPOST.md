@@ -1,5 +1,7 @@
 # Throne of Chains: Devpost text
 
+**Tagline for the page:** The champion's ghost hurls boulders at you, and your run becomes the next challenger's boss.
+
 Sections under "Page text" are meant to be pasted into Devpost. The last section is private.
 
 ## Links
@@ -12,12 +14,6 @@ Sections under "Page text" are meant to be pasted into Devpost. The last section
 ---
 
 ## Page text
-
-### Inspiration
-
-As a kid I played classic mobile chain-combo match puzzles. The best part was the half second when you could see a chain about to happen.
-
-A daily Reddit game seemed like a good home for that. Everyone gets the same board, so scores compare fairly. To make it feel like a duel and not a leaderboard, I made it a castle: the best player of the day holds the throne, and you siege it.
 
 ### What it does
 
@@ -36,6 +32,12 @@ Around that loop:
 - A house ghost on the throne at the start of every day, so the first player always has an opponent. It is tuned for newcomers: in simulation a casual player (about 1.2 s per move) beats it about 57% of the time.
 - Auto-pause when you switch tabs.
 
+### Inspiration
+
+As a kid I played classic mobile chain-combo match puzzles. The best part was the half second when you could see a chain about to happen.
+
+A daily Reddit game seemed like a good home for that. Everyone gets the same board, so scores compare fairly. To make it feel like a duel and not a leaderboard, I made it a castle: the best player of the day holds the throne, and you siege it.
+
 ### How we built it
 
 - **Devvit Web** with an inline splash post and an expanded game view.
@@ -50,7 +52,7 @@ Around that loop:
 
 - **Making the ghost visible.** A score race against a number is not much of a duel, so the opponent's chains arrive as boulders.
 - **Fairness to newcomers.** Early playtests were harsh. I added the 8-second grace period, spaced out the volleys, and retuned the house bot until a casual player wins more often than not.
-- **Trusting the client.** The server does not replay taps. It validates the submitted timeline: the rules version matches, times and scores only increase, events are spaced no closer than the rules allow, the event count and the total score stay under a ceiling the rules imply. This stops obvious tampering but is not a full input replay. A careful cheater could still craft a plausible timeline.
+- **Trusting the client.** The server does not replay taps. It validates the submitted timeline: the rules version matches, times and scores only increase, events are spaced no closer than the rules allow, the event count and the total score stay under a ceiling the rules imply. This is validated server-side; a full input replay is next.
 - **Flaky connections.** Submitting a run is resumable. If a request fails or times out, the retry finishes the remaining steps without recording the run twice.
 - **Throne races.** The throne update is a compare-and-set that retries on conflict. A player who beat an outdated champion only takes the throne if they also beat the new one.
 
@@ -72,7 +74,7 @@ Around that loop:
 - Re-simulate submitted runs on the server.
 - A throne per subreddit.
 - More twists, and archives of past champions.
-- Publish the app after the contest, as the rules require.
+- Keep it running on the test subreddit. The app is uploaded and installed on a subreddit with fewer than 200 members, and is not published.
 
 ---
 
