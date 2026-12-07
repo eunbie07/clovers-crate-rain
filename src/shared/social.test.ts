@@ -97,6 +97,13 @@ void test('shareText names the opponent and covers wins and losses', () => {
   assert.doesNotMatch(lost, /u\//);
 });
 
+void test('shareText appends the goal mark only when the goal was met', () => {
+  const base = { dayIndex: D, endT: 45_000, score: 870, maxChain: 2, result: 'defended' as const, opponent: { name: 'Alice', score: 1412 } };
+  assert.equal(shareText({ ...base, goalMet: true }), "🏰 Day 12 · 870 pts · best chain 2 · fell to Alice's 1,412 · goal ✓");
+  assert.doesNotMatch(shareText({ ...base, goalMet: false }), /goal/);
+  assert.doesNotMatch(shareText(base), /goal/);
+});
+
 void test('dethroneText: plain names, House label, formatted scores', () => {
   assert.equal(
     dethroneText({ user: 'Alice', prev: 'Bob', score: 1412, prevScore: 1063, maxChain: 4 }),

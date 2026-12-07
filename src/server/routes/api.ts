@@ -33,6 +33,7 @@ import {
   shareText,
   type Streak,
 } from '../../shared/social';
+import { dailyGoal, goalMetByTimeline } from '../../shared/goal';
 import { setChampionFlair } from '../core/flair';
 import { createSiegeLog } from '../core/post';
 import {
@@ -243,9 +244,14 @@ api.get('/today', async (c) => {
       getTotal(d),
       getThreadId(d),
     ]);
-    const [house, threadUrl] = await Promise.all([
+    const [house, threadUrl, yesterday] = await Promise.all([
       getHouse(d),
       threadUrlFor(threadId),
+      // Best effort: a missing or unreadable yesterday never fails today.
+      getThrone(dayFor(d.index - 1)).catch((error: unknown) => {
+        console.warn('yesterday throne read failed', error);
+        return null;
+      }),
     ]);
     const [used, streak, subscribed] = username
       ? await Promise.all([
@@ -281,6 +287,7 @@ api.get('/today', async (c) => {
       threadUrl,
       subreddit: context.subredditName ?? null,
       subscribed: subscribed !== undefined && subscribed !== null,
+      yesterday: yesterday ? { username: yesterday.user, score: yesterday.score } : null,
     });
   } catch (error) {
     console.error('today failed', error);
@@ -426,7 +433,7 @@ api.post('/run/submit', async (c) => {
   const body = safeJson(raw);
   if (typeof body !== 'object' || body === null)
     return fail(c, 400, 'bad_request', 'Invalid JSON');
-  const { runId, timeline } = body as Record<string, unknown>;
+  const { runId, timeline, goal } = body as Record<string, unknown>;
   if (typeof runId !== 'string' || !/^[a-z0-9]{6,32}$/.test(runId))
     return fail(c, 400, 'bad_request', 'Bad runId');
 
@@ -474,6 +481,8 @@ api.post('/run/submit', async (c) => {
     const ko = tl.final.reason === 'KO';
     const result = took ? 'took_throne' : ko ? 'lost' : 'defended';
     const maxChain = tl.events.reduce((m, e) => Math.max(m, e.chain), 0);
+    // Side goal: proven from the timeline where possible, else the client's own (cosmetic) claim.
+    const goalMet = goalMetByTimeline(dailyGoal(d.index), tl) ?? goal === true;
     // Flair + dethrone reply at most once per run, even across retries.
     if (took && (await redis.hSetNX(keys.run(runId), 'crowned', '1')) === 1) {
       await crownFlair(d, username);
@@ -492,6 +501,7 @@ api.post('/run/submit', async (c) => {
         maxChain: String(maxChain),
         endT: String(tl.final.endT),
         result,
+        goal: goalMet ? '1' : '0',
       });
       const totalKey = keys.total(d.str);
       if (
@@ -601,6 +611,7 @@ api.post('/share', async (c) => {
       result: h.result,
       opponent: { name: h.opp || HOUSE_NAME, score: run.opponentScore },
       endT: Number.isFinite(endT) ? endT : 0,
+      goalMet: h.goal === '1',
     });
     await reddit.submitComment({ id: threadId, text, runAs: 'USER' });
     return c.json<ShareResponse>({ type: 'share', text });

@@ -516,6 +516,77 @@ details.log .howto {
   text-shadow: 0 4px 0 #1a0f06;
 }
 
+/* Daily side goal + yesterday's champion on the start card. */
+.goal {
+  margin: -4px 0 10px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #3a2a1a;
+}
+
+.yesterday {
+  margin: -6px 0 10px;
+  font-size: 13px;
+  font-style: italic;
+  color: #5c4830;
+}
+
+.yesterday.hidden {
+  display: none;
+}
+
+/* What the run earned: small chips (above the title on a loss, below it on a win). */
+.earned {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.earned li {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e3d0a3;
+  font-size: 14px;
+  font-weight: bold;
+  color: #175c32;
+}
+
+.earned li.miss {
+  color: #5c4830;
+  font-weight: normal;
+}
+
+/* Desktop: Throne Log + top 10 in the empty column right of the play sheet. */
+.side {
+  display: none;
+}
+
+@media (min-width: 1000px) and (min-aspect-ratio: 4/3) {
+  .side:not(.hidden) {
+    display: block;
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 11;
+    /* Sheet is 540 x 920 world units scaled to the viewport height: keep clear of it. */
+    width: min(300px, calc(50vw - 29.4vh - 32px));
+    max-height: calc(100% - 32px);
+    overflow-y: auto;
+  }
+  .side .board {
+    margin: 0;
+    padding: 12px 14px;
+    border: 4px solid #5a5148;
+    border-radius: 12px;
+    background: #efe0bd;
+    font-size: 14px;
+  }
+}
+
 @media (max-height: 700px) {
   .card {
     padding: 16px 16px 14px;

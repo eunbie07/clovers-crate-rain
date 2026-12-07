@@ -64,6 +64,8 @@ export type TodayResponse = {
   subreddit: string | null;
   /** True once you used the Join button (Reddit exposes no subscription check). */
   subscribed: boolean;
+  /** Yesterday's human throne holder (null when the House held it or the data has expired). */
+  yesterday?: { username: string; score: number } | null;
 };
 
 /** Lightweight feed-card data for the inline splash. */
@@ -88,7 +90,11 @@ export type RunStartResponse = {
   playsLeft: number;
 };
 
-export type SubmitRequest = { runId: string; timeline: Timeline };
+/**
+ * `goal`: the client's own check of today's side goal. Only used for goals the timeline cannot
+ * prove (the server re-checks chain and score goals itself); cosmetic, share text only.
+ */
+export type SubmitRequest = { runId: string; timeline: Timeline; goal?: boolean };
 
 /**
  * took_throne: you are now champion. defended: the champion held (your score did not beat the

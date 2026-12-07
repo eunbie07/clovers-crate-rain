@@ -67,6 +67,8 @@
             <strong><span id="start-day">Today</span>: <span id="twist-name">Classic Siege</span></strong>
             <span class="blurb" id="twist-blurb"></span>
           </div>
+          <p class="goal" id="start-goal"></p>
+          <p class="yesterday hidden" id="start-yesterday"></p>
           <dl class="stats strip">
             <div>
               <dt>Champion</dt>
@@ -105,6 +107,7 @@
 
       <section id="result" class="overlay hidden">
         <div class="card">
+          <ul class="earned" id="result-earned"></ul>
           <h1 id="result-title">You took the throne!</h1>
           <p class="sub hidden" id="result-sub"></p>
           <div class="versus">
@@ -120,11 +123,11 @@
           </div>
           <p class="progress hidden" id="result-progress"></p>
           <dl class="stats strip">
-            <div>
+            <div id="r-chain-cell">
               <dt>Best chain</dt>
               <dd id="r-chain">0</dd>
             </div>
-            <div>
+            <div id="r-blocked-cell">
               <dt>Boulders smashed</dt>
               <dd id="r-blocked">0</dd>
             </div>
@@ -161,6 +164,10 @@
           </details>
         </div>
       </section>
+
+      <aside id="side" class="side hidden" aria-label="Today's throne">
+        <div id="side-board" class="board"></div>
+      </aside>
 
       <section id="pause" class="overlay pause hidden" aria-live="polite">
         <div class="card">

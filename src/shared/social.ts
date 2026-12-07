@@ -67,6 +67,8 @@ export type ShareInput = {
   opponent: { name: string; score: number };
   /** Game end time in ms ("walls breached at 36s"). */
   endT: number;
+  /** Today's side goal was met (appends "· goal ✓"). */
+  goalMet?: boolean;
 };
 
 const outcome = (o: ShareInput): string => {
@@ -79,7 +81,7 @@ const outcome = (o: ShareInput): string => {
 
 /** Spoiler-free one-liner a player can reply to the Siege Log with (wins and losses). */
 export const shareText = (o: ShareInput): string =>
-  `🏰 Day ${dayNumber(o.dayIndex)} · ${fmt(o.score)} pts · best chain ${o.maxChain} · ${outcome(o)}`;
+  `🏰 Day ${dayNumber(o.dayIndex)} · ${fmt(o.score)} pts · best chain ${o.maxChain} · ${outcome(o)}${o.goalMet ? ' · goal ✓' : ''}`;
 
 /** App reply under the Siege Log when the throne changes hands. */
 export const dethroneText = (o: {

@@ -45,6 +45,10 @@
         <path d="M42 34h44l18 24-40 50-40-50z" fill="#fff4dc" stroke="#0c3a1e" stroke-width="5" stroke-linejoin="round" />
         <path d="M24 58h80M42 34l10 24 12 50 12-50 10-24M52 58l12-24 12 24" fill="none" stroke="#0c3a1e" stroke-width="3.5" stroke-linejoin="round" />
       </symbol>
+      <symbol id="boulder" viewBox="0 0 32 32">
+        <path d="M16 3l8 2 5 7v8l-4 7-9 2-8-2-5-7 1-9 5-6z" fill="#8a837a" stroke="#2f2b27" stroke-width="2.5" stroke-linejoin="round" />
+        <path d="M9 19l5-3-1 6M20 8l2 5" fill="none" stroke="#4a453f" stroke-width="1.8" />
+      </symbol>
     </svg>
     <div class="battlements" aria-hidden="true"></div>
     <div class="content">
@@ -53,9 +57,17 @@
         <svg class="crest"><use href="#tile-red" /></svg>
         <svg class="crest"><use href="#tile-gold" /></svg>
         <svg class="crest"><use href="#tile-green" /></svg>
+        <!-- The champion's boulder volley arcing in at the crests. -->
+        <svg class="volley" viewBox="0 0 80 40">
+          <path d="M78 10Q40-2 6 34" fill="none" stroke="#7a1d16" stroke-width="2" stroke-dasharray="3 4" opacity=".55" />
+          <use href="#boulder" x="52" y="0" width="14" height="14" />
+          <use href="#boulder" x="32" y="1" width="18" height="18" />
+          <use href="#boulder" x="7" y="9" width="24" height="24" />
+        </svg>
       </div>
       <h1 class="title">Throne of Chains</h1>
       <p class="headline" id="headline">Beat today's champion in 45 seconds</p>
+      <p class="hook">Your run becomes the next challenger's boss.</p>
       <p class="twist" id="twist"></p>
       <p class="live hidden" id="live">
         <span class="count" id="live-count"></span>

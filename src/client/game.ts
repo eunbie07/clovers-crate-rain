@@ -32,6 +32,7 @@ import {
   type SubmitResponse,
 } from '../shared/api';
 import { formatCountdown, msUntilNextUtcDay } from '../shared/social';
+import { dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
 const NO_PLAYS_MSG = 'No sieges left today — come back tomorrow';
 
@@ -98,7 +99,10 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse): void => {
 
 const showBoard = async (id: string, wrapId: string): Promise<void> => {
   const r = await loadLog();
-  if (r.ok && r.data.type === 'log') renderBoard(id, wrapId, r.data);
+  if (!r.ok || r.data.type !== 'log') return;
+  renderBoard(id, wrapId, r.data);
+  // Desktop side column (CSS shows it only on wide screens).
+  renderBoard('side-board', 'side', r.data);
 };
 
 /** Shows or hides a stats cell (unknown values are hidden, never shown as a dash). */
@@ -119,9 +123,11 @@ type Progress = {
   champ: { name: string; score: number } | null;
 };
 
-/** The single best consolation/progress line a run earned (null if none applies). */
+/** Beat today's House ghost without taking the throne (shown with what the run earned). */
+const beatHouse = (p: Progress): boolean => !p.ko && p.champ !== null && p.houseScore !== null && p.score > p.houseScore;
+
+/** The single best progress line for a run (null if none applies). */
 const progressLine = (p: Progress): string | null => {
-  if (!p.ko && p.houseScore !== null && p.score > p.houseScore) return 'Beat the House ✓';
   if (p.rank !== null && p.players) {
     const pct = Math.max(1, Math.ceil((p.rank / p.players) * 100));
     if (pct <= 50) return `Top ${pct}% today`;
@@ -131,11 +137,41 @@ const progressLine = (p: Progress): string | null => {
 };
 
 /** Last local result, so the server reply can refine the same card. */
-let shown: { r: RunResult; houseScore: number | null } | null = null;
+let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: boolean } | null = null;
 
-const showLocalResult = (r: RunResult, knownHouse: number | null): void => {
+/**
+ * What the run earned, as small chips: the daily goal (always), beating the House, best chain.
+ * On a loss they lead the card (above the title) so it opens with something won.
+ */
+const renderEarned = (p: Progress, lost: boolean): void => {
+  if (!shown) return;
+  const items = [`Goal ${shown.goalOk ? '✓' : '✗'} ${shown.goal.text}`];
+  if (beatHouse(p)) items.push('Beat the House ✓');
+  if (lost && shown.r.maxChain >= 2) items.push(`Best chain ${shown.r.maxChain}`);
+  const list = el('result-earned');
+  list.replaceChildren(
+    ...items.map((text, i) => {
+      const li = document.createElement('li');
+      li.textContent = text;
+      if (i === 0) li.classList.toggle('miss', !shown?.goalOk);
+      return li;
+    })
+  );
+  const title = el('result-title');
+  if (lost) title.before(list);
+  else title.after(list);
+};
+
+const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoal): void => {
   const houseScore = r.ghostName === HOUSE_NAME ? r.ghostScore : knownHouse;
-  shown = { r, houseScore };
+  const goalOk = goalMet(goal, {
+    score: r.score,
+    maxChain: r.maxChain,
+    smashed: r.stonesBlocked,
+    dangerHit: r.dangerHit,
+    bestCombo: r.bestCombo,
+  });
+  shown = { r, houseScore, goal, goalOk };
   // A blank or knocked-out run: open the rules right away (the KO cause line stays).
   (el('result-howto') as HTMLDetailsElement).open = r.ko || r.score === 0;
   el('result-title').textContent = r.ko
@@ -154,19 +190,21 @@ const showLocalResult = (r: RunResult, knownHouse: number | null): void => {
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
   el('r-blocked').textContent = String(r.stonesBlocked);
+  // Zero stats only rub it in: hide them.
+  showCell('r-chain-cell', r.maxChain > 0);
+  showCell('r-blocked-cell', r.stonesBlocked > 0);
   showCell('r-rank-cell', false);
   showCell('r-streak-cell', false);
-  setText(
-    'result-progress',
-    progressLine({
-      score: r.score,
-      ko: r.ko,
-      houseScore,
-      rank: null,
-      players: null,
-      champ: r.win ? null : { name: r.ghostName, score: r.ghostScore },
-    })
-  );
+  const p: Progress = {
+    score: r.score,
+    ko: r.ko,
+    houseScore,
+    rank: null,
+    players: null,
+    champ: r.win ? null : { name: r.ghostName, score: r.ghostScore },
+  };
+  setText('result-progress', progressLine(p));
+  renderEarned(p, !r.win);
   setText('result-server', null);
   setText('result-msg', null);
   el('result-log').classList.add('hidden');
@@ -187,17 +225,16 @@ const showServerResult = (s: SubmitResponse): void => {
   el('r-streak').textContent = streakText(s.streak);
   showCell('r-streak-cell', s.streak > 0);
   if (shown) {
-    setText(
-      'result-progress',
-      progressLine({
-        score: s.yourScore,
-        ko: shown.r.ko,
-        houseScore: s.result === 'took_throne' ? null : shown.houseScore,
-        rank: s.rank,
-        players: s.playersToday ?? null,
-        champ: s.result === 'took_throne' ? null : { name: holder, score: s.throneScore },
-      })
-    );
+    const p: Progress = {
+      score: s.yourScore,
+      ko: shown.r.ko,
+      houseScore: s.result === 'took_throne' ? null : shown.houseScore,
+      rank: s.rank,
+      players: s.playersToday ?? null,
+      champ: s.result === 'took_throne' ? null : { name: holder, score: s.throneScore },
+    };
+    setText('result-progress', progressLine(p));
+    renderEarned(p, s.result !== 'took_throne');
   }
   setText('result-server', `👑 ${holder} holds the throne`);
 };
@@ -210,6 +247,13 @@ const showStartInfo = (today: Today): void => {
   el('s-streak').textContent = streakText(today.streak);
   showCell('s-streak-cell', today.online && today.streak > 0);
   el('s-best').textContent = today.bestStreak > today.streak ? `best ${today.bestStreak}` : '';
+  el('start-goal').textContent = `Today's goal: ${dailyGoal(today.day).text}`;
+  setText(
+    'start-yesterday',
+    today.yesterday
+      ? `Yesterday: ${displayName(today.yesterday.username)} held the throne with ${today.yesterday.score.toLocaleString('en-US')}`
+      : null
+  );
   el('credit').textContent = today.online
     ? `by u/${CREATOR}\nA new siege every day at 00:00 UTC`
     : `by u/${CREATOR}\nOffline practice`;
@@ -409,7 +453,7 @@ const boot = async (): Promise<void> => {
   };
 
   const onRunEnd = async (result: RunResult): Promise<void> => {
-    showLocalResult(result, todayHouse);
+    showLocalResult(result, todayHouse, dailyGoal(today.day));
     shareBtn.disabled = false;
     shareBtn.textContent = 'Share to the Siege Log';
     updateSocial();
@@ -430,7 +474,7 @@ const boot = async (): Promise<void> => {
     retryBtn.classList.add('hidden');
     updateAgain();
     setText('result-msg', 'Sending your siege to the throne…');
-    const r = await submitRun(p.id, p.result.timeline);
+    const r = await submitRun(p.id, p.result.timeline, shown?.r === p.result && shown.goalOk);
     busy = false;
     if (r.ok && r.data.type === 'submit') {
       pending = null;

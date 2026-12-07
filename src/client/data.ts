@@ -11,6 +11,7 @@ import {
   type LogResponse,
   type RunStartResponse,
   type ShareResponse,
+  type SubmitRequest,
   type SubmitResponse,
   type SubscribeResponse,
   type TodayResponse,
@@ -40,6 +41,8 @@ export type Today = {
   threadUrl: string | null;
   /** Today's house ghost score. */
   houseScore: number;
+  /** Yesterday's human champion (null offline / when the House held it). */
+  yesterday: { username: string; score: number } | null;
 };
 
 const DAY_MS = 86_400_000;
@@ -67,6 +70,7 @@ const offlineToday = (): Today => {
     subreddit: null,
     subscribed: false,
     threadUrl: null,
+    yesterday: null,
   };
 };
 
@@ -120,17 +124,18 @@ export const loadToday = async (): Promise<Today> => {
     subscribed: t.subscribed,
     threadUrl: t.threadUrl ?? null,
     houseScore: typeof t.houseScore === 'number' ? t.houseScore : (t.house?.final.score ?? ghost.final.score),
+    yesterday: t.yesterday ?? null,
   };
 };
 
 export const startRun = (): Promise<ApiResult<RunStartResponse>> =>
   call<RunStartResponse>('/api/run/start', { method: 'POST' });
 
-export const submitRun = (runId: string, timeline: Timeline): Promise<ApiResult<SubmitResponse>> =>
+export const submitRun = (runId: string, timeline: Timeline, goal: boolean): Promise<ApiResult<SubmitResponse>> =>
   call<SubmitResponse>('/api/run/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ runId, timeline }),
+    body: JSON.stringify({ runId, timeline, goal } satisfies SubmitRequest),
   });
 
 export const loadLog = (): Promise<ApiResult<LogResponse>> => call<LogResponse>('/api/log');

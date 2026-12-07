@@ -43,7 +43,9 @@ menu.post('/daily-post-create', async (c) => {
 menu.post('/selftest', async (c) => {
   try {
     const r = await runSelfTest('menu');
-    const showToast = r ? `Self-test: ${r.passed} passed, ${r.failed} failed (see logs)` : 'Self-test only runs on the dev sub';
+    const showToast = r
+      ? `Self-test: ${r.passed} passed, ${r.failed} failed (see logs)`
+      : 'Self-test is dev-only: it runs on r/throne_of_chains_dev only';
     return c.json<UiResponse>({ showToast }, 200);
   } catch (error) {
     console.error('[SELFTEST] crashed', error);

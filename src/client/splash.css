@@ -97,6 +97,13 @@ body {
   }
 }
 
+.volley {
+  width: 76px;
+  height: 38px;
+  margin-left: -2px;
+  align-self: flex-start;
+}
+
 .title {
   font-family: Cinzel, Georgia, 'Times New Roman', serif;
   font-size: 1.7em;
@@ -107,6 +114,12 @@ body {
   font-size: 1.12em;
   font-weight: 400;
   color: #3a2a1a;
+}
+
+.hook {
+  font-size: 0.95em;
+  font-style: italic;
+  color: #5c4830;
 }
 
 .twist {
@@ -171,5 +184,30 @@ body {
   }
   .title {
     font-size: 1.45em;
+  }
+  .volley {
+    width: 56px;
+    height: 28px;
+  }
+  .headline {
+    font-size: 1em;
+  }
+  .hook {
+    font-size: 0.8em;
+  }
+}
+
+/* Short feed cards (320px tall): tighten so everything stays above the fold. */
+@media (max-height: 340px) {
+  .app {
+    gap: 6px;
+    padding-top: 22px;
+  }
+  .content {
+    gap: 3px;
+  }
+  .live {
+    margin-top: 2px;
+    padding: 4px 10px;
   }
 }

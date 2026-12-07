@@ -3,7 +3,7 @@
 // re-synced after every resolveEnd / rise / stonesLand as a safety net.
 
 import * as Phaser from 'phaser';
-import { EMPTY, STONE, columnHeight } from '../../shared/engine/board';
+import { EMPTY, STONE, columnHeight, maxHeight } from '../../shared/engine/board';
 import { advance, applyInput, createGame, getTimeline, type GameEvent, type GameState } from '../../shared/engine/game';
 import type { Timeline } from '../../shared/engine/timeline';
 import { comboMultHundredths } from '../../shared/engine/rules';
@@ -93,13 +93,15 @@ export const layoutFor = (aspect: number, cols: number, rows: number): Layout =>
   }
   const c = 68;
   const px = 489;
+  const sideTop = 214;
   const m = (x: number, y: number): Anchor => ({ x, y, ox: 0.5, oy: 0 });
   return {
     tall: false,
-    h: 960,
+    // Sheet ends just under the board so short/wide (desktop) screens give the board the height.
+    h: sideTop + rows * c + 26,
     cell: c,
     boardX: 18,
-    boardTop: 214,
+    boardTop: sideTop,
     tugY: 104,
     bandY: 168,
     panel: { x: px - 42, y: 208, w: 84, h: 440 },
@@ -153,6 +155,10 @@ export type RunResult = {
   score: number;
   maxChain: number;
   stonesBlocked: number;
+  /** A column reached the danger zone (top two rows) during the run. */
+  dangerHit: boolean;
+  /** Best combo multiplier used by a pop, in hundredths (130 = ×1.30). */
+  bestCombo: number;
   ghostScore: number;
   ghostName: string;
   win: boolean;
@@ -196,6 +202,8 @@ export class Play extends Phaser.Scene {
   private tugRatio = 0.5;
   private maxChain = 0;
   private stonesBlocked = 0;
+  private dangerHit = false;
+  private bestCombo = 0;
   private hintStep = 0;
   private hintOn = false;
   private hintDrops = 0;
@@ -566,6 +574,8 @@ export class Play extends Phaser.Scene {
     this.tugRatio = 0.5;
     this.maxChain = 0;
     this.stonesBlocked = 0;
+    this.dangerHit = false;
+    this.bestCombo = 0;
     this.hintStep = 0;
     this.hintDrops = 0;
     this.hintOn = this.s.opening.hintMoves.length > 0;
@@ -638,6 +648,8 @@ export class Play extends Phaser.Scene {
       score: this.s.score,
       maxChain: this.maxChain,
       stonesBlocked: this.stonesBlocked,
+      dangerHit: this.dangerHit,
+      bestCombo: this.bestCombo,
       ghostScore,
       ghostName: this.today.ghostName,
       win,
@@ -674,6 +686,7 @@ export class Play extends Phaser.Scene {
           break;
         case 'pop':
           this.onPop(e, e.t === dropT);
+          this.bestCombo = Math.max(this.bestCombo, comboMultHundredths(this.today.rules, e.comboStacks));
           break;
         case 'resolveEnd':
           this.maxChain = Math.max(this.maxChain, e.chain);
@@ -706,6 +719,8 @@ export class Play extends Phaser.Scene {
       }
     }
     if (sync) this.resync();
+    // Same threshold as the danger glow (updateDanger): within two rows of the top.
+    if (maxHeight(this.s.board) >= this.rows - 2) this.dangerHit = true;
   }
 
   private idx(c: number, r: number): number {
