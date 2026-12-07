@@ -92,6 +92,8 @@ const call = async <T>(path: string, init?: RequestInit): Promise<ApiResult<T>> 
       const err = body && typeof body === 'object' && 'status' in body ? (body as ErrorResponse) : null;
       return { ok: false, error: err };
     }
+    // A cut-off or empty 200 body is a network failure, so callers take their Retry path.
+    if (body === null || typeof body !== 'object') return { ok: false, error: null };
     return { ok: true, data: body as T };
   } catch {
     return { ok: false, error: null };
