@@ -42,6 +42,8 @@ export const keys = {
   /** /run/start idempotency: the start response for a client nonce (short-lived). */
   startNonce: (user: string, nonce: string) => `start:${user}:${nonce}`,
   streak: (user: string) => `user:${user}:streak`,
+  /** Hall of Kings: hash day string -> HallEntry JSON. Permanent (no TTL). */
+  hall: 'hall',
   subscribed: (user: string) => `user:${user}:sub`,
   /** Username currently wearing the app-set champion flair. */
   flairHolder: 'flair:champion',

@@ -8,10 +8,11 @@ import { dethroneText } from '../../shared/social';
 import { setChampionFlair } from './flair';
 import { createPost } from './post';
 import { checkSubmission, dayIndexOf, dayString, keys, seedForDay } from './throne';
+import { hallEntryFor, hallFromHash, writeHallEntry } from './hall';
 
 /** Only our private test sub. Never runs on a real community. */
 const SELFTEST_SUB = 'throne_of_chains_dev';
-const K = { str: 'selftest:str', throne: 'selftest:throne' };
+const K = { str: 'selftest:str', throne: 'selftest:throne', hall: 'selftest:hall' };
 
 type Summary = { passed: number; failed: number };
 
@@ -157,6 +158,26 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
     };
   });
 
+  await check('hall:write-read', async () => {
+    if (!house) throw new Error('no house timeline');
+    await redis.del(K.hall);
+    const king = hallEntryFor(index - 1, { user: 'Alice', score: 1412, timeline: house }, null, 0);
+    const garran = hallEntryFor(index - 2, null, house, 3);
+    if (!king || !garran) throw new Error('no hall entry');
+    const first = await writeHallEntry(redis, K.hall, king);
+    const again = await writeHallEntry(redis, K.hall, { ...king, user: 'Mallory', score: 9999 });
+    await writeHallEntry(redis, K.hall, garran);
+    const read = hallFromHash(await redis.hGetAll(K.hall));
+    await redis.del(K.hall);
+    const gone = Object.keys(await redis.hGetAll(K.hall)).length;
+    return {
+      ok:
+        first && !again && read.length === 2 && read[0]?.user === 'Alice' && read[0].score === 1412 &&
+        read[1]?.house === true && gone === 0,
+      detail: { first, again, read: read.map((e) => `${e.day} ${e.user} ${e.score} c${e.bestChain}`), gone },
+    };
+  });
+
   await check('dethrone:text', async () => {
     const text = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, prevScore: 1063, maxChain: 4 });
     const want = 'Alice took the throne from Old Garran, 1,412 to 1,063 (best chain 4).';
@@ -194,7 +215,7 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
       await redis.del(keys.postThread(postId));
       done.push('post');
     }
-    await redis.del(K.str, K.throne);
+    await redis.del(K.str, K.throne, K.hall);
     done.push('redis');
     return { ok: true, detail: { done } };
   });

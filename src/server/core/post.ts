@@ -6,6 +6,7 @@ import { HOUSE_NAME } from '../../shared/api';
 import { TWIST_INFO } from '../../shared/twists';
 import { dailyTitle, finaleText, recapText, siegeLogText, type DaySummary } from '../../shared/social';
 import { dayIndexOf, dayString, keys, parseThrone, safeJson } from './throne';
+import { hallEntryFor, writeHallEntry } from './hall';
 
 const THREAD_TTL_S = 30 * 86_400;
 
@@ -65,6 +66,29 @@ export const readDaySummary = async (dayIndex: number): Promise<DaySummary | nul
   const house = houseRaw ? validateTimeline(safeJson(houseRaw), rules) : null;
   if (!house?.ok) return null;
   return { champion: HOUSE_NAME, score: house.timeline.final.score, sieges, top };
+};
+
+/**
+ * Hall of Kings: writes the finished day's final champion once, permanently (HSETNX, no TTL).
+ * Old Garran's days are kept (`house: true`) when somebody besieged him; a day nobody played,
+ * or whose keys have expired, writes nothing. Returns whether an entry was written now.
+ */
+export const recordHall = async (dayIndex: number): Promise<boolean> => {
+  const d = dayString(dayIndex);
+  const { rules } = twistForDay(dayIndex);
+  const [throneRaw, totalRaw, houseRaw] = await Promise.all([
+    redis.hGetAll(keys.throne(d)),
+    redis.get(keys.total(d)),
+    redis.get(keys.house(d)),
+  ]);
+  const house = houseRaw ? validateTimeline(safeJson(houseRaw), rules) : null;
+  const entry = hallEntryFor(
+    dayIndex,
+    parseThrone(throneRaw, rules),
+    house?.ok ? house.timeline : null,
+    Number(totalRaw ?? 0) || 0
+  );
+  return entry ? writeHallEntry(redis, keys.hall, entry) : false;
 };
 
 /** Evergreen post (always plays the current UTC day). */

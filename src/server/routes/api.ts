@@ -35,7 +35,8 @@ import {
 } from '../../shared/social';
 import { dailyGoal, goalMetByTimeline } from '../../shared/goal';
 import { setChampionFlair } from '../core/flair';
-import { createSiegeLog } from '../core/post';
+import { createSiegeLog, recordHall } from '../core/post';
+import { finalDayIndex, hallFromHash, hallHas } from '../core/hall';
 import {
   MAX_RUN_AGE_MS,
   checkSubmission,
@@ -585,12 +586,28 @@ api.post('/run/submit', async (c) => {
   }
 });
 
+/** Hall of Kings, newest first. Backfills the newest finished day if the day-close job missed it.
+ * Best effort: a hall failure never fails the log. */
+const getHall = async (now: number) => {
+  try {
+    let h = await redis.hGetAll(keys.hall);
+    const last = finalDayIndex(now);
+    if (!hallHas(h, last) && (await recordHall(last))) h = await redis.hGetAll(keys.hall);
+    return hallFromHash(h);
+  } catch (error) {
+    console.warn('hall read failed', error);
+    return [];
+  }
+};
+
 api.get('/log', async (c) => {
   try {
-    const d = dayFor(dayIndexOf(Date.now()));
-    const [logRaw, lbRaw] = await Promise.all([
+    const now = Date.now();
+    const d = dayFor(dayIndexOf(now));
+    const [logRaw, lbRaw, hall] = await Promise.all([
       redis.zRange(keys.log(d.str), 0, 19, { by: 'rank', reverse: true }),
       redis.zRange(keys.lb(d.str), 0, 9, { by: 'rank', reverse: true }),
+      getHall(now),
     ]);
     const log = logRaw
       .map((m) => parseLogEntry(m.member))
@@ -599,7 +616,7 @@ api.get('/log', async (c) => {
       username: m.member,
       score: m.score,
     }));
-    return c.json<LogResponse>({ type: 'log', day: d.str, log, leaderboard });
+    return c.json<LogResponse>({ type: 'log', day: d.str, log, leaderboard, hall });
   } catch (error) {
     console.error('log failed', error);
     return fail(c, 500, 'bad_request', 'Could not load the log');

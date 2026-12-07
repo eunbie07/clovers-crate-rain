@@ -329,6 +329,11 @@ body {
   list-style: none;
 }
 
+.board .empty {
+  margin: 0 0 6px;
+  font-style: italic;
+}
+
 /* ---------------------------------------------------------------- start / result essentials */
 
 /* One row of cells; hidden (unknown) cells drop out and the rest share the width. */

@@ -132,4 +132,14 @@ export type SubscribeResponse = { type: 'subscribe' };
 export type LogEntry = { user: string; prev: string; score: number; ver: number; at: number };
 export type LeaderboardEntry = { username: string; score: number };
 
-export type LogResponse = { type: 'log'; day: string; log: LogEntry[]; leaderboard: LeaderboardEntry[] };
+/** Hall of Kings: a finished day's final champion (`house`: Old Garran held it; user is HOUSE_NAME). */
+export type HallEntry = { day: string; dayIndex: number; user: string; score: number; bestChain: number; house: boolean };
+
+export type LogResponse = {
+  type: 'log';
+  day: string;
+  log: LogEntry[];
+  leaderboard: LeaderboardEntry[];
+  /** Hall of Kings, newest day first (up to 14). */
+  hall: HallEntry[];
+};

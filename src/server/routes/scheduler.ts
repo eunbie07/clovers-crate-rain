@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { TaskResponse } from '@devvit/web/server';
-import { createDailyPost, postDayClose } from '../core/post';
+import { createDailyPost, postDayClose, recordHall } from '../core/post';
 import { dayIndexOf } from '../core/throne';
 
 export const scheduler = new Hono();
@@ -18,9 +18,16 @@ scheduler.post('/daily-post', async (c) => {
 
 // Cron "5 2 * * *": finale reply under the previous UTC day's Siege Log (champion, top 3, siege
 // count), once that day's runs can no longer submit (MAX_RUN_AGE_MS = 2 h after a pre-midnight start).
+// Also writes the day's permanent Hall of Kings entry first (independent of the finale reply).
 scheduler.post('/day-close', async (c) => {
+  const dayIndex = dayIndexOf(Date.now() - 3 * 60 * 60_000);
   try {
-    const id = await postDayClose(dayIndexOf(Date.now() - 3 * 60 * 60_000));
+    console.log(`hall: ${(await recordHall(dayIndex)) ? 'recorded' : 'unchanged'}`);
+  } catch (error) {
+    console.error('hall record failed', error);
+  }
+  try {
+    const id = await postDayClose(dayIndex);
     console.log(`day close: ${id ?? 'skipped'}`);
   } catch (error) {
     console.error('day close failed', error);

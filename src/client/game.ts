@@ -34,7 +34,7 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { formatCountdown, msUntilNextUtcDay, streakTitle } from '../shared/social';
+import { dayNumber, formatCountdown, msUntilNextUtcDay, streakTitle } from '../shared/social';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
@@ -71,9 +71,10 @@ const streakText = (n: number): string => `Day ${n}`;
 /**
  * Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names
  * are user data) and shows its `wrapId` disclosure when there is anything to show. With `empty`,
- * a board with no entries shows that line instead of hiding (the desktop side column).
+ * a board with no entries shows that line instead of hiding (the desktop side column). With
+ * `hall`, the Hall of Kings follows (always shown, with an empty line when nobody has been crowned).
  */
-const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: string): void => {
+const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: string, hall = false): void => {
   const box = el(id);
   box.replaceChildren();
   const section = (title: string, tag: 'ul' | 'ol', lines: string[]) => {
@@ -111,13 +112,28 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     p.textContent = empty;
     box.append(h, p);
   }
+  if (hall) {
+    const lines = data.hall.map(
+      (e) =>
+        `Day ${dayNumber(e.dayIndex)} · ${e.house ? `held by ${HOUSE_LABEL}` : displayName(e.user)} · ${e.score.toLocaleString('en-US')}`
+    );
+    section('Hall of Kings', 'ul', lines);
+    if (lines.length === 0) {
+      const h = document.createElement('h2');
+      h.textContent = 'Hall of Kings';
+      const p = document.createElement('p');
+      p.className = 'empty';
+      p.textContent = 'No kings crowned yet.';
+      box.append(h, p);
+    }
+  }
   el(wrapId).classList.toggle('hidden', box.childElementCount === 0);
 };
 
 const showBoard = async (id: string, wrapId: string): Promise<LogResponse | null> => {
   const r = await loadLog();
   if (!r.ok || r.data.type !== 'log') return null;
-  renderBoard(id, wrapId, r.data);
+  renderBoard(id, wrapId, r.data, undefined, id === 'result-board');
   // Desktop side column (CSS shows it only on wide screens).
   renderBoard('side-board', 'side', r.data, `Nobody has taken the throne today. ${HOUSE_LABEL} is still on it.`);
   return r.data;
@@ -691,7 +707,7 @@ const boot = async (): Promise<void> => {
     el('unranked').classList.toggle('hidden', !today.online || today.username !== null);
     el('app').classList.toggle('offline', !today.online);
     // Desktop side column: offline there is no log, so collapse the empty panel.
-    if (!today.online) renderBoard('side-board', 'side', { type: 'log', day: '', log: [], leaderboard: [] });
+    if (!today.online) renderBoard('side-board', 'side', { type: 'log', day: '', log: [], leaderboard: [], hall: [] });
     setText('start-msg', ranked() && playsLeft <= 0 ? NO_PLAYS_MSG : null);
     if (today.online) {
       const startLog = el('start-log');
