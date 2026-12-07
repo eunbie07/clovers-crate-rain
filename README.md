@@ -46,7 +46,7 @@ The engine in `src/shared/engine` is deterministic, so the same rules and seed g
 
 A ghost is stored as a short list of events (time, chain length and score after each chain) rather than a recording of taps, and every client turns that list into boulder attacks using the same rules.
 
-When a run comes in, the server checks that the rules version matches, that times and scores never go backwards, that events aren't closer together than the rules allow, and that chain length and score per event stay inside what the rules can produce. It also checks that the final score matches the last event and that the run isn't stale. Each run can be submitted once, and a play counts as soon as the run starts, so quitting halfway doesn't buy you a free retry.
+When a run comes in, the server checks the rules version, timestamps and scores that only go up, minimum spacing between events, and a per-event cap on chain length and score. It also checks that the final score matches the last event and that the run isn't stale. Each run can be submitted once, and a play counts as soon as the run starts, so quitting halfway doesn't buy you a free retry.
 
 The server doesn't replay inputs, though. These checks catch impossible timelines, and a full server-side re-simulation is still on my list.
 

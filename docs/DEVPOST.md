@@ -19,7 +19,7 @@ Sections under "Page text" are meant to be pasted into Devpost.
 
 Throne of Chains is a 45-second chain puzzle inside a Reddit post. Tap a column to drop a crest. When three matching crests touch they pop, everything above falls, and a new match makes a chain.
 
-You're never playing alone, though. The champion's run plays back as a ghost, and every time it chained, boulders come flying at you. They hang above your board for 3 seconds, and each crest you pop in that window smashes one, so whatever you can't clear lands on your stack. A row also rises every 7 seconds, and if the board overflows you're out. Beat the ghost's score and you take the throne, and your run becomes the next person's ghost.
+You play against the current champion's ghost. The champion's run plays back as a ghost, and every time it chained, boulders come flying at you. They hang above your board for 3 seconds, and each crest you pop in that window smashes one, so whatever you can't clear lands on your stack. A row also rises every 7 seconds, and if the board overflows you're out. Beat the ghost's score and you take the throne, and your run becomes the next person's ghost.
 
 Each day starts with Old Garran on the throne, a bot I tuned to be beatable so the first player of the day has somebody to fight. Day 1 was Dec 7, 2026.
 
@@ -31,7 +31,7 @@ I grew up playing chain-combo puzzles on my phone, and my favorite part was the 
 
 ### How I built it
 
-It's Devvit Web with Phaser 4, Hono and Redis. Art is drawn in code and the sound is synthesized, so there are no asset files (which is why every boulder is the same grey blob, and I've decided that's a style).
+It's Devvit Web with Phaser 4, Hono and Redis. Art is drawn in code and the sound is synthesized, so there are no asset files (so the boulders are plain grey shapes).
 
 The engine is plain TypeScript in `src/shared`, shared by client and server, with a fixed tick and integer scoring so a day's board is identical on every phone. A ghost is stored as a short list of events (time, chain length, score) instead of taps, and the client rebuilds the attacks from it. Taking the throne is a Redis compare-and-set, so two people finishing at once can't both end up on it.
 
@@ -47,11 +47,11 @@ Trusting the client was the other hard part. The server doesn't replay taps, it 
 
 ### Accomplishments
 
-The duel works, which I honestly wasn't sure about at first. On my test subreddit a server self-test passes 10 of 10 checks, including the stickied comment, the flair and the Redis compare-and-set, and all 55 unit tests pass.
+The full ghost duel works end to end. On my test subreddit a server self-test passes 10 of 10 checks, including the stickied comment, the flair and the Redis compare-and-set, and all 55 unit tests pass.
 
 ### What I learned
 
-Watching your opponent play is far more interesting than seeing their score. New players also need a quiet start, and the grace period plus a gentler Old Garran did more for first games than any scoring tweak I tried.
+Getting hit by someone's chains is a lot more tense than chasing a number. New players also need a quiet start, and the grace period plus a gentler Old Garran did more for first games than any scoring tweak I tried.
 
 ### What's next
 
