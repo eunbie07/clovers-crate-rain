@@ -636,7 +636,6 @@ api.post('/share', async (c) => {
   if (!run || run.user !== username)
     return fail(c, 404, 'not_found', 'Run not found');
   const score = Number(h.score);
-  const maxChain = Number(h.maxChain);
   if (!run.submitted || !isSubmitResult(h.result) || !Number.isInteger(score))
     return fail(c, 409, 'conflict', 'Finish the siege first');
   if ((await redis.hSetNX(keys.run(runId), 'shared', '1')) !== 1)
@@ -646,14 +645,16 @@ api.post('/share', async (c) => {
     const threadId = await ensureThread(dayFor(run.dayIndex));
     if (!isT1(threadId)) throw new Error('no siege log thread');
     const endT = Number(h.endT);
+    // Read-only: the streak as it stands now (any recorded run counts for its UTC day).
+    const streak = liveStreak(await getStreak(username), dayIndexOf(Date.now()));
     const text = shareText({
       dayIndex: run.dayIndex,
       score,
-      maxChain: Number.isInteger(maxChain) ? maxChain : 0,
       result: h.result,
       opponent: { name: h.opp || HOUSE_NAME, score: run.opponentScore },
       endT: Number.isFinite(endT) ? endT : 0,
       goalMet: h.goal === '1',
+      streak,
     });
     await reddit.submitComment({ id: threadId, text, runAs: 'USER' });
     return c.json<ShareResponse>({ type: 'share', text });

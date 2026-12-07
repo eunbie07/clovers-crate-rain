@@ -193,6 +193,8 @@ const LEAD_DEBOUNCE_MS = 1500;
 /** "NECK AND NECK" only in the last stretch, when the scores are within this fraction. */
 const NECK_T = 30000;
 const NECK_FRAC = 0.08;
+/** Game ms at which the gap to the rival is called out above the tug-of-war bar. */
+const CHECKPOINTS = [15000, 30000];
 /** Knob scale on the tug-of-war bar. */
 const KNOB_SCALE = 0.22;
 
@@ -243,6 +245,8 @@ export type RunResult = {
   firstLeadT: number | null;
   /** Game ms the final lead began (null unless ahead when the clock stopped). */
   leadFromT: number | null;
+  /** Total game ms spent ahead of the rival. */
+  leadMs: number;
   timeline: Timeline;
 };
 
@@ -299,6 +303,12 @@ export class Play extends Phaser.Scene {
   private leadCalloutT = -Infinity;
   private firstLeadT: number | null = null;
   private leadFromT: number | null = null;
+  private leadMs = 0;
+  /** Game time of the last lead update (for leadMs). */
+  private leadT = 0;
+  /** Next CHECKPOINTS index to call out. */
+  private checkpointIdx = 0;
+  private checkpointText: Phaser.GameObjects.Text | null = null;
   /** comboStacks of the previous pop, to hear and see each new stack. */
   private popStacks = 0;
   /** Brief x offset of the tug knob (rival chain jolt). */
@@ -694,6 +704,10 @@ export class Play extends Phaser.Scene {
     this.leadCalloutT = -Infinity;
     this.firstLeadT = null;
     this.leadFromT = null;
+    this.leadMs = 0;
+    this.leadT = 0;
+    this.checkpointIdx = 0;
+    this.checkpointText = null;
     this.popStacks = 0;
     this.knobJolt = 0;
     this.lastBeat = -1;
@@ -776,6 +790,7 @@ export class Play extends Phaser.Scene {
       koCol: this.ko?.col ?? null,
       firstLeadT: this.firstLeadT,
       leadFromT: this.leadFromT,
+      leadMs: this.leadMs,
       timeline: getTimeline(this.s),
     };
     this.game.events.emit(RUN_END, result);
@@ -1235,7 +1250,14 @@ export class Play extends Phaser.Scene {
     if (lead > 0) {
       this.firstLeadT ??= t;
       this.leadFromT ??= t;
+      this.leadMs += Math.max(0, t - this.leadT);
     } else this.leadFromT = null;
+    this.leadT = t;
+    const cp = CHECKPOINTS[this.checkpointIdx];
+    if (cp !== undefined && t >= cp) {
+      this.checkpointIdx++;
+      if (s.score > 0 || this.ghostScore > 0) this.checkpoint(diff);
+    }
     if (lead !== 0 && lead !== this.leadShown && t - this.leadCalloutT >= LEAD_DEBOUNCE_MS) {
       // The rival scoring first from 0-0 is not a lead change: only overtakes are called out.
       if (lead > 0 || this.leadShown !== 0) {
@@ -1245,12 +1267,45 @@ export class Play extends Phaser.Scene {
       this.leadShown = lead;
     }
     const top = Math.max(s.score, this.ghostScore);
-    const neck = t > NECK_T && top > 0 && Math.abs(diff) < NECK_FRAC * top;
+    // The checkpoint gap uses the same spot above the bar, so the close-race tag waits for it.
+    const neck = t > NECK_T && top > 0 && Math.abs(diff) < NECK_FRAC * top && this.checkpointText === null;
     this.neckText.setVisible(neck);
     // Border throbs red at about 6 Hz (steady red with reduced motion).
     const pulse = this.reduceMotion ? 1 : 0.5 + 0.5 * Math.sin((performance.now() / 1000) * Math.PI * 2 * 6);
     if (neck) this.tugBorder.setFillStyle(PALETTE.danger, 0.4 + 0.6 * pulse);
     else this.tugBorder.setFillStyle(PALETTE.ink);
+  }
+
+  /**
+   * Checkpoint gap ("+120 vs Old Garran", blue ahead / red behind) just above the tug-of-war bar,
+   * clear of the board's chain banners and lead callouts.
+   */
+  private checkpoint(diff: number): void {
+    const gap = diff > 0 ? `+${diff}` : diff < 0 ? `-${-diff}` : 'Level';
+    const s = `${gap} ${diff === 0 ? 'with' : 'vs'} ${shortName(this.today.ghostName)}`;
+    const color = diff > 0 ? '#173a7a' : diff < 0 ? '#b3261e' : '#3a2a1a';
+    this.checkpointText?.destroy();
+    const t = txt(this, BAR_X0 + BAR_W / 2, this.L.tugY - 16, s, 20, color, {
+      fontStyle: 'bold',
+      backgroundColor: '#efe0bd',
+      padding: { x: 8, y: 1 },
+    })
+      .setOrigin(0.5, 1)
+      .setDepth(15)
+      .setAlpha(0);
+    this.checkpointText = t;
+    this.fx.add(t);
+    this.tweens.add({ targets: t, alpha: 1, duration: 150 });
+    this.tweens.add({
+      targets: t,
+      alpha: 0,
+      delay: 1800,
+      duration: 300,
+      onComplete: () => {
+        if (this.checkpointText === t) this.checkpointText = null;
+        t.destroy();
+      },
+    });
   }
 
   /** Final-seconds multiplier window (r3 rules): banner on entry, heartbeat each second, red frame. */
@@ -1271,11 +1326,11 @@ export class Play extends Phaser.Scene {
     sfx.heartbeat();
   }
 
-  /** A rival chain, shown under the rival's score as it happens. */
+  /** A rival chain, shown as it happens inside the top right of the board (clear of the HUD labels). */
   private ghostChain(chain: number, gain: number): void {
-    const x = BAR_X0 + BAR_W;
-    const y = this.L.tugY + 36;
-    // On a dark tag so it reads over the HUD strip; grows a little with the chain.
+    const x = this.L.boardX + this.cols * this.L.cell - 8;
+    const y = this.L.boardTop + 8;
+    // On a dark tag so it reads over the crests; grows a little with the chain.
     const t = txt(this, x, y, `${shortName(this.today.ghostName)} ${chain} CHAIN +${gain}`, Math.min(24, 14 + 2 * chain), '#ff9a8e', {
       fontStyle: 'bold',
       backgroundColor: '#3a2a1a',

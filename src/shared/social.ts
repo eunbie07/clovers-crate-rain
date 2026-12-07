@@ -58,30 +58,45 @@ export const displayName = (name: string): string => (name === HOUSE_NAME ? HOUS
 /** "Alice's" / "Old Garran's". */
 export const possessive = (name: string): string => `${displayName(name)}'s`;
 
+/** Streak titles (result card and share text only, never flair): 3, 7 and 14 days. */
+export const streakTitle = (n: number): string | null =>
+  n >= 14 ? 'Warlord' : n >= 7 ? 'Siege Veteran' : n >= 3 ? 'Besieger' : null;
+
 export type ShareInput = {
   dayIndex: number;
   score: number;
-  maxChain: number;
   result: SubmitResult;
   /** Ghost actually fought (recorded on the run at start). */
   opponent: { name: string; score: number };
-  /** Game end time in ms ("walls breached at 36s"). */
+  /** Game end time in ms ("Walls breached at 36s"). */
   endT: number;
   /** Today's side goal was met and the server proved it from the timeline (appends " Goal met."). */
   goalMet?: boolean;
+  /** Live day streak; shown from 2 days on, with its title from 3. */
+  streak?: number;
 };
 
 const outcome = (o: ShareInput): string => {
-  const opp = `${possessive(o.opponent.name)} ${fmt(o.opponent.score)}`;
-  if (o.result === 'took_throne') return `beat ${opp} and took the throne`;
-  if (o.result === 'lost') return `walls breached at ${Math.round(o.endT / 1000)}s against ${opp}`;
+  if (o.result === 'took_throne') return 'Took the throne.';
+  if (o.result === 'lost') return `Walls breached at ${Math.round(o.endT / 1000)}s.`;
   // Held: either the ghost won, or we beat it but the throne had already moved higher.
-  return o.score > o.opponent.score ? `beat ${opp} but the throne had moved on` : `fell to ${opp}`;
+  return o.score > o.opponent.score ? 'Won the duel, but the throne had moved on.' : 'The champion held.';
 };
 
-/** Spoiler-free one-liner a player can reply to the Siege Log with (wins and losses). */
+const signed = (d: number): string => (d > 0 ? `+${fmt(d)}` : d < 0 ? `-${fmt(-d)}` : 'even');
+
+const streakPart = (n: number | undefined): string => {
+  if (n === undefined || n < 2) return '';
+  const title = streakTitle(n);
+  return ` Streak ${n}${title ? `, ${title}` : ''}.`;
+};
+
+/**
+ * Spoiler-free one-liner a player can reply to the Siege Log with (wins and losses):
+ * "Throne of Chains Day 3: 2,123 vs 1,980 (+143). Took the throne. Streak 4, Besieger."
+ */
 export const shareText = (o: ShareInput): string =>
-  `Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} pts, best chain ${o.maxChain}. ${outcome(o)}${o.goalMet ? ' Goal met.' : ''}`;
+  `Throne of Chains Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} vs ${fmt(o.opponent.score)} (${signed(o.score - o.opponent.score)}). ${outcome(o)}${o.goalMet ? ' Goal met.' : ''}${streakPart(o.streak)}`;
 
 /** App reply under the Siege Log when the throne changes hands. */
 export const dethroneText = (o: {

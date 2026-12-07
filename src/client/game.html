@@ -46,11 +46,13 @@
           </div>
           <h1>Throne of Chains</h1>
           <p class="sub">Someone's sitting on the throne. You have 45 seconds to knock them off.</p>
+          <p class="fair">Same board for everyone. You race their real moves.</p>
           <div class="twist">
             <strong><span id="start-day">Today</span>: <span id="twist-name">Classic Siege</span></strong>
             <span class="blurb" id="twist-blurb"></span>
           </div>
           <p class="goal" id="start-goal"></p>
+          <p class="yesterday hidden" id="start-from"></p>
           <p class="yesterday hidden" id="start-yesterday"></p>
           <dl class="stats strip">
             <div>
@@ -129,8 +131,17 @@
             <div class="hidden" id="r-streak-cell">
               <dt>Streak</dt>
               <dd id="r-streak"></dd>
+              <dd class="note" id="r-streak-title"></dd>
             </div>
           </dl>
+          <p class="streak-line hidden" id="result-streak"></p>
+          <div class="tomorrow hidden" id="result-tomorrow">
+            <p class="t-done" id="t-done"></p>
+            <p id="t-twist"></p>
+            <p class="t-blurb" id="t-blurb"></p>
+            <p class="t-time">New board at 00:00 UTC.</p>
+            <p id="t-throne"></p>
+          </div>
           <p class="throne-line hidden" id="result-server"></p>
           <button id="retry-btn" class="btn btn-alt btn-wide hidden" type="button">Couldn't reach the castle. Retry</button>
           <button id="again-btn" class="btn">Play again</button>
@@ -153,6 +164,8 @@
               <li>Beat their score in 45 seconds.</li>
               <li class="smash-rule">Pops smash the boulders they throw at you.</li>
               <li class="last-stand-rule hidden">Last 10 seconds: every pop scores x1.5.</li>
+              <li>No power-ups for loyalty. The throne is skill only.</li>
+              <li>Play days in a row for a streak title: Besieger (3), Siege Veteran (7), Warlord (14).</li>
             </ul>
           </details>
         </div>

@@ -660,4 +660,57 @@ details.log .howto {
   #start .rule-line {
     display: block;
   }
+  /* Room for the fairness line: bug reports are still invited from the Siege Log itself. */
+  #start .author {
+    display: none;
+  }
+  #start .fair {
+    margin-bottom: 8px;
+  }
+}
+
+/* Start card: why the race is fair. */
+.fair {
+  margin: -6px 0 10px;
+  font-size: 13px;
+  font-weight: bold;
+  color: #173a7a;
+}
+
+/* Result card: a restarted streak, never framed as a loss. */
+.streak-line {
+  margin: -8px 0 12px;
+  font-size: 14px;
+  font-weight: bold;
+  color: #3a2a1a;
+}
+
+/* After the day's last ranked siege: what tomorrow brings. */
+.tomorrow {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #e3d0a3;
+  font-size: 14px;
+  line-height: 1.35;
+  color: #3a2a1a;
+}
+
+.tomorrow p {
+  margin: 0;
+}
+
+.tomorrow .t-done {
+  font-weight: bold;
+}
+
+.tomorrow .t-blurb,
+.tomorrow .t-time {
+  font-style: italic;
+  color: #5c4830;
+}
+
+/* Play again as the secondary action while sharing leads. */
+#again-btn.btn-alt {
+  margin-top: 8px;
 }

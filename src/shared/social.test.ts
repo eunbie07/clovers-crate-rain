@@ -23,6 +23,7 @@ import {
   shouldAnnounceDethrone,
   siegeLogText,
   splashHeadline,
+  streakTitle,
 } from './social.ts';
 
 const D = LAUNCH_DAY_INDEX + 11; // Day 12
@@ -77,31 +78,64 @@ void test('streak hash round-trips and rejects junk', () => {
 
 const emojiCount = (s: string): number => (s.match(/\p{Extended_Pictographic}/gu) ?? []).length;
 
-void test('shareText names the opponent and covers wins and losses', () => {
+void test('shareText: day, score vs rival with signed margin, outcome', () => {
   const base = { dayIndex: D, endT: 45_000 };
   assert.equal(
-    shareText({ ...base, score: 2340, maxChain: 5, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1063 } }),
-    "Day 12: 2,340 pts, best chain 5. beat Old Garran's 1,063 and took the throne"
+    shareText({ ...base, score: 2340, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1063 } }),
+    'Throne of Chains Day 12: 2,340 vs 1,063 (+1,277). Took the throne.'
   );
   assert.equal(
-    shareText({ ...base, score: 870, maxChain: 2, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
-    "Day 12: 870 pts, best chain 2. fell to Alice's 1,412"
+    shareText({ ...base, score: 870, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
+    'Throne of Chains Day 12: 870 vs 1,412 (-542). The champion held.'
   );
   assert.equal(
-    shareText({ ...base, score: 1500, maxChain: 3, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
-    "Day 12: 1,500 pts, best chain 3. beat Alice's 1,412 but the throne had moved on"
+    shareText({ ...base, score: 1500, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
+    'Throne of Chains Day 12: 1,500 vs 1,412 (+88). Won the duel, but the throne had moved on.'
   );
-  const lost = shareText({ dayIndex: D, endT: 36_200, score: 300, maxChain: 1, result: 'lost', opponent: { name: 'Bob', score: 900 } });
-  assert.equal(lost, "Day 12: 300 pts, best chain 1. walls breached at 36s against Bob's 900");
-  assert.equal(emojiCount(lost), 0);
-  assert.doesNotMatch(lost, /u\//);
+  assert.equal(
+    shareText({ ...base, score: 900, result: 'defended', opponent: { name: 'Alice', score: 900 } }),
+    'Throne of Chains Day 12: 900 vs 900 (even). The champion held.'
+  );
+  const lost = shareText({ dayIndex: D, endT: 36_200, score: 300, result: 'lost', opponent: { name: 'Bob', score: 900 } });
+  assert.equal(lost, 'Throne of Chains Day 12: 300 vs 900 (-600). Walls breached at 36s.');
+});
+
+void test('shareText is spoiler-free plain text: no emoji, no em dash, no username mention', () => {
+  const all = (['took_throne', 'defended', 'lost'] as const).map((result) =>
+    shareText({ dayIndex: D, endT: 30_000, score: 1200, result, opponent: { name: 'Bob', score: 900 }, goalMet: true, streak: 14 })
+  );
+  for (const t of all) {
+    assert.equal(emojiCount(t), 0);
+    assert.doesNotMatch(t, /—|u\/|Bob/);
+  }
 });
 
 void test('shareText appends Goal met only when the goal was met', () => {
-  const base = { dayIndex: D, endT: 45_000, score: 870, maxChain: 2, result: 'defended' as const, opponent: { name: 'Alice', score: 1412 } };
-  assert.equal(shareText({ ...base, goalMet: true }), "Day 12: 870 pts, best chain 2. fell to Alice's 1,412 Goal met.");
+  const base = { dayIndex: D, endT: 45_000, score: 870, result: 'defended' as const, opponent: { name: 'Alice', score: 1412 } };
+  assert.equal(shareText({ ...base, goalMet: true }), 'Throne of Chains Day 12: 870 vs 1,412 (-542). The champion held. Goal met.');
   assert.doesNotMatch(shareText({ ...base, goalMet: false }), /goal met/i);
   assert.doesNotMatch(shareText(base), /goal met/i);
+});
+
+void test('shareText streak: hidden under 2 days, titled from 3', () => {
+  const base = { dayIndex: D, endT: 45_000, score: 2123, result: 'took_throne' as const, opponent: { name: 'Alice', score: 1980 } };
+  assert.equal(shareText({ ...base, streak: 0 }), 'Throne of Chains Day 12: 2,123 vs 1,980 (+143). Took the throne.');
+  assert.equal(shareText({ ...base, streak: 1 }), 'Throne of Chains Day 12: 2,123 vs 1,980 (+143). Took the throne.');
+  assert.equal(shareText({ ...base, streak: 2 }), 'Throne of Chains Day 12: 2,123 vs 1,980 (+143). Took the throne. Streak 2.');
+  assert.equal(
+    shareText({ ...base, streak: 4, goalMet: true }),
+    'Throne of Chains Day 12: 2,123 vs 1,980 (+143). Took the throne. Goal met. Streak 4, Besieger.'
+  );
+});
+
+void test('streakTitle: 3 Besieger, 7 Siege Veteran, 14 Warlord', () => {
+  assert.equal(streakTitle(2), null);
+  assert.equal(streakTitle(3), 'Besieger');
+  assert.equal(streakTitle(6), 'Besieger');
+  assert.equal(streakTitle(7), 'Siege Veteran');
+  assert.equal(streakTitle(13), 'Siege Veteran');
+  assert.equal(streakTitle(14), 'Warlord');
+  assert.equal(streakTitle(40), 'Warlord');
 });
 
 void test('dethroneText: plain names, Old Garran label, formatted scores', () => {

@@ -30,10 +30,12 @@ import {
   CREATOR,
   HOUSE_LABEL,
   HOUSE_NAME,
+  MAX_PLAYS_PER_DAY,
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { formatCountdown, msUntilNextUtcDay } from '../shared/social';
+import { formatCountdown, msUntilNextUtcDay, streakTitle } from '../shared/social';
+import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
 const NO_PLAYS_MSG = 'No sieges left today. Come back tomorrow.';
@@ -64,7 +66,7 @@ const setText = (id: string, text: string | null): void => {
 const displayName = (name: string): string =>
   name === HOUSE_NAME ? HOUSE_LABEL : `u/${name}`;
 
-const streakText = (n: number): string => (n > 0 ? `🔥 ${n}` : '0');
+const streakText = (n: number): string => `Day ${n}`;
 
 /**
  * Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names
@@ -93,7 +95,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
       .slice(0, 5)
       .map(
         (e) =>
-          `👑 ${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score}`
+          `${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score}`
       )
   );
   section(
@@ -112,12 +114,13 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
   el(wrapId).classList.toggle('hidden', box.childElementCount === 0);
 };
 
-const showBoard = async (id: string, wrapId: string): Promise<void> => {
+const showBoard = async (id: string, wrapId: string): Promise<LogResponse | null> => {
   const r = await loadLog();
-  if (!r.ok || r.data.type !== 'log') return;
+  if (!r.ok || r.data.type !== 'log') return null;
   renderBoard(id, wrapId, r.data);
   // Desktop side column (CSS shows it only on wide screens).
   renderBoard('side-board', 'side', r.data, `Nobody has taken the throne today. ${HOUSE_LABEL} is still on it.`);
+  return r.data;
 };
 
 /** Shows or hides a stats cell (unknown values are hidden, never shown as a dash). */
@@ -158,7 +161,10 @@ const progressLine = (p: Progress): string | null => {
 const num = (n: number): string => n.toLocaleString('en-US');
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
 
-/** "Won by 1,307. You led from 31.4s." (null for a KO run that out-scored the rival). */
+/**
+ * "Won by 1,307. You led from 31.4s." / "Lost by 40. You led for 4.1s." (total time ahead, left
+ * out under a second). Null for a KO run that out-scored the rival.
+ */
 const marginLine = (r: RunResult): string | null => {
   const d = r.score - r.ghostScore;
   const margin = r.win ? `Won by ${num(d)}.` : d < 0 ? `Lost by ${num(-d)}.` : r.ko ? null : 'Tied.';
@@ -166,8 +172,8 @@ const marginLine = (r: RunResult): string | null => {
   const led =
     r.win && r.leadFromT !== null
       ? ` You led from ${secs(r.leadFromT)}.`
-      : r.firstLeadT !== null
-        ? ` You led at ${secs(r.firstLeadT)}.`
+      : !r.win && r.leadMs >= 1000
+        ? ` You led for ${secs(r.leadMs)}.`
         : '';
   return margin + led;
 };
@@ -236,6 +242,8 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   showCell('r-blocked-cell', r.stonesBlocked > 0);
   showCell('r-rank-cell', false);
   showCell('r-streak-cell', false);
+  setText('result-streak', null);
+  el('result-tomorrow').classList.add('hidden');
   const p: Progress = {
     score: r.score,
     ko: r.ko,
@@ -252,11 +260,37 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   el('result').classList.remove('hidden');
 };
 
-const showServerResult = (s: SubmitResponse): void => {
+/**
+ * Streak on the result card, never framed as a loss: a restarted streak reads "Best streak 5.
+ * New streak: Day 1." in place of the cell; a live one shows its day and title (3 / 7 / 14 days).
+ */
+const showStreak = (streak: number, best: number): void => {
+  const restarted = streak === 1 && best > 1;
+  setText('result-streak', restarted ? `Best streak ${best}. New streak: Day 1.` : null);
+  el('r-streak').textContent = streakText(streak);
+  el('r-streak-title').textContent = streakTitle(streak) ?? '';
+  showCell('r-streak-cell', streak > 0 && !restarted);
+};
+
+/** After the last ranked siege of the day: tomorrow's twist, when the board turns, and the throne now. */
+const showTomorrow = (day: number, holder: string, score: number, took: boolean): void => {
+  const info = TWIST_INFO[twistForDay(day + 1).id];
+  el('t-done').textContent = `That's your ${MAX_PLAYS_PER_DAY} sieges for today.`;
+  el('t-twist').textContent = `Tomorrow's twist: ${info.name}`;
+  el('t-blurb').textContent = info.blurb;
+  el('t-throne').textContent = took
+    ? `You hold today's throne with ${num(score)} for now.`
+    : `${holder} holds today's throne with ${num(score)}.`;
+  el('result-tomorrow').classList.remove('hidden');
+};
+
+const showServerResult = (s: SubmitResponse, day: number): void => {
   const holder = displayName(s.champion.username);
   target = s.result === 'took_throne' ? null : s.throneScore;
   if (s.result === 'took_throne') {
     el('result-title').textContent = 'You took the throne!';
+    // The throne holder's run is the ghost every later siege today races (run/start).
+    setText('result-sub', "You're the ghost now. Everyone who sieges today races your exact moves.");
   } else if (s.result === 'defended') {
     el('result-title').textContent = 'The champion holds';
     if (s.beatOpponent)
@@ -264,8 +298,7 @@ const showServerResult = (s: SubmitResponse): void => {
   }
   el('r-rank').textContent = s.rank === null ? '' : `#${s.rank}`;
   showCell('r-rank-cell', s.rank !== null);
-  el('r-streak').textContent = streakText(s.streak);
-  showCell('r-streak-cell', s.streak > 0);
+  showStreak(s.streak, s.bestStreak);
   if (shown) {
     const p: Progress = {
       score: s.yourScore,
@@ -278,11 +311,14 @@ const showServerResult = (s: SubmitResponse): void => {
     setText('result-progress', progressLine(p));
     renderEarned(p, s.result !== 'took_throne');
   }
-  setText('result-server', `👑 ${holder} holds the throne`);
+  const out = s.playsLeft <= 0;
+  setText('result-server', out ? null : `${holder} holds the throne`);
+  if (out) showTomorrow(day, holder, s.throneScore, s.result === 'took_throne');
 };
 
 const showStartInfo = (today: Today): void => {
   el('s-champ').textContent = today.ghostName;
+  setText('start-from', null);
   el('s-champ-score').textContent = pts(today.ghost.final.score);
   el('s-total').textContent = today.total.toLocaleString('en-US');
   showCell('s-total-cell', today.online);
@@ -406,6 +442,13 @@ const boot = async (): Promise<void> => {
   const updateSocial = (): void => {
     const canAct = today.online && today.username !== null;
     shareBtn.classList.toggle('hidden', !canAct || sharedRunId === null);
+    // One clear next step: after a recorded ranked run, sharing it leads; once shared (or when
+    // there is nothing to share) playing again does.
+    const sharePrimary = canAct && sharedRunId !== null && !shareBtn.disabled;
+    shareBtn.classList.toggle('btn-alt', !sharePrimary);
+    againBtn.classList.toggle('btn-alt', sharePrimary);
+    if (sharePrimary) againBtn.before(shareBtn);
+    else discussBtn.after(shareBtn);
     joinBtn.classList.toggle(
       'hidden',
       !canAct || subscribed || today.subreddit === null
@@ -438,8 +481,9 @@ const boot = async (): Promise<void> => {
     shareBtn.textContent = 'Posting…';
     const r = await shareRun(id);
     if (r.ok && r.data.type === 'share') {
-      shareBtn.textContent = '✓ Shared to the Siege Log';
+      shareBtn.textContent = 'Shared to the Siege Log';
       showToast('Posted to the Siege Log');
+      updateSocial();
       return;
     }
     if (r.ok || r.error?.code !== 'conflict') shareBtn.disabled = false;
@@ -545,7 +589,7 @@ const boot = async (): Promise<void> => {
       pending = null;
       playsLeft = r.data.playsLeft;
       sharedRunId = p.id;
-      showServerResult(r.data);
+      showServerResult(r.data, today.day);
       setText('result-msg', null);
       updateSocial();
       void showBoard('result-board', 'result-log');
@@ -652,7 +696,13 @@ const boot = async (): Promise<void> => {
     if (today.online) {
       const startLog = el('start-log');
       if (startLog instanceof HTMLDetailsElement) startLog.open = playsLeft <= 0;
-      void showBoard('start-board', 'start-log');
+      const champ = today.ghostName;
+      void showBoard('start-board', 'start-log').then((log) => {
+        // Who the champion took the throne from (newest log entry, when it is theirs).
+        const last = log?.log[0];
+        if (today.ghostName === champ && last && displayName(last.user) === champ)
+          setText('start-from', `${champ} took the throne from ${displayName(last.prev)}.`);
+      });
     }
     updateStart();
     updateAgain();

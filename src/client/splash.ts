@@ -33,8 +33,8 @@ const showLive = async (): Promise<void> => {
   const count = document.getElementById('live-count');
   const latest = document.getElementById('live-latest');
   if (!live || !count) return;
-  const streak = data.streak > 0 ? ` · 🔥 ${data.streak}-day streak` : '';
-  count.textContent = `⚔️ ${data.total.toLocaleString('en-US')} siege${data.total === 1 ? '' : 's'} today${streak}`;
+  const streak = data.streak > 0 ? ` · ${data.streak}-day streak` : '';
+  count.textContent = `${data.total.toLocaleString('en-US')} siege${data.total === 1 ? '' : 's'} today${streak}`;
   if (latest && data.latest) {
     latest.textContent = latestLine(data.latest.user, data.latest.agoMs);
     latest.classList.remove('hidden');
