@@ -161,8 +161,8 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
   await check('hall:write-read', async () => {
     if (!house) throw new Error('no house timeline');
     await redis.del(K.hall);
-    const king = hallEntryFor(index - 1, { user: 'Alice', score: 1412, timeline: house }, null, 0);
-    const garran = hallEntryFor(index - 2, null, house, 3);
+    const king = hallEntryFor(index + 2, { user: 'Alice', score: 1412, timeline: house }, null, 0);
+    const garran = hallEntryFor(index + 1, null, house, 3);
     if (!king || !garran) throw new Error('no hall entry');
     const first = await writeHallEntry(redis, K.hall, king);
     const again = await writeHallEntry(redis, K.hall, { ...king, user: 'Mallory', score: 9999 });
