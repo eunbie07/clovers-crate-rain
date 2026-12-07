@@ -2,7 +2,7 @@
 
 **Tagline for the page:** Beat the champion's ghost in 45 seconds and you become the ghost.
 
-Sections under "Page text" are meant to be pasted into Devpost. The last section is private.
+Sections under "Page text" are meant to be pasted into Devpost.
 
 ## Links
 
