@@ -33,7 +33,9 @@ export const startPlan = (page, taps = plan) =>
     const canvas = document.querySelector('#game-container canvas');
     const WORLD_W = 540, cols = 6, rows = 10;
     const gw = canvas.width, gh = canvas.height;
-    const wide = window.matchMedia('(min-width: 1000px) and (min-aspect-ratio: 4/3)').matches;
+    // Play.ts: wide only online (offline the narrow sheet is centred).
+    const wide = !document.getElementById('app').classList.contains('offline') &&
+      window.matchMedia('(min-width: 1000px) and (min-aspect-ratio: 4/3)').matches;
     let L;
     if (wide) {
       const cell = 84, boardX = WORLD_W + 22, boardTop = 76;
