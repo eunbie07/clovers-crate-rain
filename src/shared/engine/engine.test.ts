@@ -193,7 +193,7 @@ void test('attack table, cooldown, and bonus', () => {
   assert.deepEqual(attacksFromTimeline(rulesForTwist('heavy'), 's', opp).map((a) => a.stones), [3, 4]);
 });
 
-void test('attack grace: early attacks arrive at attackGraceMs, cooldown still on ghost chain times', () => {
+void test('attack grace: early attacks arrive at attackGraceMs, then stay a cooldown apart', () => {
   assert.equal(DEFAULT_RULES.attackGraceMs, 8000);
   const opp = opponent([
     { t: 2000, chain: 2, scoreAfter: 50 },
@@ -204,14 +204,14 @@ void test('attack grace: early attacks arrive at attackGraceMs, cooldown still o
   const atk = attacksFromTimeline(DEFAULT_RULES, 's', opp);
   assert.deepEqual(atk.map((a) => [a.arriveT, a.stones, a.deadline]), [
     [8000, 2, 11000],
-    [8000, 3, 11000],
+    [14000, 3, 17000],
     [20000, 4, 23000],
   ]);
   const s = createGame(NO_RISE_GRACE, 'x', { opponent: opp });
   const ev = advance(s, 7999);
   assert.equal(ofType(ev, 'attackIncoming').length, 0);
   const inc = ofType(advance(s, 8000), 'attackIncoming');
-  assert.deepEqual(inc.map((e) => [e.t, e.stones, e.deadline]), [[8000, 2, 11000], [8000, 3, 11000]]);
+  assert.deepEqual(inc.map((e) => [e.t, e.stones, e.deadline]), [[8000, 2, 11000]]);
 });
 
 void test('stone landing columns are independent of player inputs', () => {

@@ -104,8 +104,10 @@ export const attacksFromTimeline = (rules: Rules, seed: string, opponent: Timeli
     const id = out.length;
     const rng = createRng(seed, `attack:${id}`);
     const cols = Array.from({ length: stones }, () => rng.int(rules.cols));
-    // Grace period: early attacks are delayed to arrive at attackGraceMs (cooldown stays on ghost chain times).
-    const arriveT = Math.max(e.t, rules.attackGraceMs);
+    // Grace period: early attacks are delayed to arrive at attackGraceMs (cooldown stays on ghost chain
+    // times), and arrivals stay at least a cooldown apart so clamped volleys never stack.
+    const prev = out.at(-1);
+    const arriveT = Math.max(e.t, rules.attackGraceMs, prev ? prev.arriveT + rules.attackCooldownMs : 0);
     out.push({ id, stones, remaining: stones, arriveT, deadline: arriveT + rules.attackCountdownMs, cols });
   }
   return out;

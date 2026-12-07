@@ -12,7 +12,7 @@ menu.post('/post-create', async (c) => {
 
     return c.json<UiResponse>(
       {
-        navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}`,
+        navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id.replace(/^t3_/, '')}`,
       },
       200
     );
@@ -31,7 +31,7 @@ menu.post('/daily-post-create', async (c) => {
   try {
     const post = await createDailyPost();
     return c.json<UiResponse>(
-      { navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id}` },
+      { navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id.replace(/^t3_/, '')}` },
       200
     );
   } catch (error) {

@@ -36,6 +36,8 @@ export type Champion = { username: string; score: number; ver: number };
 
 export type TodayResponse = {
   type: 'today';
+  /** Today's house ghost score (always, even when a human holds the throne). */
+  houseScore: number;
   /** UTC date, YYYY-MM-DD. */
   day: string;
   dayIndex: number;

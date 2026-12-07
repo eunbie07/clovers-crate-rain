@@ -30,7 +30,7 @@ Crests differ in both color and shape, so color is not required to tell them apa
   | Heavy Boulders | Every volley hurls one extra boulder |
   | Deep Start | The board starts with four rows instead of three |
 
-- **3 sieges per day.** There is no practice mode.
+- **3 sieges per day.** Offline practice (local preview, nothing recorded) is unlimited.
 - **The house champion.** Each day starts with a bot-played ghost on the throne, so there is always someone to fight.
 - **Throne log.** Each change of throne is recorded and shown, with today's top 10, on the result card.
 - **Siege Log thread.** The app posts a stickied comment on game posts. After a run, the **Share to the Siege Log** button posts a one-line result as a reply from your account, only when you press it.
@@ -55,7 +55,7 @@ Day #1 was 2026-12-07.
 - **Hono** server routes under `src/server`: `/api/splash`, `/api/today`, `/api/run/start`, `/api/run/submit`, `/api/log`, `/api/share`, `/api/subscribe`, plus internal menu and scheduler endpoints.
 - **Redis** (Devvit) stores state under these keys:
   - `day:{date}:throne`, `:house`, `:lb`, `:plays`, `:log`, `:total`, `:thread`
-  - `run:{id}` (expires after an hour)
+  - `run:{id}` (expires after 24 hours)
   - `post:{id}:thread`
   - `user:{name}:streak`, `user:{name}:sub`
   - `flair:champion`

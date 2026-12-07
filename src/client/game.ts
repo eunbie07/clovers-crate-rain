@@ -136,6 +136,8 @@ let shown: { r: RunResult; houseScore: number | null } | null = null;
 const showLocalResult = (r: RunResult, knownHouse: number | null): void => {
   const houseScore = r.ghostName === HOUSE_NAME ? r.ghostScore : knownHouse;
   shown = { r, houseScore };
+  // A blank or knocked-out run: open the rules right away (the KO cause line stays).
+  (el('result-howto') as HTMLDetailsElement).open = r.ko || r.score === 0;
   el('result-title').textContent = r.ko
     ? 'Knocked out'
     : r.win
@@ -190,7 +192,7 @@ const showServerResult = (s: SubmitResponse): void => {
       progressLine({
         score: s.yourScore,
         ko: shown.r.ko,
-        houseScore: shown.houseScore,
+        houseScore: s.result === 'took_throne' ? null : shown.houseScore,
         rank: s.rank,
         players: s.playersToday ?? null,
         champ: s.result === 'took_throne' ? null : { name: holder, score: s.throneScore },
@@ -351,6 +353,7 @@ const boot = async (): Promise<void> => {
   const run = async (overlay: 'start' | 'result'): Promise<void> => {
     if (!ready || busy) return;
     unlockAudio();
+    autoPauses = 0;
     const btn = overlay === 'start' ? startBtn : againBtn;
     const msgId = overlay === 'start' ? 'start-msg' : 'result-msg';
     if (!today.online) {
@@ -449,11 +452,21 @@ const boot = async (): Promise<void> => {
     return scene instanceof Play ? scene : null;
   };
   let pauseState: 'none' | 'paused' | 'counting' = 'none';
+  /** Auto-pauses used this run; after MAX_AUTO_PAUSES, hiding the tab no longer stops the clock. */
+  const MAX_AUTO_PAUSES = 3;
+  let autoPauses = 0;
   let countTimer: number | undefined;
 
   /** Freezes the clock and hides the board behind an opaque card (no-op outside a live run). */
   const pause = (): void => {
-    if (pauseState === 'none' && !playScene()?.pauseRun()) return;
+    if (pauseState === 'none') {
+      if (autoPauses >= MAX_AUTO_PAUSES || !playScene()?.pauseRun()) return;
+      autoPauses++;
+      setText(
+        'pause-sub',
+        `The clock is stopped. Auto-pause ${autoPauses} of ${MAX_AUTO_PAUSES} this run${autoPauses === MAX_AUTO_PAUSES ? ' — the last one' : ''}.`
+      );
+    }
     window.clearInterval(countTimer);
     countTimer = undefined;
     pauseState = 'paused';
@@ -461,7 +474,7 @@ const boot = async (): Promise<void> => {
     if (!document.hidden) resumeBtn.focus();
   };
 
-  /** "Tap to resume": a short 3-2-1 with the board visible, then the clock restarts. */
+  /** "Tap to resume": a short 3-2-1 (board still hidden), then the clock restarts. */
   const resume = (): void => {
     if (pauseState !== 'paused' || document.hidden) return;
     unlockAudio();
@@ -493,7 +506,7 @@ const boot = async (): Promise<void> => {
     el('twist-blurb').textContent = info.blurb;
     el('start-day').textContent = `Day #${today.dayNumber}`;
     showStartInfo(today);
-    todayHouse = today.ghostName === HOUSE_NAME ? today.ghost.final.score : null;
+    todayHouse = today.houseScore;
     playsLeft = today.playsLeft;
     subscribed = today.subscribed;
     el('practice').classList.toggle('hidden', today.online);

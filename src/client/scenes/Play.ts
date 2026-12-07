@@ -199,6 +199,11 @@ export class Play extends Phaser.Scene {
   private hintOn = false;
   private hintDrops = 0;
   private tipOn = false;
+  /** First volley of the run already announced early (display only; engine timing unchanged). */
+  private preWarned = false;
+  /** COMBO / BEST CHAIN readouts: hidden until the run's first pop to cut first-glance clutter. */
+  private chainHud: (Phaser.GameObjects.Components.AlphaSingle & Phaser.GameObjects.GameObject)[] = [];
+  private chainHudOn = false;
   private ko: { t: number; col: number } | null = null;
   private reduceMotion = false;
   private zoom = 1;
@@ -435,7 +440,7 @@ export class Play extends Phaser.Scene {
     this.queueImgs = L.queue.map((q) => this.add.image(q.x, q.y, gemKey(0)).setScale(q.size / TEX));
 
     // Speed combo.
-    label(L.comboLabel, 'COMBO');
+    const comboLabel = label(L.comboLabel, 'COMBO');
     this.comboText = txt(this, L.comboText.x, L.comboText.y, '×1.00', 20, COMBO_IDLE, { fontStyle: 'bold' }).setOrigin(
       L.comboText.ox,
       L.comboText.oy
@@ -443,14 +448,15 @@ export class Play extends Phaser.Scene {
     for (let i = 0; i < this.today.rules.comboMaxStacks; i++) {
       this.comboPips.push(this.add.circle(L.pips.x + i * 16, L.pips.y, 5, PALETTE.wall, 0.35));
     }
-    this.add.rectangle(L.bar.x, L.bar.y, L.bar.w, 5, PALETTE.wall, 0.25).setOrigin(0, 0.5);
+    const comboTrack = this.add.rectangle(L.bar.x, L.bar.y, L.bar.w, 5, PALETTE.wall, 0.25).setOrigin(0, 0.5);
     this.comboBar = this.add.rectangle(L.bar.x, L.bar.y, 0, 5, PALETTE.gold).setOrigin(0, 0.5);
 
-    label(L.bestLabel, L.tall ? 'BEST CHAIN' : 'BEST\nCHAIN');
+    const bestLabel = label(L.bestLabel, L.tall ? 'BEST CHAIN' : 'BEST\nCHAIN');
     this.bestText = txt(this, L.bestText.x, L.bestText.y, '–', 20, INK, { fontStyle: 'bold' }).setOrigin(
       L.bestText.ox,
       L.bestText.oy
     );
+    this.chainHud = [comboLabel, this.comboText, ...this.comboPips, comboTrack, this.comboBar, bestLabel, this.bestText];
 
     // Sound toggle: drawn speaker icon with a >= 44 CSS px hit area.
     this.muteIcon = this.add.graphics({ x: MUTE_X, y: MUTE_Y });
@@ -564,6 +570,10 @@ export class Play extends Phaser.Scene {
     this.hintOn = this.s.opening.hintMoves.length > 0;
     this.ko = null;
     this.hideTip();
+    this.preWarned = false;
+    this.chainHudOn = false;
+    this.tweens.killTweensOf(this.chainHud);
+    this.chainHud.forEach((o) => o.setAlpha(0));
     this.updateHud(0);
   }
 
@@ -674,7 +684,8 @@ export class Play extends Phaser.Scene {
           sync = true;
           break;
         case 'attackIncoming':
-          this.onAttackIncoming();
+          // The first volley was already announced early by updateHud.
+          if (!(e.id === 0 && this.preWarned)) this.onAttackIncoming();
           break;
         case 'stonesBlocked':
           this.onStonesBlocked(e);
@@ -780,6 +791,10 @@ export class Play extends Phaser.Scene {
     if (e.step >= 2) this.chainBanner(e.step);
     if (e.step >= 3) this.shake(120, 0.002 * Math.min(e.step, 6));
     if (this.tipOn) this.hideTip();
+    if (!this.chainHudOn) {
+      this.chainHudOn = true;
+      this.tweens.add({ targets: this.chainHud, alpha: 1, duration: 400 });
+    }
     sfx.pop(e.step);
   }
 
@@ -1093,7 +1108,8 @@ export class Play extends Phaser.Scene {
   private updateHud(t: number): void {
     const s = this.s;
     const rules = s.rules;
-    const remain = Math.max(0, rules.durationMs - t) / 1000;
+    // Once the run is over (KO or time), the clock freezes at the end instead of ticking on.
+    const remain = Math.max(0, rules.durationMs - Math.min(t, s.endT ?? t)) / 1000;
     this.timerText.setText(remain.toFixed(1)).setColor(remain < 10 ? '#b3261e' : '#3a2a1a');
     this.scoreText.setText(String(s.score));
 
@@ -1113,13 +1129,24 @@ export class Play extends Phaser.Scene {
 
     // Incoming stones.
     const live = s.pending.filter((a) => a.remaining > 0);
+    // First volley of a run: telegraph it one countdown before it is due, so a newcomer gets the
+    // tip and the band well before the boulders land (display only; the engine is unchanged).
+    const first = s.nextAttack === 0 ? s.attacks[0] : undefined;
+    if (first && this.mode === 'playing' && t >= first.arriveT - rules.attackCountdownMs) {
+      if (!this.preWarned) {
+        this.preWarned = true;
+        this.onAttackIncoming();
+      }
+      live.unshift(first);
+    }
     const pending = live.reduce((n, a) => n + a.remaining, 0);
     const oldest = live[0];
     if (pending > 0 && oldest && this.mode === 'playing') {
       this.band.setVisible(true);
       const left = Math.max(0, oldest.deadline - t);
+      const span = oldest.id === 0 && this.preWarned ? 2 * rules.attackCountdownMs : rules.attackCountdownMs;
       this.bandText.setText(left > 0 ? `INCOMING ${(left / 1000).toFixed(1)}s` : 'INCOMING!');
-      this.bandBar.width = (WORLD_W - 44) * Math.min(1, left / rules.attackCountdownMs);
+      this.bandBar.width = (WORLD_W - 44) * Math.min(1, left / span);
       this.bandIcons.forEach((img, i) => img.setVisible(i < pending));
       this.bandBg.setFillStyle(PALETTE.danger, 0.7 + 0.25 * Math.sin(t / 90));
     } else {

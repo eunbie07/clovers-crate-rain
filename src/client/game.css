@@ -485,14 +485,14 @@ details.log .howto {
   margin: 0;
 }
 
-/* Opaque while paused so the board can't be studied; dims only for the 3-2-1 countdown. */
+/* Opaque while paused and during the 3-2-1 countdown so the frozen board can't be studied. */
 .overlay.pause {
   z-index: 20;
   background: #3c352f;
 }
 
 .overlay.pause.counting {
-  background: rgba(42, 28, 14, 0.55);
+  background: #3c352f;
 }
 
 .overlay.pause.counting .card {
@@ -514,7 +514,7 @@ details.log .howto {
   .card h1 {
     font-size: 26px;
   }
-  .card .howto {
+  #start .card .howto {
     display: none;
   }
 }

@@ -244,7 +244,7 @@ api.get('/today', async (c) => {
       getThreadId(d),
     ]);
     const [house, threadUrl] = await Promise.all([
-      throne ? null : getHouse(d),
+      getHouse(d),
       threadUrlFor(threadId),
     ]);
     const [used, streak, subscribed] = username
@@ -269,7 +269,8 @@ api.get('/today', async (c) => {
             timeline: throne.timeline,
           }
         : null,
-      house,
+      house: throne ? null : house,
+      houseScore: house.final.score,
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
       username: username ?? null,
       dayNumber: dayNumber(d.index),

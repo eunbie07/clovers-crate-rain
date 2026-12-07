@@ -38,6 +38,8 @@ export type Today = {
   subscribed: boolean;
   /** Siege Log comment permalink (null offline / before the thread exists). */
   threadUrl: string | null;
+  /** Today's house ghost score. */
+  houseScore: number;
 };
 
 const DAY_MS = 86_400_000;
@@ -46,12 +48,14 @@ const offlineToday = (): Today => {
   const day = Math.floor(Date.now() / DAY_MS);
   const { id: twistId, rules } = twistForDay(day);
   const seed = `day-${day}`;
+  const ghost = generateHouseTimeline(rules, seed);
   return {
     day,
     seed,
     twistId,
     rules,
-    ghost: generateHouseTimeline(rules, seed),
+    ghost,
+    houseScore: ghost.final.score,
     ghostName: HOUSE_NAME,
     online: false,
     playsLeft: MAX_PLAYS_PER_DAY,
@@ -115,6 +119,7 @@ export const loadToday = async (): Promise<Today> => {
     subreddit: t.subreddit,
     subscribed: t.subscribed,
     threadUrl: t.threadUrl ?? null,
+    houseScore: typeof t.houseScore === 'number' ? t.houseScore : (t.house?.final.score ?? ghost.final.score),
   };
 };
 
