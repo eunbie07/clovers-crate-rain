@@ -53,6 +53,8 @@ const BAR_W = 384;
 /** Smallest board cell for which the tall (full-width board) layout beats the side-panel one. */
 const TALL_MIN_CELL = 70;
 const MAX_CELL = 84;
+/** Baked static backdrop (keep wall, sheet, sky, ridge, towers, HUD panel). */
+const BACKDROP_KEY = 'backdrop';
 
 type Anchor = { x: number; y: number; ox: number; oy: number };
 
@@ -336,6 +338,7 @@ export class Play extends Phaser.Scene {
   private reduceMotion = false;
   private zoom = 1;
   private endTimer: Phaser.Time.TimerEvent | null = null;
+  private landShake: Phaser.Time.TimerEvent | null = null;
   /** Lead sign last announced (1 you, -1 rival, 0 nobody yet) and when (game ms). */
   private leadShown = 0;
   private leadCalloutT = -Infinity;
@@ -535,10 +538,18 @@ export class Play extends Phaser.Scene {
 
   // ---------------------------------------------------------------- static art
 
-  /** Draws the stone keep (filling the whole visible area) and the parchment play sheet. */
+  /**
+   * Draws the stone keep (filling the whole visible area) and the parchment play sheet. All of it
+   * is static, so it is baked once into a screen-resolution texture: a live Graphics with this
+   * many shapes would be re-tessellated every frame.
+   */
   private drawBackdrop(viewW: number, viewH: number): void {
     const { cell, boardX: bx, boardTop: top, w, h } = this.L;
-    const g = this.add.graphics();
+    const vx = w / 2 - viewW / 2;
+    const vy = h / 2 - viewH / 2;
+    const g = this.make.graphics({}, false);
+    // World -> canvas pixels: the camera's visible area maps 1:1 onto the texture.
+    g.scaleCanvas(this.zoom, this.zoom).translateCanvas(-vx, -vy);
     const bw = this.cols * cell;
     const bb = this.boardBottom;
 
@@ -585,6 +596,14 @@ export class Play extends Phaser.Scene {
         g.lineStyle(2, PALETTE.ink, 0.8).strokeCircle(wx, y + 5, 5);
       }
     }
+
+    const { width: pw, height: ph } = this.scale.gameSize;
+    if (this.textures.exists(BACKDROP_KEY)) this.textures.remove(BACKDROP_KEY);
+    g.generateTexture(BACKDROP_KEY, pw, ph).destroy();
+    this.add
+      .image(vx, vy, BACKDROP_KEY)
+      .setOrigin(0)
+      .setScale(1 / this.zoom);
   }
 
   /** Open air over the wall: washed sky, faint woodcut hatching and two inked clouds. */
@@ -992,6 +1011,9 @@ export class Play extends Phaser.Scene {
     this.s = createGame(rules, seed, { opponent: ghost });
     this.endTimer?.remove();
     this.endTimer = null;
+    // A landing shake still pending from the last run must not fire on this one.
+    this.landShake?.remove();
+    this.landShake = null;
     this.tweens.killAll();
     this.fx.clear(true, true);
     this.colFlash.setFillStyle(PALETTE.gold, 0);
@@ -1563,7 +1585,8 @@ export class Play extends Phaser.Scene {
         },
       });
     });
-    this.time.delayedCall(lead + BOULDER_FLIGHT_MS, () => this.shake(180, 0.006));
+    this.landShake?.remove();
+    this.landShake = this.time.delayedCall(lead + BOULDER_FLIGHT_MS, () => this.shake(180, 0.006));
     if (this.tipOn) this.hideTip();
     sfx.stoneLand();
   }
@@ -1839,7 +1862,9 @@ export class Play extends Phaser.Scene {
     }
     const pending = live.reduce((n, a) => n + a.remaining, 0);
     const oldest = live[0];
-    if (pending > 0 && oldest && this.mode === 'playing') {
+    // Banner, pile and landing marks go as soon as the run ends (KO), not when the result card shows.
+    const active = this.mode === 'playing' && !s.over;
+    if (pending > 0 && oldest && active) {
       this.band.setVisible(true);
       // Before arrival pops don't count yet (engine: only inputs at/after arriveT block), so the
       // pre-warning counts down to the volley; after it, "Pop now" counts down to impact.
@@ -1861,7 +1886,7 @@ export class Play extends Phaser.Scene {
     } else {
       this.band.setVisible(false);
     }
-    this.updateSiege(this.mode === 'playing' ? pending : 0, oldest && this.mode === 'playing' ? oldest : null);
+    this.updateSiege(active ? pending : 0, oldest && active ? oldest : null);
 
     // Queue.
     this.queueImgs.forEach((img, i) => img.setTexture(gemKey(s.queue[i] ?? 0)));
