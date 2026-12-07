@@ -96,13 +96,13 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
       .slice(0, 5)
       .map(
         (e) =>
-          `${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score}`
+          `${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score.toLocaleString('en-US')}`
       )
   );
   section(
     "Today's best",
     'ol',
-    data.leaderboard.map((e) => `${displayName(e.username)} · ${e.score}`)
+    data.leaderboard.map((e) => `${displayName(e.username)} · ${e.score.toLocaleString('en-US')}`)
   );
   if (empty && box.childElementCount === 0) {
     const h = document.createElement('h2');
