@@ -1,6 +1,6 @@
 # Throne of Chains
 
-A daily chain puzzle that lives inside a Reddit post. Whoever holds the throne shows up as a ghost you play against, and every chain they made during their run comes at you as boulders. If you beat their score in 45 seconds, your run becomes the ghost the next person has to fight.
+A daily siege duel that lives inside a Reddit post. Whoever holds the throne shows up as a replay of their real run, and every chain they made comes at you as boulders. You fight back with chains of your own. If you beat their score in 45 seconds, your run becomes the ghost the next person has to fight.
 
 I built it on Devvit Web for the Reddit Game of the Day Hackathon. Day 1 was Dec 7, 2026, on my test subreddit (under 200 members). The app is uploaded there but isn't published.
 

@@ -1,6 +1,6 @@
 # Throne of Chains: Devpost text
 
-**Tagline for the page:** Beat the champion's ghost in 45 seconds and you become the ghost.
+**Tagline for the page:** A daily siege duel on Reddit: the champion's chains become your boulders. Beat them in 45 seconds and you become the champion.
 
 Sections under "Page text" are meant to be pasted into Devpost.
 
@@ -17,7 +17,9 @@ Sections under "Page text" are meant to be pasted into Devpost.
 
 ### What it does
 
-Throne of Chains is a 45-second chain puzzle inside a Reddit post. Tap a column to drop a crest. When three matching crests touch they pop, everything above falls, and a new match makes a chain.
+Throne of Chains is an async siege duel inside a Reddit post. Someone in the subreddit holds the throne, and you fight a replay of their actual run: every chain they made comes flying at your wall as boulders. Beat their score in 45 seconds and the throne is yours, and your run becomes the replay everyone else has to beat.
+
+The fighting is a chain puzzle. Tap a column to drop a crest. When three matching crests touch they pop, everything above falls, and a new match makes a chain.
 
 You play against the current champion's ghost. The champion's run plays back as a ghost, and every time it chained, boulders come flying at you. You see it happen: "Old Garran 4 CHAIN +288" pops up on your side, and the warning names the chain that sent the volley. Boulders hang above your board for 3 seconds. Each step of a chain you make in that window smashes more of them (1, then 2, then 3), so building chains is also how you defend, and whatever you can't clear lands on your stack. A row also rises every 7 seconds, and if the board overflows you're out. The last 10 seconds are the Last Stand, where every pop scores x1.5 for you and the ghost alike, so a run can still turn at the end. Beat the ghost's score and you take the throne, and your run becomes the ghost everyone else races for the rest of the day.
 
