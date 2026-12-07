@@ -400,6 +400,7 @@ export class Play extends Phaser.Scene {
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (p.wasTouch) this.laneHover.setVisible(false);
     });
+    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, () => this.laneHover.setVisible(false));
     this.input.on(Phaser.Input.Events.GAME_OUT, () => this.laneHover.setVisible(false));
     this.game.events.on(RUN_START, (opp?: RunOpponent) => this.startRun(opp));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(RUN_START));
@@ -758,6 +759,7 @@ export class Play extends Phaser.Scene {
   pauseRun(): boolean {
     if (this.mode !== 'playing' || this.s.over) return false;
     if (this.pausedAt === null) this.pausedAt = performance.now();
+    this.laneHover.setVisible(false);
     return true;
   }
 

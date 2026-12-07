@@ -2,6 +2,7 @@
 
 import type { Timeline } from '../../shared/engine/timeline.ts';
 import { HOUSE_NAME, type HallEntry } from '../../shared/api.ts';
+import { LAUNCH_DAY_INDEX } from '../../shared/social.ts';
 import { MAX_RUN_AGE_MS, dayIndexOf, dayString, safeJson } from './throne.ts';
 
 /** Entries returned to the client, newest first. */
@@ -10,8 +11,8 @@ export const HALL_SHOW = 14;
 /** The subset of the Devvit redis client the hall writes through (a fake in tests). */
 export type HallStore = { hSetNX: (key: string, field: string, value: string) => Promise<number> };
 
-/** Newest day whose result can no longer change (its last run's submit window has closed). */
-export const finalDayIndex = (nowMs: number): number => dayIndexOf(nowMs - MAX_RUN_AGE_MS) - 1;
+/** Newest day whose result can no longer change (its last run's submit window plus a 60 s grace has closed). */
+export const finalDayIndex = (nowMs: number): number => dayIndexOf(nowMs - MAX_RUN_AGE_MS - 60_000) - 1;
 
 const bestChainOf = (tl: Timeline): number => tl.events.reduce((m, e) => Math.max(m, e.chain), 0);
 
@@ -25,6 +26,7 @@ export const hallEntryFor = (
   house: Timeline | null,
   sieges: number
 ): HallEntry | null => {
+  if (dayIndex < LAUNCH_DAY_INDEX) return null;
   const day = dayString(dayIndex);
   if (throne)
     return { day, dayIndex, user: throne.user, score: throne.score, bestChain: bestChainOf(throne.timeline), house: false };
@@ -49,7 +51,7 @@ export const writeHallEntry = async (store: HallStore, key: string, entry: HallE
 export const hallFromHash = (h: Record<string, string> | undefined, limit = HALL_SHOW): HallEntry[] =>
   Object.values(h ?? {})
     .map(parseHallEntry)
-    .filter((e): e is HallEntry => e !== null)
+    .filter((e): e is HallEntry => e !== null && e.dayIndex >= LAUNCH_DAY_INDEX)
     .sort((a, b) => b.dayIndex - a.dayIndex)
     .slice(0, limit);
 

@@ -113,7 +113,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     box.append(h, p);
   }
   if (hall) {
-    const lines = data.hall.map(
+    const lines = (data.hall ?? []).map(
       (e) =>
         `Day ${dayNumber(e.dayIndex)} · ${e.house ? `held by ${HOUSE_LABEL}` : displayName(e.user)} · ${e.score.toLocaleString('en-US')}`
     );

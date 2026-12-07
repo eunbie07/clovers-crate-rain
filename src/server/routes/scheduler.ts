@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { TaskResponse } from '@devvit/web/server';
 import { createDailyPost, postDayClose, recordHall } from '../core/post';
 import { dayIndexOf } from '../core/throne';
+import { finalDayIndex } from '../core/hall';
 
 export const scheduler = new Hono();
 
@@ -22,7 +23,7 @@ scheduler.post('/daily-post', async (c) => {
 scheduler.post('/day-close', async (c) => {
   const dayIndex = dayIndexOf(Date.now() - 3 * 60 * 60_000);
   try {
-    console.log(`hall: ${(await recordHall(dayIndex)) ? 'recorded' : 'unchanged'}`);
+    console.log(`hall: ${(await recordHall(finalDayIndex(Date.now()))) ? 'recorded' : 'unchanged'}`);
   } catch (error) {
     console.error('hall record failed', error);
   }
