@@ -73,3 +73,13 @@
 The RULES r2 version bump was deployed before any real players (launch day had none). Stored
 Day-1 throne/house timelines no longer validated under r2, so Day 1 state was effectively reset at
 the r2 deploy (house ghost regenerated; no human throne lost).
+
+## 추가 (12:40)
+- 커밋 `b2d80ab`: 규칙 r3 (12/9부터 적용) — Last Stand, 체인 단계당 돌 1개만 격파(smash-per-step)
+- 커밋 `e9e81d7`: 클라이언트 재미 요소 — 리드 콜아웃("YOU LEAD!"), 더 어려운 체인, 보이는 고스트(체인 플로터), 다음 도전 유도 결과 카드
+- 커밋 `9ffbc99`: P0 표시 개선 (리서치 보고서 `reports/일일 게임 재방문 심리와 수상 전략.md` 기반) — 공정성 문구, 공유 우선 결과 카드, 체크포인트 격차, 내일 패널
+- 커밋 `2e89208`: 읽을 수 없는 200 응답 본문을 네트워크 실패로 처리해 재시도 경로 노출 (null-body 가드)
+- Architect 승인 완료
+- v0.0.14 설치 완료, 셀프 테스트 10/10 통과
+- 데모 아티팩트(`docs/artifacts/demo`) 갱신 완료
+- 제출 미디어 재촬영: 스크린샷 6장(390x844 @2x, 04는 "Won by 1,307" 마진 줄 포함)과 영상(52.9초, Dec 7 Classic Siege에서 2,123 vs 816 승리로 종료). 솔버 플랜은 변동 없음(동일 plan). 영상에 "YOU LEAD!", 고스트 체인 플로터, 5 CHAIN 확인
