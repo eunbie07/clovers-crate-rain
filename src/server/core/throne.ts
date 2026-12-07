@@ -37,6 +37,10 @@ export const keys = {
   threadUrl: (commentId: string) => `thread:${commentId}:url`,
   /** Set once the day-close finale reply has been posted. */
   closed: (d: string) => `day:${d}:closed`,
+  /** Daily post id (claimed with SET NX first, so cron and the menu never both create one). */
+  dailyPost: (d: string) => `day:${d}:post`,
+  /** /run/start idempotency: the start response for a client nonce (short-lived). */
+  startNonce: (user: string, nonce: string) => `start:${user}:${nonce}`,
   streak: (user: string) => `user:${user}:streak`,
   subscribed: (user: string) => `user:${user}:sub`,
   /** Username currently wearing the app-set champion flair. */

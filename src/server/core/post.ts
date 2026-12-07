@@ -76,12 +76,22 @@ export const createPost = async () => {
   return post;
 };
 
+const DAILY_POST_TTL_MS = 7 * 86_400_000;
+
 /**
- * Daily post: the title names today's twist and yesterday's champion; the sticky Siege Log opens
- * with a twist discussion prompt and yesterday's recap.
+ * Daily post: the title names today's twist; the sticky Siege Log opens with a twist discussion
+ * prompt and where yesterday's throne stands (not final until the day-close at 02:05 UTC). Once per
+ * day: the day's post key is claimed with SET NX, so the cron and the mod menu never both post.
+ * `created: false` returns the existing post id (null while another request is still creating it).
  */
-export const createDailyPost = async () => {
+export const createDailyPost = async (): Promise<{ created: boolean; id: string | null }> => {
   const index = dayIndexOf(Date.now());
+  const key = keys.dailyPost(dayString(index));
+  const expiry = () => new Date(Date.now() + DAILY_POST_TTL_MS);
+  if (!(await redis.set(key, 'pending', { nx: true, expiration: expiry() }))) {
+    const id = await redis.get(key);
+    return { created: false, id: id && id !== 'pending' ? id : null };
+  }
   const twist = TWIST_INFO[twistForDay(index).id];
   let yesterday: DaySummary | null = null;
   try {
@@ -89,22 +99,28 @@ export const createDailyPost = async () => {
   } catch (error) {
     console.warn('recap read failed', error);
   }
-  const post = await reddit.submitCustomPost({
-    title: dailyTitle(index, twist.name, yesterday?.champion ?? null),
-  });
+  let post: Awaited<ReturnType<typeof reddit.submitCustomPost>>;
+  try {
+    post = await reddit.submitCustomPost({ title: dailyTitle(index, twist.name) });
+  } catch (error) {
+    await redis.del(key);
+    throw error;
+  }
+  await redis.set(key, post.id, { expiration: expiry() });
   await createSiegeLog(
     post.id,
     index,
     siegeLogText(index, { twist, recap: yesterday ? recapText(yesterday) : null })
   );
-  return post;
+  return { created: true, id: post.id };
 };
 
 const CLOSED_TTL_MS = 7 * 86_400_000;
 
 /**
- * End-of-day finale (scheduler, 23:55 UTC): one app reply under the day's Siege Log with the final
- * champion, top 3 and siege count. Once per day; skipped when there is no thread or nobody played.
+ * Day finale (scheduler, 02:05 UTC for the previous day, after its 2 h submission window): one app
+ * reply under that day's Siege Log with the final champion, top 3 and siege count. Once per day
+ * (the closed key); skipped when there is no thread or nobody played.
  */
 export const postDayClose = async (dayIndex: number): Promise<string | null> => {
   const d = dayString(dayIndex);

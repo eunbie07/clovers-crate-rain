@@ -65,6 +65,9 @@ const MAX_BODY_BYTES = 64 * 1024;
 const LOG_KEEP = 50;
 const CAS_RETRIES = 3;
 const THREAD_URL_TTL_S = 30 * 86_400;
+const START_NONCE_TTL_MS = 2 * 60_000;
+/** Longest the submit response waits on the best-effort flair / dethrone writes. */
+const SOCIAL_BUDGET_MS = 3000;
 
 export const api = new Hono();
 
@@ -126,11 +129,15 @@ const getStreak = async (user: string): Promise<Streak | null> =>
 const getTotal = async (d: Day): Promise<number> =>
   Number((await redis.get(keys.total(d.str))) ?? 0) || 0;
 
-/** Siege Log comment for the current post (falls back to the daily post's thread). */
+/**
+ * Siege Log comment for day `d`: the daily post's thread (where dethrone and finale replies go), so
+ * Share, Discuss and the announcements share one conversation; this post's own thread as fallback.
+ */
 const getThreadId = async (d: Day): Promise<string | null> => {
+  const day = await redis.get(keys.dayThread(d.str));
+  if (day) return day;
   const postId = context.postId;
-  const own = postId ? await redis.get(keys.postThread(postId)) : undefined;
-  return own ?? (await redis.get(keys.dayThread(d.str))) ?? null;
+  return (postId ? await redis.get(keys.postThread(postId)) : undefined) ?? null;
 };
 
 /**
@@ -186,7 +193,7 @@ const announceDethrone = async (
   text: string
 ): Promise<void> => {
   try {
-    const threadId = (await redis.get(keys.dayThread(d.str))) ?? (await getThreadId(d));
+    const threadId = await getThreadId(d);
     if (!isT1(threadId)) return;
     const key = keys.dethrone(d.str);
     const n = await redis.hIncrBy(key, 'n', 1);
@@ -300,12 +307,38 @@ api.post('/run/start', async (c) => {
   if (!username)
     return fail(c, 401, 'unauthenticated', 'Log in to siege the throne');
   const d = dayFor(dayIndexOf(Date.now()));
+  const body = safeJson(await c.req.text());
+  const { dayIndex, nonce } =
+    typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+
+  // A tab left open across midnight: refuse before a play is spent so the client reloads today.
+  if (typeof dayIndex === 'number' && dayIndex !== d.index)
+    return fail(c, 409, 'stale_day', "A new day started. Here's today's board.");
+
+  // Same nonce again (a retry after a lost response): replay that run instead of charging a play.
+  const nonceKey =
+    typeof nonce === 'string' && /^[a-z0-9]{8,40}$/.test(nonce) ? keys.startNonce(username, nonce) : null;
+  const nonceExpiry = () => new Date(Date.now() + START_NONCE_TTL_MS);
+  if (nonceKey && !(await redis.set(nonceKey, 'pending', { nx: true, expiration: nonceExpiry() }))) {
+    const prior = safeJson((await redis.get(nonceKey)) ?? '');
+    if (typeof prior !== 'object' || prior === null || !('type' in prior) || prior.type !== 'runStart')
+      return fail(c, 409, 'conflict', 'Still starting your siege. Try again in a moment.');
+    const used = await playsUsed(d, username);
+    return c.json<RunStartResponse>({
+      ...(prior as RunStartResponse),
+      playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
+    });
+  }
+  const releaseNonce = async () => {
+    if (nonceKey) await redis.del(nonceKey).catch((e: unknown) => console.warn('nonce release failed', e));
+  };
 
   // Consume a play up front (PLAN §3); roll back if over the limit.
   const used = await redis.hIncrBy(keys.plays(d.str), username, 1);
   if (used === 1) await redis.expire(keys.plays(d.str), DAY_TTL_S);
   if (used > MAX_PLAYS_PER_DAY) {
     await redis.hIncrBy(keys.plays(d.str), username, -1);
+    await releaseNonce();
     return fail(
       c,
       403,
@@ -332,17 +365,20 @@ api.post('/run/start', async (c) => {
       opp: throne ? throne.user : HOUSE_NAME,
     });
     await redis.expire(keys.run(runId), RUN_TTL_S);
-    return c.json<RunStartResponse>({
+    const response: RunStartResponse = {
       type: 'runStart',
       runId,
       opponent,
       opponentName: throne ? `u/${throne.user}` : HOUSE_NAME,
       ver,
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
-    });
+    };
+    if (nonceKey) await redis.set(nonceKey, JSON.stringify(response), { expiration: nonceExpiry() });
+    return c.json<RunStartResponse>(response);
   } catch (error) {
     console.error('run/start failed', error);
     await redis.hIncrBy(keys.plays(d.str), username, -1);
+    await releaseNonce();
     return fail(c, 500, 'bad_request', 'Could not start the siege');
   }
 });
@@ -481,18 +517,9 @@ api.post('/run/submit', async (c) => {
     const ko = tl.final.reason === 'KO';
     const result = took ? 'took_throne' : ko ? 'lost' : 'defended';
     const maxChain = tl.events.reduce((m, e) => Math.max(m, e.chain), 0);
-    // Side goal for the share line: only what the timeline proves (4-chain, 600 pts). The other
-    // goals are client-measured, so they get their ✓ on the result card only.
+    // Side goal for the share line: only what the timeline proves (4-chain, two 3+ chains, 600 pts).
+    // The other goals are client-measured, so they get their ✓ on the result card only.
     const goalMet = goalMetByTimeline(dailyGoal(d.index), tl) === true;
-    // Flair + dethrone reply at most once per run, even across retries.
-    if (took && (await redis.hSetNX(keys.run(runId), 'crowned', '1')) === 1) {
-      await crownFlair(d, username);
-      if (prev)
-        await announceDethrone(
-          d,
-          dethroneText({ user: username, prev: prev.username, score, prevScore: prev.score, maxChain })
-        );
-    }
     // Community extras never fail a recorded siege.
     let streak: Streak | null = null;
     try {
@@ -534,6 +561,20 @@ api.post('/run/submit', async (c) => {
       playersToday: card,
     };
     await redis.hSet(keys.run(runId), { done: JSON.stringify(response) });
+    // The result is recorded; flair + dethrone reply come after, at most once per run, best effort
+    // and capped in time so a slow Reddit write never holds or changes the response.
+    if (took) {
+      const social = (async () => {
+        if ((await redis.hSetNX(keys.run(runId), 'crowned', '1')) !== 1) return;
+        await crownFlair(d, username);
+        if (prev)
+          await announceDethrone(
+            d,
+            dethroneText({ user: username, prev: prev.username, score, prevScore: prev.score, maxChain })
+          );
+      })().catch((error: unknown) => console.warn('crown extras failed', error));
+      await Promise.race([social, new Promise((resolve) => setTimeout(resolve, SOCIAL_BUDGET_MS))]);
+    }
     return c.json<SubmitResponse>(response);
   } catch (error) {
     console.error('run/submit failed', error);

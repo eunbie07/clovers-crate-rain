@@ -603,22 +603,48 @@ details.log .howto {
     font-style: italic;
     color: #5c4830;
   }
-  /* Start / result cards sit over the board so the Throne Log stays readable beside them. */
-  #start,
-  #result {
+  /* Start / result cards sit over the board so the Throne Log stays readable beside them
+     (online only: offline the narrow sheet is centred and so are the cards). */
+  #app:not(.offline) #start,
+  #app:not(.offline) #result {
     justify-content: flex-start;
     padding-left: calc(50vw + 270 * var(--u) - 190px);
   }
 }
 
+/* One-line rules: the short-screen stand-in for the bullet list, always above the CTA. */
+.rule-line {
+  display: none;
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.3;
+  color: #3a2a1a;
+}
+
 @media (max-height: 700px) {
   .card {
-    padding: 16px 16px 14px;
+    padding: 14px 16px 12px;
   }
   .card h1 {
+    margin-top: 0;
     font-size: 24px;
+  }
+  #start .crest-row {
+    display: none;
+  }
+  #start .sub {
+    margin-bottom: 8px;
+  }
+  #start .card .twist {
+    margin-bottom: 8px;
+    padding-top: 5px;
+    padding-bottom: 6px;
   }
   #start .card .howto {
     display: none;
+  }
+  #start .rule-line {
+    display: block;
   }
 }

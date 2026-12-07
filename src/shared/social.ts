@@ -110,23 +110,26 @@ export type DaySummary = { champion: string; score: number; sieges: number; top:
 const topLine = (top: string[]): string => (top.length > 0 ? ` Top: ${top.map(displayName).join(', ')}.` : '');
 const siegeCount = (n: number): string => `${fmt(n)} siege${n === 1 ? '' : 's'}`;
 
-/** "Yesterday Alice held the throne with 1,412 after 37 sieges. Top: Alice, Bob, Cara." */
+/**
+ * Posted at 00:05 UTC while yesterday's late runs can still land, so it is not final:
+ * "Yesterday's throne is currently held by Alice with 1,412 after 37 sieges. Top: Alice, Bob, Cara."
+ */
 export const recapText = (s: DaySummary): string =>
-  `Yesterday ${displayName(s.champion)} held the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
+  `Yesterday's throne is currently held by ${displayName(s.champion)} with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
 
 /** End-of-day finale reply under that day's Siege Log. */
 export const finaleText = (dayIndex: number, s: DaySummary): string =>
-  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} New siege at 00:05 UTC.`;
+  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} Today's siege is already open.`;
 
 /** Reddit's post title limit. */
 export const MAX_TITLE = 300;
 
-/** Daily post title. `champion` = yesterday's champion (ignored when the House held). */
-export const dailyTitle = (dayIndex: number, twistName: string, champion: string | null): string => {
-  const base = `Throne of Chains, Day ${dayNumber(dayIndex)}: ${twistName}`;
-  const full = champion && champion !== HOUSE_NAME ? `${base} (${champion} is on the throne)` : base;
-  return full.length <= MAX_TITLE ? full : base.slice(0, MAX_TITLE);
-};
+/**
+ * Daily post title. Names no champion: at 00:05 UTC yesterday's runs can still land (2 h window),
+ * so the final holder is only announced by the 02:05 day-close.
+ */
+export const dailyTitle = (dayIndex: number, twistName: string): string =>
+  `Throne of Chains, Day ${dayNumber(dayIndex)}: ${twistName}`.slice(0, MAX_TITLE);
 
 /**
  * Text of the app's stickied prompt comment. `dayIndex` null = evergreen post. Daily posts add a

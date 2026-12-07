@@ -4,6 +4,7 @@ import {
   exitExpandedMode,
   getWebViewMode,
   navigateTo,
+  showLoginPrompt,
   showToast,
 } from '@devvit/web/client';
 import {
@@ -33,9 +34,13 @@ import {
   type SubmitResponse,
 } from '../shared/api';
 import { formatCountdown, msUntilNextUtcDay } from '../shared/social';
-import { dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
+import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
 const NO_PLAYS_MSG = 'No sieges left today. Come back tomorrow.';
+const NEW_DAY_MSG = "A new day started. Here's today's board.";
+const DAY_MS = 86_400_000;
+/** Fresh id for one start attempt (kept across a retry after a lost response). */
+const newNonce = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
 const el = (id: string): HTMLElement => {
   const e = document.getElementById(id);
@@ -179,7 +184,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   const goalOk = goalMet(goal, {
     score: r.score,
     maxChain: r.maxChain,
-    smashed: r.stonesBlocked,
+    chains3: chains3Of(r.timeline),
     dangerHit: r.dangerHit,
     bestCombo: r.bestCombo,
   });
@@ -333,26 +338,39 @@ const boot = async (): Promise<void> => {
   let playsLeft = today.playsLeft;
   let subscribed = today.subscribed;
   let countdown: number | undefined;
+  /** Nonce of the start attempt in flight; kept when the response was lost so a retry is free. */
+  let startNonce: string | null = null;
+  /** Ranked play needs the server and a logged-in Reddit user; otherwise runs are unranked practice. */
+  const ranked = (): boolean => today.online && today.username !== null;
 
   const updateStart = (): void => {
-    startBtn.disabled = !ready || (today.online && playsLeft <= 0);
-    startBtn.textContent = today.online
+    startBtn.disabled = !ready || (ranked() && playsLeft <= 0);
+    startBtn.textContent = ranked()
       ? `Siege the Throne (${playsLeft} left)`
-      : 'Siege the Throne';
+      : today.online
+        ? 'Play unranked'
+        : 'Siege the Throne';
   };
 
   const updateAgain = (): void => {
-    const out = today.online && playsLeft <= 0;
+    const out = ranked() && playsLeft <= 0;
     againBtn.disabled = busy || out || pending !== null;
     if (!out) {
       window.clearInterval(countdown);
       countdown = undefined;
-      againBtn.textContent = today.online
+      againBtn.textContent = ranked()
         ? `Siege again (${playsLeft} left)`
-        : 'Play again';
+        : today.online
+          ? 'Play unranked again'
+          : 'Play again';
       return;
     }
     const tick = (): void => {
+      // An idle, exhausted result card that crosses UTC midnight moves on to today's board.
+      if (Math.floor(Date.now() / DAY_MS) !== today.day && pending === null && !busy) {
+        void switchToToday();
+        return;
+      }
       againBtn.textContent = `Next siege in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
     };
     tick();
@@ -425,7 +443,8 @@ const boot = async (): Promise<void> => {
     autoPauses = 0;
     const btn = overlay === 'start' ? startBtn : againBtn;
     const msgId = overlay === 'start' ? 'start-msg' : 'result-msg';
-    if (!today.online) {
+    if (!ranked()) {
+      // Offline, or logged out: unranked practice on the loaded board and ghost.
       el(overlay).classList.add('hidden');
       game.events.emit(RUN_START);
       return;
@@ -433,9 +452,18 @@ const boot = async (): Promise<void> => {
     busy = true;
     btn.disabled = true;
     setText(msgId, null);
-    const r = await startRun();
+    startNonce ??= newNonce();
+    const r = await startRun(today.day, startNonce);
     busy = false;
+    // Only a lost response keeps the nonce: retrying it then replays that start instead of paying twice.
+    if (r.ok || r.error) startNonce = null;
     if (!r.ok) {
+      if (r.error?.code === 'stale_day') {
+        btn.disabled = false;
+        setText(msgId, NEW_DAY_MSG);
+        await switchToToday();
+        return;
+      }
       if (r.error?.code === 'no_plays') {
         playsLeft = 0;
         setText(msgId, NO_PLAYS_MSG);
@@ -467,7 +495,8 @@ const boot = async (): Promise<void> => {
     shareBtn.disabled = false;
     shareBtn.textContent = 'Share to the Siege Log';
     updateSocial();
-    if (!today.online || !runId) {
+    if (!ranked() || !runId) {
+      if (today.online) setText('result-server', 'Unranked run: it does not count for the throne.');
       updateAgain();
       return;
     }
@@ -579,9 +608,11 @@ const boot = async (): Promise<void> => {
     playsLeft = today.playsLeft;
     subscribed = today.subscribed;
     el('practice').classList.toggle('hidden', today.online);
+    el('unranked').classList.toggle('hidden', !today.online || today.username !== null);
+    el('app').classList.toggle('offline', !today.online);
     // Desktop side column: offline there is no log, so collapse the empty panel.
     if (!today.online) renderBoard('side-board', 'side', { type: 'log', day: '', log: [], leaderboard: [] });
-    setText('start-msg', today.online && playsLeft <= 0 ? NO_PLAYS_MSG : null);
+    setText('start-msg', ranked() && playsLeft <= 0 ? NO_PLAYS_MSG : null);
     if (today.online) {
       const startLog = el('start-log');
       if (startLog instanceof HTMLDetailsElement) startLog.open = playsLeft <= 0;
@@ -611,6 +642,26 @@ const boot = async (): Promise<void> => {
     playScene()?.scene.restart(today);
   };
 
+  /**
+   * Loads the new UTC day and puts its start card up (idle cards only: a stale start was refused
+   * by the server, or an exhausted result card crossed midnight). Retries at most every 30 s.
+   */
+  let lastSwitch = 0;
+  const switchToToday = async (): Promise<void> => {
+    if (Date.now() - lastSwitch < 30_000) return;
+    lastSwitch = Date.now();
+    const next = await loadToday();
+    if (!next.online || next.day === today.day || pending !== null) return;
+    today = next;
+    ready = false;
+    sharedRunId = null;
+    el('result').classList.add('hidden');
+    el('start').classList.remove('hidden');
+    applyToday();
+    setText('start-msg', NEW_DAY_MSG);
+    playScene()?.scene.restart(today);
+  };
+
   // Also fires after a scene restart (relayout / reconnect).
   game.events.on(SCENE_READY, () => {
     ready = true;
@@ -629,6 +680,13 @@ const boot = async (): Promise<void> => {
   againBtn.addEventListener('click', () => void run('result'));
   shareBtn.addEventListener('click', (e) => void onShare(e));
   joinBtn.addEventListener('click', () => void onJoin());
+  button('signin-btn').addEventListener('click', () => {
+    try {
+      showLoginPrompt();
+    } catch (err) {
+      console.error('Could not open the login prompt:', err);
+    }
+  });
   // "Back to feed" only makes sense in the real expanded webview, not offline/local preview.
   let expanded: boolean;
   try {

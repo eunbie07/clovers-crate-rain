@@ -124,20 +124,18 @@ void test('shouldAnnounceDethrone: first 5 per day always, then at most one per 
 
 void test('recap / finale text', () => {
   const s = { champion: 'Alice', score: 1412, sieges: 37, top: ['Alice', 'Bob', 'Cara'] };
-  assert.equal(recapText(s), 'Yesterday Alice held the throne with 1,412 after 37 sieges. Top: Alice, Bob, Cara.');
+  assert.equal(recapText(s), "Yesterday's throne is currently held by Alice with 1,412 after 37 sieges. Top: Alice, Bob, Cara.");
   assert.equal(
     recapText({ champion: HOUSE_NAME, score: 1063, sieges: 1, top: [] }),
-    'Yesterday Old Garran held the throne with 1,063 after 1 siege.'
+    "Yesterday's throne is currently held by Old Garran with 1,063 after 1 siege."
   );
   assert.match(finaleText(D, s), /^That's day 12\. Alice kept the throne with 1,412 after 37 sieges\. Top: Alice, Bob, Cara\./);
   assert.doesNotMatch(finaleText(D, s), /—/);
 });
 
-void test('dailyTitle names yesterday\'s human champion and stays under the title limit', () => {
-  assert.equal(dailyTitle(D, 'Heavy Boulders', 'Alice'), 'Throne of Chains, Day 12: Heavy Boulders (Alice is on the throne)');
-  assert.equal(dailyTitle(D, 'Heavy Boulders', HOUSE_NAME), 'Throne of Chains, Day 12: Heavy Boulders');
-  assert.equal(dailyTitle(D, 'Heavy Boulders', null), 'Throne of Chains, Day 12: Heavy Boulders');
-  assert.ok(dailyTitle(D, 'Heavy Boulders', 'x'.repeat(400)).length <= MAX_TITLE);
+void test('dailyTitle names the day and twist (no not-yet-final champion) under the title limit', () => {
+  assert.equal(dailyTitle(D, 'Heavy Boulders'), 'Throne of Chains, Day 12: Heavy Boulders');
+  assert.ok(dailyTitle(D, 'x'.repeat(400)).length <= MAX_TITLE);
 });
 
 void test('siegeLogText names the day for daily posts only', () => {

@@ -306,7 +306,8 @@ export class Play extends Phaser.Scene {
     this.mode = 'idle';
 
     const { width: gw, height: gh } = this.scale.gameSize;
-    this.L = layoutFor(gh / gw, this.cols, this.rows, window.matchMedia(WIDE_QUERY).matches);
+    // Wide (HUD + Throne Log column) only online: offline there is no log, so the narrow sheet is centred.
+    this.L = layoutFor(gh / gw, this.cols, this.rows, this.today.online && window.matchMedia(WIDE_QUERY).matches);
     this.sc = (this.L.cell - 4) / TEX;
     const zoom = Math.min(gw / this.L.w, gh / this.L.h);
     this.zoom = zoom;
@@ -551,7 +552,7 @@ export class Play extends Phaser.Scene {
     }
 
     // First-volley tip, anchored just under the INCOMING band.
-    this.tip = txt(this, (bx0 + bx1) / 2, L.bandY + 24, 'Pop crests to smash their boulders', 18, '#fff4dc', {
+    this.tip = txt(this, (bx0 + bx1) / 2, L.bandY + 24, 'At "Pop now", pops smash their boulders', 18, '#fff4dc', {
       fontStyle: 'bold',
       backgroundColor: '#3a2a1a',
       padding: { x: 10, y: 6 },
@@ -1197,10 +1198,13 @@ export class Play extends Phaser.Scene {
     const oldest = live[0];
     if (pending > 0 && oldest && this.mode === 'playing') {
       this.band.setVisible(true);
-      const left = Math.max(0, oldest.deadline - t);
-      const span = oldest.id === 0 && this.preWarned ? 2 * rules.attackCountdownMs : rules.attackCountdownMs;
-      this.bandText.setText(left > 0 ? `INCOMING ${(left / 1000).toFixed(1)}s` : 'INCOMING!');
-      this.bandBar.width = (this.L.band.x1 - this.L.band.x0) * Math.min(1, left / span);
+      // Before arrival pops don't count yet (engine: only inputs at/after arriveT block), so the
+      // pre-warning counts down to the volley; after it, "Pop now" counts down to impact.
+      const early = t < oldest.arriveT;
+      const left = Math.max(0, (early ? oldest.arriveT : oldest.deadline) - t);
+      const secs = `${(left / 1000).toFixed(1)}s`;
+      this.bandText.setText(early ? `Volley in ${secs}` : left > 0 ? `Pop now! ${secs}` : 'Pop now!');
+      this.bandBar.width = (this.L.band.x1 - this.L.band.x0) * Math.min(1, left / rules.attackCountdownMs);
       this.bandIcons.forEach((img, i) => img.setVisible(i < pending));
       this.bandBg.setFillStyle(PALETTE.danger, 0.7 + 0.25 * Math.sin(t / 90));
     } else {

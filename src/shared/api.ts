@@ -30,7 +30,7 @@ export const HOUSE_LABEL = 'Old Garran';
 /** Reddit username credited on the start screen (without "u/"). Edit before upload. */
 export const CREATOR = 'Equivalent_Paint5450';
 
-export type ErrorCode = 'unauthenticated' | 'no_plays' | 'bad_request' | 'not_found' | 'conflict' | 'invalid_run' | 'unavailable';
+export type ErrorCode = 'unauthenticated' | 'no_plays' | 'bad_request' | 'not_found' | 'conflict' | 'invalid_run' | 'unavailable' | 'stale_day';
 export type ErrorResponse = { status: 'error'; code: ErrorCode; message: string };
 
 /** Current throne holder. `ver` 0 = the house ghost (the day's first champion). */
@@ -81,6 +81,12 @@ export type SplashResponse = {
   /** Most recent throne change today (null while the House holds it). */
   latest: { user: string; agoMs: number } | null;
 };
+
+/**
+ * `dayIndex`: the day the client loaded (a mismatch is rejected with 409 stale_day before a play
+ * is spent). `nonce`: per-attempt id; a repeat within START_NONCE_TTL_MS replays the same run.
+ */
+export type RunStartRequest = { dayIndex?: number; nonce?: string };
 
 export type RunStartResponse = {
   type: 'runStart';

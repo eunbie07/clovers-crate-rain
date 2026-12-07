@@ -20,7 +20,7 @@ Crests differ in shape as well as color, so you can play without telling the col
 ## The daily part
 
 - A scheduled job makes a new post at 00:05 UTC. Mods can also do it by hand from the subreddit menu ("Create today's post").
-- Everyone gets the same seed, so the opening board and the rising rows are identical for every player that day.
+- Everyone gets the same seed, so the opening board and the piece sequence are identical for every player that day. Rising rows come from the same seed but adapt to your stack (a new row never makes a ready match), so they differ once boards differ.
 - One twist per day, on a 5-day cycle:
 
   | Twist | What changes |
@@ -31,7 +31,7 @@ Crests differ in shape as well as color, so you can play without telling the col
   | Heavy Boulders | Each volley has one extra boulder |
   | Rubble Morning | You start with 4 rows instead of 3 |
 
-- A small optional goal each day ("Make a 4-chain", "Smash 6 boulders", and so on). It gives no reward. It's there so a loss still has something to aim at.
+- A small optional goal each day ("Make a 4-chain", "Make two 3+ chains", and so on). It gives no reward. It's there so a loss still has something to aim at.
 - 3 sieges per day. Offline practice is unlimited and records nothing.
 - Every day opens with **Old Garran** on the throne. He's a bot ghost, so the first player always has someone to beat.
 - Throne changes go into a log, shown with the day's top 10 on the result card.

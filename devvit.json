@@ -61,7 +61,7 @@
       },
       "day-close": {
         "endpoint": "/internal/scheduler/day-close",
-        "cron": "55 23 * * *"
+        "cron": "5 2 * * *"
       }
     }
   },

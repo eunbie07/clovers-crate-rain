@@ -23,7 +23,7 @@ You play against the current champion's ghost. The champion's run plays back as 
 
 Each day starts with Old Garran on the throne, a bot I tuned to be beatable so the first player of the day has somebody to fight. Day 1 was Dec 7, 2026.
 
-A new post goes up daily at 00:05 UTC, same seed for everyone, with a twist from a 5-day cycle (on Sappers days a row rises every 6 seconds instead of 7). You get 3 sieges a day. The result card shows the throne log and top 10, and each day has a small optional goal. A stickied Siege Log comment gets a reply from the app whenever someone is dethroned, and tapping Share posts your result there from your own account. The champion gets a crown flair, and streaks are tracked.
+A new post goes up daily at 00:05 UTC. Everyone gets the same opening board and piece sequence (rising rows adapt to your stack), with a twist from a 5-day cycle (on Sappers days a row rises every 6 seconds instead of 7). You get 3 sieges a day. The result card shows the throne log and top 10, and each day has a small optional goal. A stickied Siege Log comment gets a reply from the app whenever someone is dethroned, and tapping Share posts your result there from your own account. The champion gets a crown flair, and streaks are tracked.
 
 ### Inspiration
 

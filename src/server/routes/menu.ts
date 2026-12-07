@@ -29,9 +29,13 @@ menu.post('/post-create', async (c) => {
 
 menu.post('/daily-post-create', async (c) => {
   try {
-    const post = await createDailyPost();
+    const r = await createDailyPost();
+    const url = r.id ? `https://reddit.com/r/${context.subredditName}/comments/${r.id.replace(/^t3_/, '')}` : null;
+    if (r.created && url) return c.json<UiResponse>({ navigateTo: url }, 200);
     return c.json<UiResponse>(
-      { navigateTo: `https://reddit.com/r/${context.subredditName}/comments/${post.id.replace(/^t3_/, '')}` },
+      url
+        ? { showToast: "Today's post already exists. Opening it.", navigateTo: url }
+        : { showToast: "Today's post is already being created. Try again in a moment." },
       200
     );
   } catch (error) {

@@ -9,6 +9,7 @@ import {
   MAX_PLAYS_PER_DAY,
   type ErrorResponse,
   type LogResponse,
+  type RunStartRequest,
   type RunStartResponse,
   type ShareResponse,
   type SubmitRequest,
@@ -128,8 +129,13 @@ export const loadToday = async (): Promise<Today> => {
   };
 };
 
-export const startRun = (): Promise<ApiResult<RunStartResponse>> =>
-  call<RunStartResponse>('/api/run/start', { method: 'POST' });
+/** `dayIndex`: the day this page loaded (stale -> 409 stale_day). Reuse `nonce` to retry the same start. */
+export const startRun = (dayIndex: number, nonce: string): Promise<ApiResult<RunStartResponse>> =>
+  call<RunStartResponse>('/api/run/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dayIndex, nonce } satisfies RunStartRequest),
+  });
 
 export const submitRun = (runId: string, timeline: Timeline, goal: boolean): Promise<ApiResult<SubmitResponse>> =>
   call<SubmitResponse>('/api/run/submit', {
