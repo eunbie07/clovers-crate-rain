@@ -54,6 +54,13 @@
 - 영상 docs/submission/throne-of-chains-demo.webm (53초, 2,123 vs 816 승리로 끝남) + 스크린샷 01–06
 - 남은 것: 사용자 폰 확인, 영상 YouTube 업로드(사용자), Devpost 등록/제출(사용자), 템플릿 파일 삭제(사용자)
 
+## 추가 (10:50)
+- v0.0.13 (f24e728): Codex gpt-6.2-sol 리뷰(`docs/reviews/r7-codex-sol.md`) 반영. 지난 날짜 화면 방지(stale day), 비로그인 비랭크 플레이(unranked), 일일 목표 변경(goal change), 일 마감 02:05 UTC(day-close), 포스트 생성 멱등성(post idempotency), 시작 nonce(start nonce)
+- 비공개 GitHub 저장소: https://github.com/eunbie07/throne-of-chains
+- 규정 확인: 영상은 공개여야 하고 실제 기기에서 게임 화면이 보여야 함. 사용자가 폰 화면 녹화 10~20초를 추가해야 함
+- 서브레딧은 공개이거나 `devvit-dev-bot` 앱이 설치돼 있어야 함
+- 남은 사용자 작업: 폰 실기기 확인, 폰 화면 녹화 10~20초 추가, 영상 YouTube/Vimeo 공개 업로드, Devpost 등록/제출, 템플릿 파일 삭제, 서브레딧 공개 여부 또는 devvit-dev-bot 확인, 피드백 설문 제출(`docs/FEEDBACK_SURVEY.md`)
+
 ## 다음 할 일
 0. 데모 포스트: 업그레이드 트리거에서 `demo:postId` 없으면 상시 포스트 생성 후 URL 로그 (브라우저 없이 링크 확보)
 0. 외부 시각 검토(다른 모델) + 영상(로컬 플레이 녹화)
