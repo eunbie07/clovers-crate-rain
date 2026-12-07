@@ -1,8 +1,8 @@
 # Throne of Chains
 
-A daily chain puzzle that lives inside a Reddit post. Whoever holds the throne is a ghost you play against, and every chain they made comes at you as boulders. Beat their score in 45 seconds and your run becomes the ghost the next person fights.
+A daily chain puzzle that lives inside a Reddit post. Whoever holds the throne shows up as a ghost you play against, and every chain they made during their run comes at you as boulders. If you beat their score in 45 seconds, your run becomes the ghost the next person has to fight.
 
-I built it for Reddit's Game of the Day Hackathon on Devvit Web. It launched on Dec 7, 2026 (Day 1) on my test subreddit. The app is uploaded but not published.
+I built it on Devvit Web for the Reddit Game of the Day Hackathon. Day 1 was Dec 7, 2026, on my test subreddit (under 200 members). The app is uploaded there but isn't published.
 
 ## How to play
 
@@ -15,7 +15,7 @@ I built it for Reddit's Game of the Day Hackathon on Devvit Web. It launched on 
 7. The ghost doesn't fire for the first 8 seconds.
 8. At 45 seconds the higher score wins. Ties go to the champion.
 
-Crests differ in shape as well as color, so you don't need to tell colors apart.
+Crests differ in shape as well as color, so you can play without telling the colors apart.
 
 ## The daily part
 
@@ -42,13 +42,13 @@ Crests differ in shape as well as color, so you don't need to tell colors apart.
 
 ## Fairness and what the server checks
 
-The engine in `src/shared/engine` is deterministic. Same rules and seed, same board, on any device. Scoring is integer math only, so there's no float drift between phones.
+The engine in `src/shared/engine` is deterministic, so the same rules and seed give the same board on any device. Scoring uses integer math only, which keeps floating-point drift from creeping in between phones.
 
-A ghost isn't a recording of taps. It's a short list of events (time, chain length, score after). Every client turns that list into boulder attacks with the same rules.
+A ghost is stored as a short list of events (time, chain length and score after each chain) rather than a recording of taps, and every client turns that list into boulder attacks using the same rules.
 
-When a run comes in, the server checks that the rules version matches, that times and scores never go backwards, that events aren't closer together than the rules allow, and that chain length and score per event stay inside what the rules can produce. It also checks that the final score matches the last event and that the run isn't stale. Each run can be submitted once. A play counts when the run starts, so quitting halfway doesn't buy a free retry.
+When a run comes in, the server checks that the rules version matches, that times and scores never go backwards, that events aren't closer together than the rules allow, and that chain length and score per event stay inside what the rules can produce. It also checks that the final score matches the last event and that the run isn't stale. Each run can be submitted once, and a play counts as soon as the run starts, so quitting halfway doesn't buy you a free retry.
 
-To be clear about the limit: the server does not replay inputs. It checks plausibility, not a full re-simulation.
+The server doesn't replay inputs, though. These checks catch impossible timelines, and a full server-side re-simulation is still on my list.
 
 ## Tech
 
@@ -61,7 +61,7 @@ To be clear about the limit: the server does not replay inputs. It checks plausi
   - `post:{id}:thread`
   - `user:{name}:streak`, `user:{name}:sub`
   - `flair:champion`
-- **TypeScript** everywhere. `src/shared` runs on both client and server. If you want to change the balance, start in `src/shared/engine/rules.ts`.
+- **TypeScript** everywhere. `src/shared` runs on both client and server, so if you want to change the balance, `src/shared/engine/rules.ts` is the place to start.
 
 ## Development
 
@@ -81,7 +81,7 @@ The playtest subreddit is set in `devvit.json` under `dev.subreddit`.
 
 ## Credits
 
-Made by u/Equivalent_Paint5450. Art and sound are generated in code, no third-party game assets.
+Made by u/Equivalent_Paint5450. Art and sound are generated in code, and there are no third-party game assets.
 
 Fonts: [Cinzel](https://fonts.google.com/specimen/Cinzel) and [Alegreya](https://fonts.google.com/specimen/Alegreya), bundled via `@fontsource`, SIL Open Font License 1.1.
 
