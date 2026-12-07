@@ -1,6 +1,6 @@
 // Ghost timeline: what a finished run records and what opponents face.
 
-import { stepScore, type Rules } from './rules.ts';
+import { inLastStand, lastStandGain, stepScore, type Rules } from './rules.ts';
 
 export type EndReason = 'TIME' | 'KO';
 export type TimelineEvent = { t: number; chain: number; scoreAfter: number };
@@ -11,10 +11,18 @@ export type ValidationResult = { ok: true; timeline: Timeline } | { ok: false; e
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
 
-/** Max score a single resolution of `chain` steps could gain (maxGemsPerStep each step, max combo). */
-export const maxResolutionGain = (rules: Rules, chain: number): number => {
+/**
+ * Max score a single resolution of `chain` steps ending at `t` could gain (maxGemsPerStep each step,
+ * max combo). Its steps pop at or before t, so only a resolution ending inside the Last Stand window
+ * (r3) can carry the Last Stand multiplier. Omitting t assumes the worst case (end of game).
+ */
+export const maxResolutionGain = (rules: Rules, chain: number, t = rules.durationMs): number => {
+  const boosted = inLastStand(rules, t);
   let total = 0;
-  for (let s = 1; s <= chain; s++) total += stepScore(rules, rules.maxGemsPerStep, s, rules.comboMaxStacks);
+  for (let s = 1; s <= chain; s++) {
+    const g = stepScore(rules, rules.maxGemsPerStep, s, rules.comboMaxStacks);
+    total += boosted ? lastStandGain(rules, g) : g;
+  }
   return total;
 };
 
@@ -37,8 +45,11 @@ export const maxEvents = (rules: Rules): number =>
  * spacing above) can gain at most one max-size pop at the deepest chain multiplier and full
  * combo. Loose by design (defense in depth over the per-event checks); real scores are far lower.
  */
-export const maxScore = (rules: Rules): number =>
-  maxEvents(rules) * stepScore(rules, rules.maxGemsPerStep, rules.maxChain, rules.comboMaxStacks);
+export const maxScore = (rules: Rules): number => {
+  const step = stepScore(rules, rules.maxGemsPerStep, rules.maxChain, rules.comboMaxStacks);
+  // r3: any step may pop during the Last Stand, so the ceiling takes its multiplier too.
+  return maxEvents(rules) * (inLastStand(rules, rules.durationMs) ? lastStandGain(rules, step) : step);
+};
 
 /** Structural + plausibility check for an untrusted timeline (e.g. parsed JSON from a client). */
 export const validateTimeline = (input: unknown, rules: Rules): ValidationResult => {
@@ -71,7 +82,7 @@ export const validateTimeline = (input: unknown, rules: Rules): ValidationResult
     if (t > endT) return fail('event after end');
     if (chain < 1 || chain > rules.maxChain) return fail('chain out of range');
     if (scoreAfter < prevScore) return fail('score not monotonic');
-    if (scoreAfter - prevScore > maxResolutionGain(rules, chain)) return fail('score gain too large');
+    if (scoreAfter - prevScore > maxResolutionGain(rules, chain, t)) return fail('score gain too large');
     if (t - prevT < minGapMs(rules, chain, t, endT)) tooClose = true;
     events.push({ t, chain, scoreAfter });
     prevT = t;

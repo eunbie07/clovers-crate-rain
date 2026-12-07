@@ -1,6 +1,9 @@
 // Tunable game rules. Daily twists are parameter overrides only.
 
 export const RULES_VERSION = 'r2';
+/** Rules version for days from R3_START_DAY_INDEX on (Last Stand + one smash per chain step). */
+export const RULES_VERSION_R3 = 'r3';
+export type RulesVersion = typeof RULES_VERSION | typeof RULES_VERSION_R3;
 
 export type Rules = {
   /** Rules version string recorded into timelines (includes the twist id). */
@@ -31,6 +34,14 @@ export type Rules = {
   maxChain: number;
   maxGemsPerStep: number;
   endSlackMs: number;
+  /**
+   * r3 only (absent on r2 rules, which keeps them unchanged). Last Stand: every chain step that pops
+   * at t >= durationMs - lastStandMs scores lastStandMultHundredths / 100 times as much.
+   */
+  lastStandMs?: number;
+  lastStandMultHundredths?: number;
+  /** r3 only: each chain step smashes `step` incoming boulders (1, then 2, ...) instead of one per popped crest. */
+  smashPerStep?: boolean;
 };
 
 export const DEFAULT_RULES: Rules = {
@@ -70,10 +81,23 @@ export const TWIST_OVERRIDES: Record<TwistId, Partial<Rules>> = {
   deepStart: { startRows: 4 },
 };
 
-export const rulesForTwist = (id: TwistId): Rules => ({
+/**
+ * What r3 changes on top of DEFAULT_RULES (twist overrides still apply after these). Volleys are
+ * lighter because a plain match now smashes only one boulder (tuned with tools/house-bot-eval.ts).
+ */
+export const R3_OVERRIDES: Partial<Rules> = {
+  lastStandMs: 10000,
+  lastStandMultHundredths: 150,
+  smashPerStep: true,
+  attackStones: [0, 0, 1, 2, 4],
+};
+
+/** Rules for a twist under a rules version. Prefer twistForDay(dayIndex): it picks the version for the day. */
+export const rulesForTwist = (id: TwistId, version: RulesVersion = RULES_VERSION): Rules => ({
   ...DEFAULT_RULES,
+  ...(version === RULES_VERSION_R3 ? R3_OVERRIDES : {}),
   ...TWIST_OVERRIDES[id],
-  ver: `${RULES_VERSION}-${id}`,
+  ver: `${version}-${id}`,
 });
 
 /**
@@ -82,12 +106,21 @@ export const rulesForTwist = (id: TwistId): Rules => ({
  */
 export const TWIST_LAUNCH_DAY_INDEX = Math.floor(Date.UTC(2026, 11, 7) / 86_400_000);
 
-/** Twist rotation anchored so launch day is 'classic', then rush, calm, heavy, deepStart, repeat. */
+/** First UTC day on r3 rules (2026-12-09). Earlier days (Day 1 and Day 2) stay on r2 forever. */
+export const R3_START_DAY_INDEX = TWIST_LAUNCH_DAY_INDEX + 2;
+
+export const rulesVersionForDay = (dayIndex: number): RulesVersion =>
+  Math.floor(dayIndex) >= R3_START_DAY_INDEX ? RULES_VERSION_R3 : RULES_VERSION;
+
+/**
+ * Twist rotation anchored so launch day is 'classic', then rush, calm, heavy, deepStart, repeat.
+ * Single source of truth for a day's rules (client sim, server validation, house ghost, tools).
+ */
 export const twistForDay = (dayIndex: number): { id: TwistId; rules: Rules } => {
   const n = TWIST_IDS.length;
   const k = Math.floor(dayIndex) - TWIST_LAUNCH_DAY_INDEX;
   const id = TWIST_IDS[((k % n) + n) % n] ?? 'classic';
-  return { id, rules: rulesForTwist(id) };
+  return { id, rules: rulesForTwist(id, rulesVersionForDay(dayIndex)) };
 };
 
 /** Chain multiplier in hundredths (integer) for a 1-based chain step. */
@@ -104,6 +137,14 @@ export const comboMultHundredths = (rules: Rules, stacks: number): number =>
 /** Integer score for one chain step. Pure integer math -> identical on every JS engine. */
 export const stepScore = (rules: Rules, popped: number, step: number, stacks: number): number =>
   Math.round((popped * 10 * chainMultHundredths(rules, step) * comboMultHundredths(rules, stacks)) / 10000);
+
+/** True when a chain step popping at game time t is in the Last Stand window (never on r2 rules). */
+export const inLastStand = (rules: Rules, t: number): boolean =>
+  (rules.lastStandMs ?? 0) > 0 && t >= rules.durationMs - (rules.lastStandMs ?? 0);
+
+/** Applies the Last Stand multiplier to an integer step score (integer result). */
+export const lastStandGain = (rules: Rules, gained: number): number =>
+  Math.round((gained * (rules.lastStandMultHundredths ?? 100)) / 100);
 
 export const attackStonesFor = (rules: Rules, chain: number): number => {
   const t = rules.attackStones;

@@ -14,7 +14,7 @@ import {
   type PoppedCell,
   type Pos,
 } from './board.ts';
-import { attackStonesFor, stepScore, type Rules } from './rules.ts';
+import { attackStonesFor, inLastStand, lastStandGain, stepScore, type Rules } from './rules.ts';
 import type { EndReason, Timeline, TimelineEvent } from './timeline.ts';
 import { createRng, type Rng } from '../gen/rng.ts';
 import { insertBottomRow, pickOpening } from '../gen/openings.ts';
@@ -159,7 +159,8 @@ const applyStep = (s: GameState, t: number, ev: GameEvent[]): boolean => {
   const step = resolveStep(s.board, s.rules.minMatch);
   if (!step) return false;
   res.step++;
-  const gained = stepScore(s.rules, step.popped.length, res.step, s.comboStacks);
+  const base = stepScore(s.rules, step.popped.length, res.step, s.comboStacks);
+  const gained = inLastStand(s.rules, t) ? lastStandGain(s.rules, base) : base;
   s.score += gained;
   ev.push({
     type: 'pop',
@@ -173,7 +174,8 @@ const applyStep = (s: GameState, t: number, ev: GameEvent[]): boolean => {
     comboStacks: s.comboStacks,
   });
   // Offset: only resolutions started by an input made at/after an attack's arrival.
-  let left = step.popped.length;
+  // r2 smashes one boulder per popped crest; r3 (smashPerStep) smashes `step` boulders per chain step.
+  let left = s.rules.smashPerStep ? res.step : step.popped.length;
   for (const a of s.pending) {
     if (left <= 0) break;
     if (a.remaining <= 0 || a.arriveT > res.inputT) continue;
