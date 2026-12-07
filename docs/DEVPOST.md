@@ -1,6 +1,6 @@
 # Throne of Chains: Devpost text
 
-**Tagline for the page:** The champion's ghost hurls boulders at you, and your run becomes the next challenger's boss.
+**Tagline for the page:** Beat the champion's ghost in 45 seconds and you become the ghost.
 
 Sections under "Page text" are meant to be pasted into Devpost. The last section is private.
 
@@ -17,64 +17,63 @@ Sections under "Page text" are meant to be pasted into Devpost. The last section
 
 ### What it does
 
-Throne of Chains is a 45-second chain puzzle. You tap a column to drop a crest. Three or more matching crests pop, the ones above fall, and a new match makes a chain. Pop again within two seconds for a speed combo. A new row rises from the bottom every 7 seconds, and if the board overflows you lose.
+Throne of Chains is a 45-second chain puzzle inside a Reddit post. Tap a column to drop a crest. Three matching crests that touch will pop, the ones above fall, and a new match makes a chain.
 
-You play against a ghost: the recorded run of the day's champion. When the ghost chains, boulders fly in and queue above your board with a 3-second countdown. Your own pops smash queued boulders, one per crest. Leftovers drop onto your board when the countdown ends. The ghost holds its fire for the first 8 seconds, so you can read the board first. If you finish with a higher score, you take the throne and your run becomes the ghost for the next player.
+You play against the champion's ghost, the recorded run of whoever holds the throne. Every time the ghost chained, boulders come flying at you. They sit above your board for 3 seconds, and each crest you pop in that window smashes one. The rest land on you. Meanwhile a new row rises every 7 seconds, and if your board overflows you're out.
 
-Around that loop:
+Beat the ghost's score and you take the throne. Your run becomes the ghost for the next person.
 
-- A new post and board every day (Day #1 was 2026-12-07), plus a throne log and top 10.
-- A daily twist from a cycle of five: Classic Siege, Rush (a row every 6 seconds), Calm Banners, Heavy Boulders, Deep Start.
-- Three sieges per day.
-- A stickied Siege Log thread on each post. The app replies there on dethronings, posts a daily recap, and closes each day with a finale. The Share button posts your result from your own account, only when you tap it.
-- A crown flair for the current champion.
-- Daily streaks on consecutive UTC days.
-- A house ghost on the throne at the start of every day, so the first player always has an opponent. It is tuned for newcomers: in simulation a casual player (about 1.2 s per move) beats it about 57% of the time.
-- Auto-pause when you switch tabs.
+The day starts with Old Garran on the throne. He's a bot I tuned to be beatable, so the first player of the day has someone to fight. Launched Dec 7, 2026.
+
+Around that:
+
+- A new post every day at 00:05 UTC, same seed for everyone, and a twist from a 5-day cycle.
+- 3 sieges a day, a throne log, a top 10 and a small optional goal.
+- A stickied Siege Log comment. The app replies when someone gets dethroned, and Share posts your result from your own account when you tap it.
+- Crown flair for the champion, and daily streaks.
 
 ### Inspiration
 
-As a kid I played classic mobile chain-combo match puzzles. The best part was the half second when you could see a chain about to happen.
+I grew up on mobile chain-combo puzzles. My favorite moment in them was the half second where you could see a chain about to go off and couldn't stop it.
 
-A daily Reddit game seemed like a good home for that. Everyone gets the same board, so scores compare fairly. To make it feel like a duel and not a leaderboard, I made it a castle: the best player of the day holds the throne, and you siege it.
+A daily post gives everyone the same board, but a leaderboard is just numbers. I wanted to see the other person play.
 
-### How we built it
+### How I built it
 
-- **Devvit Web** with an inline splash post and an expanded game view.
-- **Phaser 4** for the game scene. Art is drawn in code, and each crest has its own color and shape. Sound is generated with Web Audio.
-- **A deterministic TypeScript engine** in `src/shared`. It uses a fixed tick and integer scoring, and runs on both client and server, so a day's board is the same everywhere.
-- **Ghosts as timelines.** A ghost is a short list of events (time, chain length, score after) instead of a recording of taps. The client turns it into boulder attacks.
-- **Hono** server routes and **Redis**. Throne changes use a watched transaction, so simultaneous finishers cannot both take the throne.
-- **A house bot** plays the house ghost from the day's seed, tuned with a simulation script.
-- **Scheduled jobs** create the daily post and post the day-close finale. Moderator menu items create a post by hand and run a server self-test.
+Devvit Web, Phaser 4, Hono and Redis. Art is drawn in code and sound is synthesized, so there are no asset files.
+
+The engine is plain TypeScript in `src/shared` and runs on both client and server. Fixed tick, integer scoring, so a day's board is identical on every phone.
+
+A ghost is a short list of events (time, chain length, score), not taps. The client rebuilds the attacks from it. The throne is a Redis compare-and-set, so two people finishing at once can't both take it.
+
+Some numbers and why:
+
+- **45 seconds.** About six rows rise in that time, which is enough pressure to matter. And three tries fit in one scroll break.
+- **Rows rise on a clock, not on moves.** My first version raised a row every 4 moves. In my balance sim a careful bot got knocked out 95% of the time, usually around 14 s. Fast tappers drowned themselves.
+- **8-second grace before the first volley.** You need a moment to read the board before anything flies at you.
+- **The house ghost thinks about 5 seconds per move.** It speeds up when it has an attack ready, so it still throws boulders.
+
+What I cut: two-piece drops with rotation (too fiddly on a phone), a "chain freeze" that paused the clock during chains (it made the two clocks disagree), and a +300 parry bonus (people with more incoming attacks could farm it). Smashing a boulder is its own reward now.
 
 ### Challenges
 
-- **Making the ghost visible.** A score race against a number is not much of a duel, so the opponent's chains arrive as boulders.
-- **Fairness to newcomers.** Early playtests were harsh. I added the 8-second grace period, spaced out the volleys, and retuned the house bot until a casual player wins more often than not.
-- **Trusting the client.** The server does not replay taps. It validates the submitted timeline: the rules version matches, times and scores only increase, events are spaced no closer than the rules allow, the event count and the total score stay under a ceiling the rules imply. This is validated server-side; a full input replay is next.
-- **Flaky connections.** Submitting a run is resumable. If a request fails or times out, the retry finishes the remaining steps without recording the run twice.
-- **Throne races.** The throne update is a compare-and-set that retries on conflict. A player who beat an outdated champion only takes the throne if they also beat the new one.
+Honestly the first house ghost was way too strong. It thought about 1 second per move and played a 2-ply search. When I ran simulated newcomers against it they won somewhere between 0 and 15% of the time. On top of that the first volley could land at 2.6 seconds, before you'd even figured out where to tap. That's a terrible first game. So I added the 8-second grace, spaced out early volleys so they arrive at least a cooldown apart, warned about the first one a countdown early, and slowed the ghost to about 5 s per move with some deliberate second-best moves. A simulated casual player (about 1.2 s per move) now wins about 57% of the time, and a beginner who misplays wins about 39%. Those are sim numbers, not real players.
+
+Trusting the client was the other hard part. The server doesn't replay taps. It checks that a submitted timeline is possible: right rules version, times and scores never go backwards, events not too close, chain and score under the ceiling the rules allow. A full replay is still on my list.
 
 ### Accomplishments
 
-- The ghost duel works as a feature and not only a score comparison. You can see the champion's chains arrive and respond to them.
-- A daily board and twist, a persistent throne, and a Siege Log, flair and streaks for the subreddit to talk about.
-- The server self-test passes 10 of 10 checks on the real test subreddit, including the stickied comment, flair and the Redis compare-and-set.
-- 50 unit tests on the shared engine.
+The duel works. You see the champion's chains hit your board and you fight them off.
 
-### What we learned
+A server self-test passes 10 of 10 checks on my test subreddit, including the stickied comment, the flair and the Redis compare-and-set. 55 unit tests pass.
 
-- Showing the opponent's play beats showing their score.
-- Storing events instead of inputs keeps ghosts small and throne handover simple.
-- New players need a quiet start. The grace period and a weaker house ghost mattered more than any scoring change.
+### What I learned
+
+Watching the opponent play is way more interesting than seeing their score. And new players need a quiet start. The grace period and a weaker Old Garran changed first games more than any scoring tweak I tried.
 
 ### What's next
 
-- Re-simulate submitted runs on the server.
-- A throne per subreddit.
-- More twists, and archives of past champions.
-- Keep it running on the test subreddit. The app is uploaded and installed on a subreddit with fewer than 200 members, and is not published.
+Re-simulate submitted runs on the server. A throne per subreddit. More twists. For now it runs on my test subreddit (under 200 members) and isn't published.
 
 ---
 
@@ -85,7 +84,8 @@ Verification status behind the public text:
 - Verified by the server self-test on r/throne_of_chains_dev (10/10): post creation, stickied comment, champion flair, Redis compare-and-set.
 - NOT verified on a device: sharing as the user (`runAs: USER`; before approval it may post from the app account) and the subscribe button. The public text describes both as features, so test them on a phone before submitting.
 - NOT verified: daily cron timezone.
-- The 57% win rate comes from the simulation script (casual player, about 1.2 s per move), not from real players.
+- The 57% / 39% win rates and the early 0-15% come from simulation (tools/house-bot-eval.ts), not from real players.
+- Old Garran: another agent is renaming HOUSE_NAME in src/shared/api.ts. Confirm it shipped before pasting.
 
 ## Judging criteria mapping
 

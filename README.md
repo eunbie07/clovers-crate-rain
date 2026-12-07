@@ -1,69 +1,71 @@
 # Throne of Chains
 
-A daily castle-siege chain puzzle that runs inside a Reddit post. The champion's ghost hurls boulders at you, and your run becomes the next challenger's boss. Every day, everyone gets the same 45-second board. You tap columns to drop crests, line up three or more to pop them, and let the falling pieces set off chains. You are racing the day's champion: a recorded ghost of whoever holds the throne. When the ghost chains, boulders fly over and pile up on your board. Your own pops smash them before they land. Finish with a higher score and you take the throne, and your run becomes the next challenger's ghost.
+A daily chain puzzle that lives inside a Reddit post. Whoever holds the throne is a ghost you play against, and every chain they made comes at you as boulders. Beat their score in 45 seconds and your run becomes the ghost the next person fights.
 
-Built for Reddit's Game of the Day Hackathon on Devvit Web.
+I built it for Reddit's Game of the Day Hackathon on Devvit Web. It launched on Dec 7, 2026 (Day #1) on my test subreddit. The app is uploaded but not published.
 
 ## How to play
 
 1. Open the post and tap **Siege the Throne**.
-2. Tap a column to drop the next crest into it. There is no rotation. The next two crests are shown.
-3. Three or more matching crests that touch (up and down, left and right) pop. Pieces above fall, and if that makes a new match, it chains.
-4. Pop again within 2 seconds of the last pop to build a speed combo (up to 4 stacks).
-5. A new row rises from the bottom every 7 seconds. If the board overflows, you are knocked out and lose.
-6. When the champion makes a chain of 2 or more, boulders appear in a queue above your board with a 3-second countdown. Pops you make after they appear destroy queued boulders, one per crest popped. Boulders still queued when the countdown ends drop onto your board.
-7. After 45 seconds, the higher score wins. A tie goes to the champion.
+2. Tap a column to drop the next crest. No rotation, one piece at a time. You can see the next two.
+3. Three or more matching crests that touch (up, down, left, right) pop. Whatever sits above falls, and if that makes a new match, it chains.
+4. Pop again within 2 seconds of your last pop and you build a speed combo, up to 4 stacks.
+5. A new row rises from the bottom every 7 seconds. Overflow the board and you're knocked out.
+6. When the ghost makes a chain of 2 or more, boulders queue above your board with a 3-second countdown. Each crest you pop in that window smashes one queued boulder. Whatever is left drops on you.
+7. The ghost doesn't fire for the first 8 seconds.
+8. At 45 seconds the higher score wins. Ties go to the champion.
 
-Crests differ in both color and shape, so color is not required to tell them apart.
+Crests differ in shape as well as color, so you don't need to tell colors apart.
 
-## Daily structure
+## The daily part
 
-- **One post per day.** A scheduled job creates the new daily post at 00:05 UTC. A moderator can also create it from the subreddit menu ("Create today's post").
-- **Same board for everyone.** The day's seed fixes the opening board and the rising rows.
-- **Daily twist.** The rules change slightly each day, cycling through five twists:
+- A scheduled job makes a new post at 00:05 UTC. Mods can also do it by hand from the subreddit menu ("Create today's post").
+- Everyone gets the same seed, so the opening board and the rising rows are identical for every player that day.
+- One twist per day, on a 5-day cycle:
 
-  | Twist | Change |
+  | Twist | What changes |
   |---|---|
-  | Classic Siege | The standard assault |
-  | Rush | A row rises every 6 seconds |
-  | Calm Banners | Three crest types instead of four |
-  | Heavy Boulders | Every volley hurls one extra boulder |
-  | Deep Start | The board starts with four rows instead of three |
+  | Classic Siege | Nothing |
+  | Rush | A row rises every 6 s instead of 7 |
+  | Calm Banners | 3 crest types instead of 4 |
+  | Heavy Boulders | Each volley has one extra boulder |
+  | Deep Start | You start with 4 rows instead of 3 |
 
-- **3 sieges per day.** Offline practice (local preview, nothing recorded) is unlimited.
-- **The house champion.** Each day starts with a bot-played ghost on the throne, so there is always someone to fight.
-- **Throne log.** Each change of throne is recorded and shown, with today's top 10, on the result card.
-- **Siege Log thread.** The app posts a stickied comment on game posts. After a run, the **Share to the Siege Log** button posts a one-line result as a reply from your account, only when you press it.
-- **Champion flair.** The current champion gets a crown flair in the subreddit, and it moves when the throne changes hands.
-- **Streaks.** Playing on consecutive UTC days builds a streak. Your best streak is kept.
-- **Subscribe.** The result card has a join button for players who have not subscribed.
+- A small optional goal each day ("Make a 4-chain", "Smash 6 boulders", and so on). It gives no reward. It's there so a loss still has something to aim at.
+- 3 sieges per day. Offline practice is unlimited and records nothing.
+- Every day opens with **Old Garran** on the throne. He's a bot ghost, so the first player always has someone to beat.
+- Throne changes go into a log, shown with the day's top 10 on the result card.
+- A stickied Siege Log comment sits on each game post. After a run, **Share to the Siege Log** posts a one-line result as a reply from your account. It only posts when you press it.
+- The current champion gets a crown flair, and it moves when the throne does.
+- Streaks count consecutive UTC days. Your best streak is kept.
+- Players who haven't joined the subreddit see a join button on the result card.
 
-Day #1 was 2026-12-07.
+## Fairness and what the server checks
 
-## Fairness
+The engine in `src/shared/engine` is deterministic. Same rules and seed, same board, on any device. Scoring is integer math only, so there's no float drift between phones.
 
-- The game engine (`src/shared/engine`) is deterministic. Given the day's rules and seed, it produces the same board on every device. Scoring uses integer math only.
-- The champion's ghost is stored as a short timeline of events (time, chain length, score), not as inputs. Attacks are computed from that timeline by the same rules on every client.
-- The server checks each submitted run before accepting it: rules version matches, event times and scores never go backwards, chain length and score gain per event stay within what the rules allow, the final score matches the last event, and the run is no older than the allowed window. A run can be submitted once.
-- Plays are counted when a run starts, so abandoning a run does not give a free retry.
-- The server does not replay inputs. It checks plausibility, not a full re-simulation.
+A ghost isn't a recording of taps. It's a short list of events (time, chain length, score after). Every client turns that list into boulder attacks with the same rules.
 
-## Tech overview
+When a run comes in, the server checks that the rules version matches, that times and scores never go backwards, that events aren't closer together than the rules allow, and that chain length and score per event stay inside what the rules can produce. It also checks that the final score matches the last event and that the run isn't stale. Each run can be submitted once. A play counts when the run starts, so quitting halfway doesn't buy a free retry.
 
-- **Devvit Web** app with an inline splash post (`splash.html`) and an expanded game view (`game.html`).
-- **Phaser 4** renders the game. Art is drawn in code, and sound is generated in the browser.
-- **Hono** server routes under `src/server`: `/api/splash`, `/api/today`, `/api/run/start`, `/api/run/submit`, `/api/log`, `/api/share`, `/api/subscribe`, plus internal menu and scheduler endpoints.
-- **Redis** (Devvit) stores state under these keys:
+To be clear about the limit: the server does not replay inputs. It checks plausibility, not a full re-simulation.
+
+## Tech
+
+- **Devvit Web**: inline splash (`splash.html`) and an expanded game view (`game.html`).
+- **Phaser 4** for the game. All art is drawn in code. Sound is synthesized with Web Audio.
+- **Hono** routes in `src/server`: `/api/splash`, `/api/today`, `/api/run/start`, `/api/run/submit`, `/api/log`, `/api/share`, `/api/subscribe`, plus internal menu and scheduler endpoints.
+- **Redis** keys:
   - `day:{date}:throne`, `:house`, `:lb`, `:plays`, `:log`, `:total`, `:thread`
-  - `run:{id}` (expires after 24 hours)
+  - `run:{id}` (24 h expiry)
   - `post:{id}:thread`
   - `user:{name}:streak`, `user:{name}:sub`
   - `flair:champion`
-- **TypeScript** throughout. Shared code in `src/shared` runs on both client and server. Tunable rules live in `src/shared/engine/rules.ts`.
+- **TypeScript** everywhere. `src/shared` runs on both client and server. If you want to change the balance, start in `src/shared/engine/rules.ts`.
 
 ## Development
 
-Requires Node 24 or newer and a Reddit developer account.
+You need Node 24+ and a Reddit developer account.
 
 ```sh
 npm install
@@ -71,16 +73,17 @@ npm run login          # one-time devvit login
 npm run dev            # devvit playtest on the dev subreddit
 npm run build          # vite build
 npm run test:types     # tsc --build
-npm run test:unit      # node test runner on src/**/*.test.ts
+npm run test:unit      # node test runner on src/**/*.test.ts (55 tests)
 npx devvit upload      # upload a new app version
 ```
 
-The playtest subreddit is set in `devvit.json` (`dev.subreddit`).
+The playtest subreddit is set in `devvit.json` under `dev.subreddit`.
 
 ## Credits
 
-By u/Equivalent_Paint5450. All art and sound are generated in code. No third-party game assets are used.
-- Fonts: [Cinzel](https://fonts.google.com/specimen/Cinzel) and [Alegreya](https://fonts.google.com/specimen/Alegreya), bundled via `@fontsource`, licensed under the SIL Open Font License 1.1.
+Made by u/Equivalent_Paint5450. Art and sound are generated in code, no third-party game assets.
+
+Fonts: [Cinzel](https://fonts.google.com/specimen/Cinzel) and [Alegreya](https://fonts.google.com/specimen/Alegreya), bundled via `@fontsource`, SIL Open Font License 1.1.
 
 ## License
 
