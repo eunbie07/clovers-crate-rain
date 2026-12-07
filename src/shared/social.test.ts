@@ -92,7 +92,7 @@ void test('shareText names the opponent and covers wins and losses', () => {
     "Day 12: 1,500 pts, best chain 3. beat Alice's 1,412 but the throne had moved on"
   );
   const lost = shareText({ dayIndex: D, endT: 36_200, score: 300, maxChain: 1, result: 'lost', opponent: { name: 'Bob', score: 900 } });
-  assert.equal(lost, "Day 12: 300 pts, best chain 1. walls breached at 36s against Bob's 900. Rematch tomorrow");
+  assert.equal(lost, "Day 12: 300 pts, best chain 1. walls breached at 36s against Bob's 900");
   assert.equal(emojiCount(lost), 0);
   assert.doesNotMatch(lost, /u\//);
 });
@@ -150,7 +150,7 @@ void test('siegeLogText adds a twist prompt and recap with at most one emoji', (
     twist: { name: 'Heavy Boulders', blurb: 'Each volley throws one more boulder at you.' },
     recap: 'Yesterday Alice held the throne with 1,412 after 37 sieges.',
   });
-  assert.match(t, /Today is Heavy Boulders: Each volley throws one more boulder at you\. Tell us your best way/);
+  assert.match(t, /Today is Heavy Boulders: Each volley throws one more boulder at you\. Post your score or what tripped you up/);
   assert.match(t, /Yesterday Alice/);
   assert.doesNotMatch(t, /—|How are you handling it/);
   assert.ok(emojiCount(t) <= 1);
