@@ -1,7 +1,7 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import { twistForDay } from '../shared/engine/rules';
 import type { SplashResponse } from '../shared/api';
-import { dayNumber, latestLine, splashHeadline } from '../shared/social';
+import { dayNumber, duelHook, latestLine, splashHeadline } from '../shared/social';
 import { TWIST_INFO } from './twists';
 
 const startButton = document.getElementById('start-button');
@@ -19,7 +19,7 @@ if (twistEl) {
 }
 
 /**
- * Live throne status for the feed card. The static headline ("Beat today's champion…") renders
+ * Live throne status for the feed card. The static headline ("A real player holds the throne.") renders
  * first and is only ever replaced by the concrete one (champion or House score), never hidden.
  */
 const showLive = async (): Promise<void> => {
@@ -29,6 +29,8 @@ const showLive = async (): Promise<void> => {
   if (data.type !== 'splash') return;
   const headline = document.getElementById('headline');
   if (headline) headline.textContent = splashHeadline(data.champion);
+  const hook = document.getElementById('hook');
+  if (hook) hook.textContent = duelHook(data.champion.username);
   const live = document.getElementById('live');
   const count = document.getElementById('live-count');
   const latest = document.getElementById('live-latest');

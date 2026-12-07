@@ -48,6 +48,8 @@ export type TodayResponse = {
   rulesVer: string;
   /** Human champion, or null while the house ghost still holds the throne. */
   champion: (Champion & { timeline: Timeline }) | null;
+  /** Human champion's Snoovatar URL (Reddit-hosted; null for the House, when absent or slow). */
+  championAvatar?: string | null;
   /** House ghost timeline (only sent while there is no human champion). */
   house: Timeline | null;
   playsLeft: number;
@@ -142,4 +144,6 @@ export type LogResponse = {
   leaderboard: LeaderboardEntry[];
   /** Hall of Kings, newest day first (up to 14). */
   hall: HallEntry[];
+  /** Snoovatar URLs by username for Throne Log and Hall rows (missing = no avatar). */
+  avatars?: Record<string, string>;
 };

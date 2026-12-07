@@ -45,7 +45,7 @@
             <svg class="crest"><use href="#tile-green" /></svg>
           </div>
           <h1>Throne of Chains</h1>
-          <p class="sub">Someone's sitting on the throne. You have 45 seconds to knock them off.</p>
+          <p class="sub" id="start-sub">Someone holds the throne. Their chains become your boulders. 45 seconds to knock them off.</p>
           <p class="fair">Same board for everyone. You race their real moves.</p>
           <div class="twist">
             <strong><span id="start-day">Today</span>: <span id="twist-name">Classic Siege</span></strong>
@@ -55,8 +55,9 @@
           <p class="yesterday hidden" id="start-from"></p>
           <p class="yesterday hidden" id="start-yesterday"></p>
           <dl class="stats strip">
-            <div>
+            <div class="champ-cell">
               <dt>Champion</dt>
+              <dd class="avatar hidden" id="s-champ-avatar-cell"><img id="s-champ-avatar" alt="" /></dd>
               <dd class="name" id="s-champ"></dd>
               <dd class="note" id="s-champ-score"></dd>
             </div>

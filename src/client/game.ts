@@ -34,7 +34,7 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { dayNumber, formatCountdown, msUntilNextUtcDay, streakTitle } from '../shared/social';
+import { dayNumber, formatCountdown, msUntilNextUtcDay, startTagline, streakTitle } from '../shared/social';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
@@ -77,14 +77,26 @@ const streakText = (n: number): string => `Day ${n}`;
 const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: string, hall = false): void => {
   const box = el(id);
   box.replaceChildren();
-  const section = (title: string, tag: 'ul' | 'ol', lines: string[]) => {
+  const avatars = data.avatars ?? {};
+  /** `lines`: text, or [text, username] for a row that shows that user's Snoovatar when known. */
+  const section = (title: string, tag: 'ul' | 'ol', lines: (string | [string, string])[]) => {
     if (lines.length === 0) return;
     const h = document.createElement('h2');
     h.textContent = title;
     const list = document.createElement(tag);
     for (const line of lines) {
       const li = document.createElement('li');
-      li.textContent = line;
+      const [text, user] = typeof line === 'string' ? [line, null] : line;
+      const url = user ? avatars[user] : undefined;
+      if (url) {
+        const img = document.createElement('img');
+        img.className = 'row-avatar hidden';
+        img.alt = '';
+        img.onload = () => img.classList.remove('hidden');
+        img.src = url;
+        li.append(img);
+      }
+      li.append(text);
       list.append(li);
     }
     box.append(h, list);
@@ -94,10 +106,10 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     'ul',
     data.log
       .slice(0, 5)
-      .map(
-        (e) =>
-          `${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score.toLocaleString('en-US')}`
-      )
+      .map((e): [string, string] => [
+        `${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score.toLocaleString('en-US')}`,
+        e.user,
+      ])
   );
   section(
     "Today's best",
@@ -113,10 +125,10 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     box.append(h, p);
   }
   if (hall) {
-    const lines = (data.hall ?? []).map(
-      (e) =>
-        `Day ${dayNumber(e.dayIndex)} · ${e.house ? `held by ${HOUSE_LABEL}` : displayName(e.user)} · ${e.score.toLocaleString('en-US')}`
-    );
+    const lines = (data.hall ?? []).map((e): [string, string] => [
+      `Day ${dayNumber(e.dayIndex)} · ${e.house ? `held by ${HOUSE_LABEL}` : displayName(e.user)} · ${e.score.toLocaleString('en-US')}`,
+      e.house ? HOUSE_NAME : e.user,
+    ]);
     section('Hall of Kings', 'ul', lines);
     if (lines.length === 0) {
       const h = document.createElement('h2');
@@ -332,8 +344,26 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   if (out) showTomorrow(day, holder, s.throneScore, s.result === 'took_throne');
 };
 
+/**
+ * Shows a Reddit-hosted Snoovatar in `img`, revealing `wrap` only once it has actually loaded, so
+ * a blocked or broken image never leaves an empty frame.
+ */
+const showAvatar = (img: HTMLImageElement, wrap: HTMLElement, url: string | null): void => {
+  if (url && img.src === url && img.complete && img.naturalWidth > 0) {
+    wrap.classList.remove('hidden');
+    return;
+  }
+  wrap.classList.add('hidden');
+  img.onload = url ? () => wrap.classList.remove('hidden') : null;
+  if (url) img.src = url;
+  else img.removeAttribute('src');
+};
+
 const showStartInfo = (today: Today): void => {
+  el('start-sub').textContent = startTagline(today.ghostUser);
   el('s-champ').textContent = today.ghostName;
+  const avatar = el('s-champ-avatar');
+  if (avatar instanceof HTMLImageElement) showAvatar(avatar, el('s-champ-avatar-cell'), today.ghostAvatar);
   setText('start-from', null);
   el('s-champ-score').textContent = pts(today.ghost.final.score);
   el('s-total').textContent = today.total.toLocaleString('en-US');

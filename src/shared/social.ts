@@ -174,9 +174,23 @@ export const agoText = (ms: number): string => {
   return `${Math.floor(m / 60)}h ago`;
 };
 
-/** Feed-card call to action: "Beat Alice's 1,412 in 45 seconds". */
+/** In-app champion label: a real redditor shows as "u/name" so it reads as a person. */
+const champName = (name: string): string => (name === HOUSE_NAME ? HOUSE_LABEL : `u/${name}`);
+
+/** Feed-card headline: "u/Alice holds the throne with 1,412." */
 export const splashHeadline = (champion: { username: string; score: number }): string =>
-  `Beat ${possessive(champion.username)} ${fmt(champion.score)} in 45 seconds`;
+  `${champName(champion.username)} holds the throne with ${fmt(champion.score)}.`;
+
+/** Feed-card line under the headline: the duel in one sentence. */
+export const duelHook = (username: string): string =>
+  username === HOUSE_NAME ? 'Every chain he makes lands on your wall.' : 'Their chains become your boulders.';
+
+/** Start-card tagline; `username` null = not known yet (loading or offline). */
+export const startTagline = (username: string | null): string => {
+  if (username === null) return "Someone holds the throne. Their chains become your boulders. 45 seconds to knock them off.";
+  if (username === HOUSE_NAME) return `${HOUSE_LABEL} holds the throne. Every chain he makes lands on your wall. 45 seconds to knock him off.`;
+  return `u/${username} holds the throne. Their chains become your boulders. 45 seconds to knock them off.`;
+};
 
 /** Feed-card Throne Log line: "Latest: Alice took the throne 12m ago". */
 export const latestLine = (user: string, agoMs: number): string =>

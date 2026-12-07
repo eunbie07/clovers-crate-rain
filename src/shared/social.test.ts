@@ -23,6 +23,8 @@ import {
   shouldAnnounceDethrone,
   siegeLogText,
   splashHeadline,
+  duelHook,
+  startTagline,
   streakTitle,
 } from './social.ts';
 
@@ -189,11 +191,23 @@ void test('siegeLogText adds a twist prompt and recap with at most one emoji', (
 });
 
 void test('splash headline and latest line', () => {
-  assert.equal(splashHeadline({ username: 'Alice', score: 1412 }), "Beat Alice's 1,412 in 45 seconds");
-  assert.equal(splashHeadline({ username: HOUSE_NAME, score: 1063 }), "Beat Old Garran's 1,063 in 45 seconds");
+  assert.equal(splashHeadline({ username: 'Alice', score: 1412 }), 'u/Alice holds the throne with 1,412.');
+  assert.equal(splashHeadline({ username: HOUSE_NAME, score: 1063 }), 'Old Garran holds the throne with 1,063.');
+  assert.equal(duelHook('Alice'), 'Their chains become your boulders.');
+  assert.equal(duelHook(HOUSE_NAME), 'Every chain he makes lands on your wall.');
   assert.equal(latestLine('Alice', 12 * 60_000 + 5_000), 'Latest: Alice took the throne 12m ago');
   assert.equal(agoText(-5), 'just now');
   assert.equal(agoText(3 * 3_600_000 + 1), '3h ago');
+});
+
+void test('start tagline is duel-first, gender-neutral for players, no em dashes', () => {
+  assert.equal(startTagline('Alice'), 'u/Alice holds the throne. Their chains become your boulders. 45 seconds to knock them off.');
+  assert.match(startTagline(HOUSE_NAME), /^Old Garran holds the throne\. Every chain he makes lands on your wall\./);
+  assert.match(startTagline(null), /^Someone holds the throne\./);
+  for (const t of [startTagline('Alice'), startTagline(null), duelHook('Alice')]) assert.doesNotMatch(t, /\b(he|him|his|she|her)\b/);
+  for (const t of [startTagline('Alice'), startTagline(HOUSE_NAME), startTagline(null), duelHook('Alice'), duelHook(HOUSE_NAME)]) {
+    assert.doesNotMatch(t, /—/);
+  }
 });
 
 void test('countdown to next UTC midnight', () => {

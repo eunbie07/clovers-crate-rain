@@ -37,6 +37,7 @@ import { dailyGoal, goalMetByTimeline } from '../../shared/goal';
 import { setChampionFlair } from '../core/flair';
 import { createSiegeLog, recordHall } from '../core/post';
 import { finalDayIndex, hallFromHash, hallHas } from '../core/hall';
+import { AVATAR_BUDGET_MS, AVATAR_TTL_S, NO_AVATAR, avatarKey, parseAvatarCache, safeAvatarUrl, withTimeout } from '../core/avatar';
 import {
   MAX_RUN_AGE_MS,
   checkSubmission,
@@ -126,6 +127,28 @@ const houseChampion = (house: Timeline): Champion => ({
 
 const getStreak = async (user: string): Promise<Streak | null> =>
   parseStreak(await redis.hGetAll(keys.streak(user)));
+
+/** A user's Snoovatar URL (Redis-cached a day, including "none"); null for the House or on any failure. */
+const getAvatar = async (user: string): Promise<string | null> => {
+  if (user === HOUSE_NAME) return null;
+  const cached = parseAvatarCache(await redis.get(avatarKey(user)));
+  if (cached !== undefined) return cached;
+  const url = safeAvatarUrl(await reddit.getSnoovatarUrl(user));
+  await redis.set(avatarKey(user), url ?? NO_AVATAR);
+  await redis.expire(avatarKey(user), AVATAR_TTL_S);
+  return url;
+};
+
+/** Avatars for `users` within AVATAR_BUDGET_MS; slow or failed lookups are simply left out. */
+const avatarsFor = async (users: string[]): Promise<Record<string, string>> => {
+  const unique = [...new Set(users)].filter((u) => u !== HOUSE_NAME).slice(0, 20);
+  const found = await Promise.all(
+    unique.map((u) => withTimeout(getAvatar(u), AVATAR_BUDGET_MS, null).then((url) => [u, url] as const))
+  );
+  const out: Record<string, string> = {};
+  for (const [u, url] of found) if (url) out[u] = url;
+  return out;
+};
 
 const getTotal = async (d: Day): Promise<number> =>
   Number((await redis.get(keys.total(d.str))) ?? 0) || 0;
@@ -252,7 +275,7 @@ api.get('/today', async (c) => {
       getTotal(d),
       getThreadId(d),
     ]);
-    const [house, threadUrl, yesterday] = await Promise.all([
+    const [house, threadUrl, yesterday, championAvatar] = await Promise.all([
       getHouse(d),
       threadUrlFor(threadId),
       // Best effort: a missing or unreadable yesterday never fails today.
@@ -260,6 +283,8 @@ api.get('/today', async (c) => {
         console.warn('yesterday throne read failed', error);
         return null;
       }),
+      // Never blocks today: a slow or failed lookup just means no avatar.
+      throne ? withTimeout(getAvatar(throne.user), AVATAR_BUDGET_MS, null) : null,
     ]);
     const [used, streak, subscribed] = username
       ? await Promise.all([
@@ -283,6 +308,7 @@ api.get('/today', async (c) => {
             timeline: throne.timeline,
           }
         : null,
+      championAvatar,
       house: throne ? null : house,
       houseScore: house.final.score,
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
@@ -616,7 +642,8 @@ api.get('/log', async (c) => {
       username: m.member,
       score: m.score,
     }));
-    return c.json<LogResponse>({ type: 'log', day: d.str, log, leaderboard, hall });
+    const avatars = await avatarsFor([...log.slice(0, 5).map((e) => e.user), ...hall.filter((e) => !e.house).map((e) => e.user)]);
+    return c.json<LogResponse>({ type: 'log', day: d.str, log, leaderboard, hall, avatars });
   } catch (error) {
     console.error('log failed', error);
     return fail(c, 500, 'bad_request', 'Could not load the log');

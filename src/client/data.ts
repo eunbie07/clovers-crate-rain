@@ -6,6 +6,7 @@ import type { Timeline } from '../shared/engine/timeline';
 import { generateHouseTimeline } from '../shared/gen/bot';
 import {
   HOUSE_LABEL,
+  HOUSE_NAME,
   MAX_PLAYS_PER_DAY,
   type ErrorResponse,
   type LogResponse,
@@ -28,6 +29,9 @@ export type Today = {
   rules: Rules;
   ghost: Timeline;
   ghostName: string;
+  /** Raw throne holder (HOUSE_NAME for the house ghost) and their Snoovatar URL, if any. */
+  ghostUser: string;
+  ghostAvatar: string | null;
   /** False when the server could not be reached (local preview / offline). */
   online: boolean;
   playsLeft: number;
@@ -61,6 +65,8 @@ const offlineToday = (): Today => {
     ghost,
     houseScore: ghost.final.score,
     ghostName: HOUSE_LABEL,
+    ghostUser: HOUSE_NAME,
+    ghostAvatar: null,
     online: false,
     playsLeft: MAX_PLAYS_PER_DAY,
     username: null,
@@ -117,6 +123,8 @@ export const loadToday = async (): Promise<Today> => {
     rules,
     ghost,
     ghostName: t.champion ? `u/${t.champion.username}` : HOUSE_LABEL,
+    ghostUser: t.champion?.username ?? HOUSE_NAME,
+    ghostAvatar: (t.champion && typeof t.championAvatar === 'string' && t.championAvatar) || null,
     online: true,
     playsLeft: t.playsLeft,
     username: t.username,

@@ -9,6 +9,7 @@ import { setChampionFlair } from './flair';
 import { createPost } from './post';
 import { checkSubmission, dayIndexOf, dayString, keys, seedForDay } from './throne';
 import { hallEntryFor, hallFromHash, writeHallEntry } from './hall';
+import { safeAvatarUrl } from './avatar';
 
 /** Only our private test sub. Never runs on a real community. */
 const SELFTEST_SUB = 'throne_of_chains_dev';
@@ -202,6 +203,18 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
       ok: !!during?.flairText?.includes('Champion'),
       detail: { before: before?.flairText ?? null, during: during?.flairText ?? null, after: after?.flairText ?? null },
     };
+  });
+
+  // The webview shows these URLs in <img>; log the host so the CSP / host filter can be confirmed.
+  await check('snoovatar', async () => {
+    const tried: Record<string, unknown> = {};
+    for (const name of [CREATOR, 'spez']) {
+      const raw = await reddit.getSnoovatarUrl(name);
+      const safe = safeAvatarUrl(raw);
+      tried[name] = { raw: raw ?? null, host: safe ? new URL(safe).hostname : null };
+      if (safe) return { ok: true, detail: tried };
+    }
+    return { ok: false, detail: tried };
   });
 
   await check('cleanup', async () => {

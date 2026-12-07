@@ -761,3 +761,54 @@ details.log .howto {
 #again-btn.btn-alt {
   margin-top: 8px;
 }
+
+/* Champion Snoovatar beside the name (shown only once the image has loaded). */
+.strip > div.champ-cell:has(> dd.avatar:not(.hidden)) {
+  flex-grow: 1.6;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 6px;
+  align-items: center;
+  align-content: start;
+}
+
+.champ-cell:has(> dd.avatar:not(.hidden)) > dt {
+  grid-column: 1 / -1;
+}
+
+.champ-cell > dd.avatar:not(.hidden) {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+  margin: 0;
+}
+
+.champ-cell:has(> dd.avatar:not(.hidden)) > dd:not(.avatar) {
+  grid-column: 2;
+  text-align: left;
+}
+
+.champ-cell dd.avatar img {
+  display: block;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #7a1d16;
+  background: #f3e5c4;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.board .row-avatar {
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+  border-radius: 50%;
+  vertical-align: -4px;
+  background: #f3e5c4;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.board .row-avatar.hidden {
+  display: none;
+}
