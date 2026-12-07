@@ -83,3 +83,13 @@ the r2 deploy (house ghost regenerated; no human throne lost).
 - v0.0.14 설치 완료, 셀프 테스트 10/10 통과
 - 데모 아티팩트(`docs/artifacts/demo`) 갱신 완료
 - 제출 미디어 재촬영: 스크린샷 6장(390x844 @2x, 04는 "Won by 1,307" 마진 줄 포함)과 영상(52.9초, Dec 7 Classic Siege에서 2,123 vs 816 승리로 종료). 솔버 플랜은 변동 없음(동일 plan). 영상에 "YOU LEAD!", 고스트 체인 플로터, 5 CHAIN 확인
+
+## 추가 (17:35)
+- 대결 중심 문구 + 챔피언 아바타 자리(87b07b0), 명예의 전당(hall), v0.0.20 자가 테스트 12/12 (snoovatar 검사는 참고용)
+- 성벽 화면 재디자인 f2f9539 (Play.ts, textures.ts만 변경): 성벽·탑, 상대 천막·투석기, 바위 낙하 칸 표시. Architect 승인(WATCH)
+- 배경 1회 베이크 c440b00: 프레임당 인덱스 15,603 → 3,633 (이전 커밋 7,134). KO 직후 표시 숨김, 지연 흔들림 취소
+- v0.0.22 설치, 자가 테스트 12/12, 테스트 75/75
+- Gemini 복제 인상: 뿌요뿌요 7/10 (재디자인 전 6.5). 원인은 규칙(6열 판, 한계선, 바위 상쇄). `docs/reviews/r11-clone-check-wall.md`
+- 영상·스크린샷 01–06 재촬영(v0.0.22). record.mjs는 실시간 탭 지연 때문에 가끔 2,123에서 벗어남(이전 빌드도 3회 중 1회)
+- 데모·제출 현황·심사 기준 아티팩트 갱신
+- 남은 사용자 작업: 폰 확인(위험 열 빨간 빛이 문장 색을 가리는지 포함), 서브 공개 확인, YouTube 업로드, Devpost 등록/제출, 템플릿 삭제, `git worktree remove /private/tmp/claude-501/s/752904195904/scratchpad/chain-duel-parent`

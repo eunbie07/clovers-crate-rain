@@ -57,7 +57,7 @@ Trusting the client was the other hard part. The server doesn't replay taps, it 
 
 ### Accomplishments
 
-The full ghost duel works end to end. On my test subreddit a server self-test passes 11 of 11 checks, including the stickied comment, the flair, the Redis compare-and-set and the Hall of Kings write, and all 71 unit tests pass.
+The full ghost duel works end to end. On my test subreddit a server self-test passes 12 of 12 checks, including the stickied comment, the flair, the Redis compare-and-set and the Hall of Kings write, and all 75 unit tests pass.
 
 I built all of it during the hackathon: the first commit was Dec 5, 2026. It isn't a port of an existing game.
 
