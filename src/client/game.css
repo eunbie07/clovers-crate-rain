@@ -220,6 +220,19 @@ body {
   color: #5c4830;
 }
 
+/* "Won by 1,307. You led from 31.4s." */
+.margin {
+  margin: -4px 0 8px;
+  font-size: 15px;
+  font-weight: bold;
+  font-variant-numeric: lining-nums;
+  color: #3a2a1a;
+}
+
+.margin.hidden {
+  display: none;
+}
+
 .progress {
   display: inline-block;
   margin: 0 0 12px;

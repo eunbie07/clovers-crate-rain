@@ -71,7 +71,8 @@
           <ul class="howto">
             <li>Tap a column to drop the next crest.</li>
             <li>3 matching crests touching pop, and falls can chain.</li>
-            <li>Pops smash the boulders they throw at you.</li>
+            <li class="smash-rule">Pops smash the boulders they throw at you.</li>
+            <li class="last-stand-rule hidden">Last 10 seconds: every pop scores x1.5.</li>
           </ul>
           <p class="rule-line">Tap a column. Match 3 touching crests. Pops smash boulders.</p>
           <button id="start-btn" class="btn" disabled>Siege the Throne</button>
@@ -110,6 +111,7 @@
               <strong id="r-ghost">0</strong>
             </div>
           </div>
+          <p class="margin hidden" id="result-margin"></p>
           <p class="progress hidden" id="result-progress"></p>
           <dl class="stats strip">
             <div id="r-chain-cell">
@@ -148,7 +150,9 @@
             <ul class="howto">
               <li>Tap a column to drop the next crest.</li>
               <li>3 matching crests touching pop, and falls can chain.</li>
-              <li>Beat their score in 45 seconds. Pops smash the boulders they throw at you.</li>
+              <li>Beat their score in 45 seconds.</li>
+              <li class="smash-rule">Pops smash the boulders they throw at you.</li>
+              <li class="last-stand-rule hidden">Last 10 seconds: every pop scores x1.5.</li>
             </ul>
           </details>
         </div>

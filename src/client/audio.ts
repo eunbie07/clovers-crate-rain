@@ -69,6 +69,19 @@ export const sfx = {
     tone(f, 0.14, 'square', 0.07);
     tone(f * 1.5, 0.12, 'triangle', 0.06, 0.03);
   },
+  /** Low body hit under deep chain steps (3+). */
+  thump: (step: number) => tone(80, 0.18 + 0.03 * step, 'sine', 0.22, 0, 45),
+  /** Combo stack gained: a major third higher per stack. */
+  comboUp: (n: number) => tone(523 * Math.pow(2, (n * 4) / 12), 0.07, 'triangle', 0.08),
+  /** You took the lead: rising three notes. */
+  leadUp: () => [523, 659, 784].forEach((f, i) => tone(f, 0.08, 'triangle', 0.09, i * 0.08)),
+  /** The rival took the lead: a low two-note sting. */
+  leadDown: () => {
+    tone(220, 0.12, 'square', 0.06);
+    tone(165, 0.18, 'square', 0.06, 0.12);
+  },
+  /** Last Stand heartbeat, once a second. */
+  heartbeat: () => tone(60, 0.12, 'sine', 0.25),
   reject: () => tone(120, 0.1, 'sawtooth', 0.06),
   rise: () => tone(90, 0.25, 'sine', 0.18, 0, 60),
   incoming: () => {

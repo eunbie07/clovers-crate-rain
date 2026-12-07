@@ -149,9 +149,31 @@ const progressLine = (p: Progress): string | null => {
   }
   if (p.champ && p.score === 0) return `Beat ${p.champ.name}'s ${p.champ.score.toLocaleString('en-US')} to take the throne`;
   if (p.champ && p.score === p.champ.score) return `Tied ${p.champ.name}. One more point takes it.`;
-  if (p.champ && p.score < p.champ.score) return `${pts(p.champ.score - p.score)} behind ${p.champ.name}`;
+  // Behind the rival you just faced: the margin line already says it.
+  const faced = shown !== null && p.champ?.name === shown.r.ghostName && p.champ.score === shown.r.ghostScore;
+  if (p.champ && p.score < p.champ.score && !faced) return `${pts(p.champ.score - p.score)} behind ${p.champ.name}`;
   return null;
 };
+
+const num = (n: number): string => n.toLocaleString('en-US');
+const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
+
+/** "Won by 1,307. You led from 31.4s." (null for a KO run that out-scored the rival). */
+const marginLine = (r: RunResult): string | null => {
+  const d = r.score - r.ghostScore;
+  const margin = r.win ? `Won by ${num(d)}.` : d < 0 ? `Lost by ${num(-d)}.` : r.ko ? null : 'Tied.';
+  if (margin === null) return null;
+  const led =
+    r.win && r.leadFromT !== null
+      ? ` You led from ${secs(r.leadFromT)}.`
+      : r.firstLeadT !== null
+        ? ` You led at ${secs(r.firstLeadT)}.`
+        : '';
+  return margin + led;
+};
+
+/** Score to beat on the next siege (null once you hold the throne). */
+let target: number | null = null;
 
 /** Last local result, so the server reply can refine the same card. */
 let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: boolean } | null = null;
@@ -202,6 +224,8 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
       ? `${r.koCol === null ? 'A column' : `Column ${r.koCol + 1}`} reached the top at ${(r.koT / 1000).toFixed(1)}s`
       : null
   );
+  setText('result-margin', marginLine(r));
+  target = r.win ? null : r.ghostScore;
   el('r-score').textContent = r.score.toLocaleString('en-US');
   el('r-ghost-name').textContent = r.ghostName;
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
@@ -230,6 +254,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
 
 const showServerResult = (s: SubmitResponse): void => {
   const holder = displayName(s.champion.username);
+  target = s.result === 'took_throne' ? null : s.throneScore;
   if (s.result === 'took_throne') {
     el('result-title').textContent = 'You took the throne!';
   } else if (s.result === 'defended') {
@@ -358,11 +383,12 @@ const boot = async (): Promise<void> => {
     if (!out) {
       window.clearInterval(countdown);
       countdown = undefined;
+      const beat = target === null ? '' : `, beat ${num(target)}`;
       againBtn.textContent = ranked()
-        ? `Siege again (${playsLeft} left)`
+        ? `Siege again, ${playsLeft} left${beat}`
         : today.online
-          ? 'Play unranked again'
-          : 'Play again';
+          ? `Play unranked again${beat}`
+          : `Play again${beat}`;
       return;
     }
     const tick = (): void => {
@@ -603,6 +629,16 @@ const boot = async (): Promise<void> => {
     el('twist-name').textContent = info.name;
     el('twist-blurb').textContent = info.blurb;
     el('start-day').textContent = `Day ${today.dayNumber}`;
+    // r3 rules: deeper chain steps smash more boulders, and the last seconds score extra.
+    for (const li of document.querySelectorAll('.smash-rule'))
+      li.textContent = today.rules.smashPerStep
+        ? 'Pops smash their boulders. Chain steps smash more: 1, then 2, then 3.'
+        : 'Pops smash the boulders they throw at you.';
+    const ls = today.rules.lastStandMs ?? 0;
+    for (const li of document.querySelectorAll('.last-stand-rule')) {
+      li.textContent = `Last ${ls / 1000} seconds: every pop scores x${((today.rules.lastStandMultHundredths ?? 100) / 100).toFixed(1)}.`;
+      li.classList.toggle('hidden', ls <= 0);
+    }
     showStartInfo(today);
     todayHouse = today.houseScore;
     playsLeft = today.playsLeft;

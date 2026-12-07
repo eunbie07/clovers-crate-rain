@@ -1,7 +1,7 @@
 // Daily data source. Online: /api/*. If /api/today fails (local preview), fall back to an offline
 // day derived from the UTC date with the house ghost.
 
-import { rulesForTwist, twistForDay, TWIST_IDS, type Rules, type TwistId } from '../shared/engine/rules';
+import { twistForDay, TWIST_IDS, type Rules, type TwistId } from '../shared/engine/rules';
 import type { Timeline } from '../shared/engine/timeline';
 import { generateHouseTimeline } from '../shared/gen/bot';
 import {
@@ -104,7 +104,8 @@ export const loadToday = async (): Promise<Today> => {
   const r = await call<TodayResponse>('/api/today');
   if (!r.ok || r.data?.type !== 'today' || !isTwist(r.data.twist)) return offlineToday();
   const t = r.data;
-  const rules = rulesForTwist(t.twist);
+  // The day's rules (r2 or r3 by date), not just the twist's: a version mismatch would force offline.
+  const rules = twistForDay(t.dayIndex).rules;
   const ghost = t.champion?.timeline ?? t.house;
   if (!ghost || rules.ver !== t.rulesVer) return offlineToday();
   return {
