@@ -35,6 +35,8 @@ export const PALETTE = {
   wall: 0x5a5148,
   wallDark: 0x3c352f,
   courtyard: 0x2f2a26,
+  /** Every other drop column, a shade lighter than the courtyard. */
+  lane: 0x37312c,
   mortar: 0x26221f,
   gold: 0xe5b22a,
   danger: 0xb3261e,

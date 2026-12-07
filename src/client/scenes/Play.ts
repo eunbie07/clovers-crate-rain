@@ -342,6 +342,8 @@ export class Play extends Phaser.Scene {
   private hintGlow: Phaser.GameObjects.Rectangle;
   private hintArrow: Phaser.GameObjects.Triangle;
   private colFlash: Phaser.GameObjects.Rectangle;
+  /** Lane under the mouse (hover) or a finger (while it is down), so the drop column is clear. */
+  private laneHover: Phaser.GameObjects.Rectangle;
   private tip: Phaser.GameObjects.Text;
   private chainText: Phaser.GameObjects.Text | null = null;
   private dangerGlows: Phaser.GameObjects.Image[] = [];
@@ -390,7 +392,15 @@ export class Play extends Phaser.Scene {
     cam.centerOn(this.L.w / 2, this.L.h / 2);
     this.drawBackdrop(gw / zoom, gh / zoom);
     this.createHud();
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointer(p.worldX, p.worldY));
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.showLane(p);
+      this.onPointer(p.worldX, p.worldY);
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => this.showLane(p));
+    this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
+      if (p.wasTouch) this.laneHover.setVisible(false);
+    });
+    this.input.on(Phaser.Input.Events.GAME_OUT, () => this.laneHover.setVisible(false));
     this.game.events.on(RUN_START, (opp?: RunOpponent) => this.startRun(opp));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.game.events.off(RUN_START));
     this.prepareRun();
@@ -480,15 +490,21 @@ export class Play extends Phaser.Scene {
     for (let y = top; y < bb + 16; y += 14) g.lineBetween(bx + bw + 1, y, bx + bw + 10, y);
 
     // Courtyard: dark stone laid in brick courses, one course per row (the wall that rises).
+    // Every other column is a shade lighter and the lane edges are drawn, so the six drop
+    // columns read at a glance; the staggered brick seams stay faint behind them.
     g.fillStyle(PALETTE.courtyard, 1).fillRect(bx, top, bw, bb - top);
-    g.lineStyle(1, PALETTE.mortar, 1);
+    g.fillStyle(PALETTE.lane, 1);
+    for (let c = 1; c < this.cols; c += 2) g.fillRect(bx + c * cell, top, cell, bb - top);
+    g.lineStyle(1, PALETTE.mortar, 0.45);
     for (let r = 0; r <= this.rows; r++) {
       const y = bb - r * cell;
       g.lineBetween(bx, y, bx + bw, y);
       if (r === this.rows) break;
-      const off = r % 2 === 0 ? 0 : cell / 2;
-      for (let x = bx + off; x < bx + bw; x += cell) g.lineBetween(x, y, x, y - cell);
+      if (r % 2 === 0) continue;
+      for (let x = bx + cell / 2; x < bx + bw; x += cell) g.lineBetween(x, y, x, y - cell);
     }
+    g.lineStyle(2, PALETTE.mortar, 1);
+    for (let c = 1; c < this.cols; c++) g.lineBetween(bx + c * cell, top, bx + c * cell, bb);
     // Danger line: the top row.
     g.lineStyle(2, PALETTE.danger, 0.55);
     g.lineBetween(bx, top + 1, bx + bw, top + 1);
@@ -591,6 +607,11 @@ export class Play extends Phaser.Scene {
     const top = L.boardTop;
     const bh = this.rows * cell;
     this.colFlash = this.add.rectangle(0, top + bh / 2, cell, bh, 0xfff4dc, 0).setDepth(1);
+    this.laneHover = this.add
+      .rectangle(0, top + bh / 2, cell, bh, 0xfff4dc, 0.07)
+      .setStrokeStyle(2, PALETTE.parchment, 0.35)
+      .setDepth(1)
+      .setVisible(false);
     this.hintGlow = this.add.rectangle(0, top + bh / 2, cell - 2, bh, PALETTE.gold, 0.18).setDepth(1);
     this.hintArrow = this.add.triangle(0, top - 14, 0, 0, 28, 0, 14, 18, PALETTE.gold).setDepth(5);
     this.hintArrow.setStrokeStyle(2, PALETTE.ink);
@@ -758,6 +779,20 @@ export class Play extends Phaser.Scene {
     this.updateHud(Math.min(t, this.s.rules.durationMs));
   }
 
+  /** Highlights the column a drop would land in: mouse hover, or a finger while it is down. */
+  private showLane(p: Phaser.Input.Pointer): void {
+    const col =
+      this.mode === 'playing' &&
+      this.pausedAt === null &&
+      (!p.wasTouch || p.isDown) &&
+      p.worldY >= this.L.boardTop - 50 &&
+      p.worldY <= this.boardBottom + 30
+        ? this.colAt(p.worldX)
+        : null;
+    this.laneHover.setVisible(col !== null);
+    if (col !== null) this.laneHover.setX(this.cellX(col));
+  }
+
   private onPointer(x: number, y: number): void {
     if (this.mode !== 'playing' || this.s.over || this.pausedAt !== null) return;
     if (y < this.L.boardTop - 50 || y > this.boardBottom + 30) return;
@@ -772,6 +807,7 @@ export class Play extends Phaser.Scene {
     if (this.mode !== 'playing') return;
     this.mode = 'ended';
     this.setHintVisible(false);
+    this.laneHover.setVisible(false);
     const ghostScore = this.today.ghost.final.score;
     const ko = this.s.endReason === 'KO';
     const win = !ko && this.s.score > ghostScore;

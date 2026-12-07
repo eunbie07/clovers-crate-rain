@@ -201,14 +201,14 @@ let target: number | null = null;
 let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: boolean } | null = null;
 
 /**
- * What the run earned, as small chips: the daily goal (always), beating the House, best chain.
+ * What the run earned, as small chips: the daily goal (always) and beating the House (best chain
+ * is in the stats row).
  * On a loss they lead the card (above the title) so it opens with something won.
  */
 const renderEarned = (p: Progress, lost: boolean): void => {
   if (!shown) return;
   const items = [`Goal ${shown.goalOk ? '✓' : '✗'} ${shown.goal.text}`];
   if (beatHouse(p)) items.push(`Beat ${HOUSE_LABEL} ✓`);
-  if (lost && shown.r.maxChain >= 2) items.push(`Best chain ${shown.r.maxChain}`);
   const list = el('result-earned');
   list.replaceChildren(
     ...items.map((text, i) => {
@@ -249,7 +249,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   setText('result-margin', marginLine(r));
   target = r.win ? null : r.ghostScore;
   el('r-score').textContent = r.score.toLocaleString('en-US');
-  el('r-ghost-name').textContent = r.ghostName;
+  el('r-ghost-name').textContent = `Your rival: ${r.ghostName}`;
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
   el('r-blocked').textContent = String(r.stonesBlocked);
@@ -295,8 +295,8 @@ const showTomorrow = (day: number, holder: string, score: number, took: boolean)
   el('t-twist').textContent = `Tomorrow's twist: ${info.name}`;
   el('t-blurb').textContent = info.blurb;
   el('t-throne').textContent = took
-    ? `You hold today's throne with ${num(score)} for now.`
-    : `${holder} holds today's throne with ${num(score)}.`;
+    ? `Throne now held by you (${num(score)}).`
+    : `Throne now held by ${holder} (${num(score)}).`;
   el('result-tomorrow').classList.remove('hidden');
 };
 
@@ -398,6 +398,7 @@ const boot = async (): Promise<void> => {
 
   const startBtn = button('start-btn');
   const againBtn = button('again-btn');
+  const nextSiege = el('next-siege');
   const shareBtn = button('share-btn');
   const joinBtn = button('join-btn');
   const retryBtn = button('retry-btn');
@@ -432,6 +433,9 @@ const boot = async (): Promise<void> => {
   const updateAgain = (): void => {
     const out = ranked() && playsLeft <= 0;
     againBtn.disabled = busy || out || pending !== null;
+    // Out of sieges: the countdown is plain text, not a disabled button.
+    againBtn.classList.toggle('hidden', out);
+    nextSiege.classList.toggle('hidden', !out);
     if (!out) {
       window.clearInterval(countdown);
       countdown = undefined;
@@ -449,7 +453,7 @@ const boot = async (): Promise<void> => {
         void switchToToday();
         return;
       }
-      againBtn.textContent = `Next siege in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
+      nextSiege.textContent = `Next siege in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
     };
     tick();
     countdown ??= window.setInterval(tick, 1000);
@@ -464,13 +468,15 @@ const boot = async (): Promise<void> => {
     shareBtn.classList.toggle('btn-alt', !sharePrimary);
     againBtn.classList.toggle('btn-alt', sharePrimary);
     if (sharePrimary) againBtn.before(shareBtn);
-    else discussBtn.after(shareBtn);
+    else el('result-actions').prepend(shareBtn);
+    // Discussing rides under sharing as a text link.
+    shareBtn.after(discussBtn);
     joinBtn.classList.toggle(
       'hidden',
       !canAct || subscribed || today.subreddit === null
     );
     if (today.subreddit)
-      joinBtn.textContent = `Join r/${today.subreddit} for tomorrow's siege`;
+      joinBtn.textContent = `Join r/${today.subreddit}`;
     discussBtn.classList.toggle('hidden', !today.online || !today.threadUrl);
   };
 
@@ -704,6 +710,7 @@ const boot = async (): Promise<void> => {
     playsLeft = today.playsLeft;
     subscribed = today.subscribed;
     el('practice').classList.toggle('hidden', today.online);
+    el('practice-note').classList.toggle('hidden', today.online);
     el('unranked').classList.toggle('hidden', !today.online || today.username !== null);
     el('app').classList.toggle('offline', !today.online);
     // Desktop side column: offline there is no log, so collapse the empty panel.

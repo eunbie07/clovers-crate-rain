@@ -87,6 +87,7 @@
             <span>Practice mode</span>
             <button id="retry-conn-btn" class="btn-link" type="button">Retry connection</button>
           </div>
+          <p class="practice-note hidden" id="practice-note">Couldn't reach the server. Practice runs aren't ranked.</p>
           <details class="log hidden" id="start-log">
             <summary>Today's throne</summary>
             <div id="start-board" class="board"></div>
@@ -109,8 +110,9 @@
             </div>
             <span class="vs">vs</span>
             <div class="foe">
-              <span class="label" id="r-ghost-name">Champion</span>
+              <span class="label">Their score</span>
               <strong id="r-ghost">0</strong>
+              <span class="who" id="r-ghost-name">Your rival</span>
             </div>
           </div>
           <p class="margin hidden" id="result-margin"></p>
@@ -145,10 +147,11 @@
           <p class="throne-line hidden" id="result-server"></p>
           <button id="retry-btn" class="btn btn-alt btn-wide hidden" type="button">Couldn't reach the castle. Retry</button>
           <button id="again-btn" class="btn">Play again</button>
-          <div class="actions">
-            <button id="discuss-btn" class="btn btn-alt hidden" type="button">Discuss in the Siege Log</button>
+          <p class="next-siege hidden" id="next-siege" role="timer"></p>
+          <div class="actions" id="result-actions">
             <button id="share-btn" class="btn btn-alt hidden" type="button">Share to the Siege Log</button>
-            <button id="join-btn" class="btn btn-alt hidden" type="button">Join r/sub</button>
+            <button id="discuss-btn" class="btn-link hidden" type="button">Discuss in the Siege Log</button>
+            <button id="join-btn" class="btn btn-alt btn-small hidden" type="button">Join r/sub</button>
             <button id="feed-btn-result" class="btn-link hidden" type="button">Back to feed</button>
           </div>
           <p class="msg hidden" id="result-msg"></p>
