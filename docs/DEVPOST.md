@@ -19,11 +19,17 @@ Sections under "Page text" are meant to be pasted into Devpost.
 
 Throne of Chains is a 45-second chain puzzle inside a Reddit post. Tap a column to drop a crest. When three matching crests touch they pop, everything above falls, and a new match makes a chain.
 
-You play against the current champion's ghost. The champion's run plays back as a ghost, and every time it chained, boulders come flying at you. They hang above your board for 3 seconds, and each crest you pop in that window smashes one, so whatever you can't clear lands on your stack. A row also rises every 7 seconds, and if the board overflows you're out. Beat the ghost's score and you take the throne, and your run becomes the next person's ghost.
+You play against the current champion's ghost. The champion's run plays back as a ghost, and every time it chained, boulders come flying at you. You see it happen: "Old Garran 4 CHAIN +288" pops up on your side, and the warning names the chain that sent the volley. Boulders hang above your board for 3 seconds. Each step of a chain you make in that window smashes more of them (1, then 2, then 3), so building chains is also how you defend, and whatever you can't clear lands on your stack. A row also rises every 7 seconds, and if the board overflows you're out. The last 10 seconds are the Last Stand, where every pop scores x1.5 for you and the ghost alike, so a run can still turn at the end. Beat the ghost's score and you take the throne, and your run becomes the ghost everyone else races for the rest of the day.
+
+During a run the game calls it when the lead changes hands ("YOU LEAD!"), shows the gap at 15 and 30 seconds, and flags "NECK AND NECK" when it's close late.
 
 Each day starts with Old Garran on the throne, a bot I tuned to be beatable so the first player of the day has somebody to fight. Day 1 was Dec 7, 2026.
 
-A new post goes up daily at 00:05 UTC. Everyone gets the same opening board and piece sequence (rising rows adapt to your stack), with a twist from a 5-day cycle (on Sappers days a row rises every 6 seconds instead of 7). You get 3 sieges a day. The result card shows the throne log and top 10, and each day has a small optional goal. A stickied Siege Log comment gets a reply from the app whenever someone is dethroned, and tapping Share posts your result there from your own account. The champion gets a crown flair, and streaks are tracked.
+A new post goes up daily at 00:05 UTC. Everyone gets the same opening board and piece sequence (rising rows adapt to your stack), with a twist from a 5-day cycle (on Sappers days a row rises every 6 seconds instead of 7). You get 3 sieges a day, and each day has a small optional goal. There's one result card. It leads with the honest margin ("Lost by 236. You led for 27.7s."), then your best chain, rank and streak, and one main button: Share to the Siege Log. Sharing posts a line like "Throne of Chains Day 3: 2,123 vs 1,980 (+143). Took the throne. Streak 4." from your own account, so the comments read like a scoreboard without spoiling the board. After your third siege the card tells you tomorrow's twist and who holds the throne now.
+
+A stickied Siege Log comment gets a reply from the app whenever someone is dethroned, and another when the day closes with the final champion and top 3. The champion gets a crown flair. Each day's final champion also goes into the Hall of Kings, a permanent list on the result card, so a good day stays on record after the daily board resets.
+
+Streaks count any day you play, not just wins, and earn titles at 3, 7 and 14 days (Besieger, Siege Veteran, Warlord). A missed day shows "Best streak 6. New streak: Day 1." instead of a loss message. Titles are cosmetic on purpose: no power-ups for loyalty, so a newcomer on day 10 faces exactly what a regular does.
 
 ### Inspiration
 
@@ -41,13 +47,17 @@ Two-piece drops with rotation were too fiddly on a phone, and a "chain freeze" t
 
 ### Challenges
 
-The first house ghost was way too strong. It thought for about 1 second per move with a 2-ply search, and simulated newcomers beat it only 0 to 15% of the time. The first volley could also land at 2.6 seconds, before you knew where to tap. So I made the ghost hold its fire for the first 8 seconds, spaced early volleys at least a cooldown apart, warned about the first one a countdown early, and slowed the ghost to about 5 seconds per move with some deliberately second-best moves. In simulation a casual player (about 1.2 seconds per move) now wins about 57% of the time, and a beginner who misplays about 39%. I don't have real-player numbers yet.
+The first house ghost was way too strong. It thought for about 1 second per move with a 2-ply search, and simulated newcomers beat it only 0 to 15% of the time. The first volley could also land at 2.6 seconds, before you knew where to tap. So I made the ghost hold its fire for the first 8 seconds, spaced early volleys at least a cooldown apart, warned about the first one a countdown early, and slowed the ghost to about 5 seconds per move with some deliberately second-best moves. In simulation a casual player (about 1.2 seconds per move) now wins about 57% of the time, and a beginner who misplays about 40%. I don't have real-player numbers yet.
+
+Fun was the third problem. My own sims showed tapping fast beat planning chains, boulders almost never landed, and the biggest moment of a run was the hinted opening chain at 3 seconds. So from Dec 9 the rules changed: chain steps smash boulders instead of single crests, and the Last Stand gives the run a real ending. Chain builders now lead greedy tappers by about 11% instead of 7%, about 2.6 boulders land per game instead of 1.6, and beginners get knocked out no more often than before (24%). The rules are versioned by day, so Dec 7 and 8 kept the old rules and their stored runs still validate.
 
 Trusting the client was the other hard part. The server doesn't replay taps, it checks that a submitted timeline is possible: the rules version matches, times and scores never go backwards, events aren't too close together, and chain and score stay under what the rules allow. A full replay is still on my list.
 
 ### Accomplishments
 
-The full ghost duel works end to end. On my test subreddit a server self-test passes 10 of 10 checks, including the stickied comment, the flair and the Redis compare-and-set, and all 55 unit tests pass.
+The full ghost duel works end to end. On my test subreddit a server self-test passes 11 of 11 checks, including the stickied comment, the flair, the Redis compare-and-set and the Hall of Kings write, and all 71 unit tests pass.
+
+I built all of it during the hackathon: the first commit was Dec 5, 2026. It isn't a port of an existing game.
 
 ### What I learned
 

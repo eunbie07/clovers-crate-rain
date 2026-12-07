@@ -11,9 +11,10 @@ I built it on Devvit Web for the Reddit Game of the Day Hackathon. Day 1 was Dec
 3. Three or more matching crests that touch (up, down, left, right) pop. Whatever sits above falls, and if that makes a new match, it chains.
 4. Pop again within 2 seconds of your last pop and you build a speed combo, up to 4 stacks.
 5. A new row rises from the bottom every 7 seconds. Overflow the board and you're knocked out.
-6. When the ghost makes a chain of 2 or more, boulders queue above your board with a 3-second countdown. Each crest you pop in that window smashes one queued boulder. Whatever is left drops on you.
+6. When the ghost makes a chain of 2 or more, boulders queue above your board with a 3-second countdown. Each step of a chain you make in that window smashes more of them: 1, then 2, then 3. Whatever is left drops on you. (Dec 7 and 8 ran an earlier rule where each popped crest smashed one.)
 7. The ghost doesn't fire for the first 8 seconds.
-8. At 45 seconds the higher score wins. Ties go to the champion.
+8. The last 10 seconds are the Last Stand: every pop scores x1.5, for you and the ghost alike.
+9. At 45 seconds the higher score wins. Ties go to the champion.
 
 Crests differ in shape as well as color, so you can play without telling the colors apart.
 
