@@ -81,27 +81,27 @@ void test('shareText names the opponent and covers wins and losses', () => {
   const base = { dayIndex: D, endT: 45_000 };
   assert.equal(
     shareText({ ...base, score: 2340, maxChain: 5, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1063 } }),
-    "🏰 Day 12 · 2,340 pts · best chain 5 · beat Old Garran's 1,063 and took the throne"
+    "Day 12: 2,340 pts, best chain 5. beat Old Garran's 1,063 and took the throne"
   );
   assert.equal(
     shareText({ ...base, score: 870, maxChain: 2, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
-    "🏰 Day 12 · 870 pts · best chain 2 · fell to Alice's 1,412"
+    "Day 12: 870 pts, best chain 2. fell to Alice's 1,412"
   );
   assert.equal(
     shareText({ ...base, score: 1500, maxChain: 3, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
-    "🏰 Day 12 · 1,500 pts · best chain 3 · beat Alice's 1,412 but the throne had moved on"
+    "Day 12: 1,500 pts, best chain 3. beat Alice's 1,412 but the throne had moved on"
   );
   const lost = shareText({ dayIndex: D, endT: 36_200, score: 300, maxChain: 1, result: 'lost', opponent: { name: 'Bob', score: 900 } });
-  assert.equal(lost, "🏰 Day 12 · 300 pts · best chain 1 · walls breached at 36s against Bob's 900. Rematch tomorrow");
-  assert.equal(emojiCount(lost), 1);
+  assert.equal(lost, "Day 12: 300 pts, best chain 1. walls breached at 36s against Bob's 900. Rematch tomorrow");
+  assert.equal(emojiCount(lost), 0);
   assert.doesNotMatch(lost, /u\//);
 });
 
-void test('shareText appends the goal mark only when the goal was met', () => {
+void test('shareText appends Goal met only when the goal was met', () => {
   const base = { dayIndex: D, endT: 45_000, score: 870, maxChain: 2, result: 'defended' as const, opponent: { name: 'Alice', score: 1412 } };
-  assert.equal(shareText({ ...base, goalMet: true }), "🏰 Day 12 · 870 pts · best chain 2 · fell to Alice's 1,412 · goal ✓");
-  assert.doesNotMatch(shareText({ ...base, goalMet: false }), /goal/);
-  assert.doesNotMatch(shareText(base), /goal/);
+  assert.equal(shareText({ ...base, goalMet: true }), "Day 12: 870 pts, best chain 2. fell to Alice's 1,412 Goal met.");
+  assert.doesNotMatch(shareText({ ...base, goalMet: false }), /goal met/i);
+  assert.doesNotMatch(shareText(base), /goal met/i);
 });
 
 void test('dethroneText: plain names, Old Garran label, formatted scores', () => {
@@ -150,7 +150,7 @@ void test('siegeLogText adds a twist prompt and recap with at most one emoji', (
     twist: { name: 'Heavy Boulders', blurb: 'Each volley throws one more boulder at you.' },
     recap: 'Yesterday Alice held the throne with 1,412 after 37 sieges.',
   });
-  assert.match(t, /Today is Heavy Boulders: Each volley throws one more boulder at you\. If you figured out/);
+  assert.match(t, /Today is Heavy Boulders: Each volley throws one more boulder at you\. Tell us your best way/);
   assert.match(t, /Yesterday Alice/);
   assert.doesNotMatch(t, /—|How are you handling it/);
   assert.ok(emojiCount(t) <= 1);

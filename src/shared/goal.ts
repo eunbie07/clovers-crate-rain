@@ -15,7 +15,7 @@ export const GOALS: readonly DailyGoal[] = [
   { id: 'combo130', text: 'Hit a ×1.30 combo or more' },
 ];
 
-/** Same anchor as the twist rotation (Day #1 = 2026-12-07). */
+/** Same anchor as the twist rotation (Day 1 = 2026-12-07). */
 const GOAL_LAUNCH_DAY_INDEX = Math.floor(Date.UTC(2026, 11, 7) / 86_400_000);
 
 /**

@@ -15,7 +15,7 @@ startButton?.addEventListener('click', (e) => {
 const today = Math.floor(Date.now() / 86_400_000);
 if (twistEl) {
   const info = TWIST_INFO[twistForDay(today).id];
-  twistEl.textContent = `Day #${dayNumber(today)} · ${info.name}`;
+  twistEl.textContent = `Day ${dayNumber(today)} · ${info.name}`;
 }
 
 /**

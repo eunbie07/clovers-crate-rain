@@ -2,7 +2,7 @@
 
 A daily chain puzzle that lives inside a Reddit post. Whoever holds the throne is a ghost you play against, and every chain they made comes at you as boulders. Beat their score in 45 seconds and your run becomes the ghost the next person fights.
 
-I built it for Reddit's Game of the Day Hackathon on Devvit Web. It launched on Dec 7, 2026 (Day #1) on my test subreddit. The app is uploaded but not published.
+I built it for Reddit's Game of the Day Hackathon on Devvit Web. It launched on Dec 7, 2026 (Day 1) on my test subreddit. The app is uploaded but not published.
 
 ## How to play
 
@@ -26,10 +26,10 @@ Crests differ in shape as well as color, so you don't need to tell colors apart.
   | Twist | What changes |
   |---|---|
   | Classic Siege | Nothing |
-  | Rush | A row rises every 6 s instead of 7 |
-  | Calm Banners | 3 crest types instead of 4 |
+  | Sappers | A row rises every 6 s instead of 7 |
+  | Three Banners | 3 crest types instead of 4 |
   | Heavy Boulders | Each volley has one extra boulder |
-  | Deep Start | You start with 4 rows instead of 3 |
+  | Rubble Morning | You start with 4 rows instead of 3 |
 
 - A small optional goal each day ("Make a 4-chain", "Smash 6 boulders", and so on). It gives no reward. It's there so a loss still has something to aim at.
 - 3 sieges per day. Offline practice is unlimited and records nothing.

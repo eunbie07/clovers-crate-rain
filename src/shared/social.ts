@@ -5,7 +5,7 @@ import { HOUSE_LABEL, HOUSE_NAME, type SubmitResult } from './api.ts';
 
 const DAY_MS = 86_400_000;
 
-/** UTC day index of launch day = "Day #1". */
+/** UTC day index of launch day = "Day 1". */
 export const LAUNCH_DAY_INDEX = Math.floor(Date.UTC(2026, 11, 7) / DAY_MS);
 
 export const dayNumber = (dayIndex: number): number => Math.max(1, dayIndex - LAUNCH_DAY_INDEX + 1);
@@ -67,7 +67,7 @@ export type ShareInput = {
   opponent: { name: string; score: number };
   /** Game end time in ms ("walls breached at 36s"). */
   endT: number;
-  /** Today's side goal was met and the server proved it from the timeline (appends "· goal ✓"). */
+  /** Today's side goal was met and the server proved it from the timeline (appends " Goal met."). */
   goalMet?: boolean;
 };
 
@@ -81,7 +81,7 @@ const outcome = (o: ShareInput): string => {
 
 /** Spoiler-free one-liner a player can reply to the Siege Log with (wins and losses). */
 export const shareText = (o: ShareInput): string =>
-  `🏰 Day ${dayNumber(o.dayIndex)} · ${fmt(o.score)} pts · best chain ${o.maxChain} · ${outcome(o)}${o.goalMet ? ' · goal ✓' : ''}`;
+  `Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} pts, best chain ${o.maxChain}. ${outcome(o)}${o.goalMet ? ' Goal met.' : ''}`;
 
 /** App reply under the Siege Log when the throne changes hands. */
 export const dethroneText = (o: {
@@ -116,7 +116,7 @@ export const recapText = (s: DaySummary): string =>
 
 /** End-of-day finale reply under that day's Siege Log. */
 export const finaleText = (dayIndex: number, s: DaySummary): string =>
-  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} New siege at 00:00 UTC.`;
+  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} New siege at 00:05 UTC.`;
 
 /** Reddit's post title limit. */
 export const MAX_TITLE = 300;
@@ -141,7 +141,7 @@ export const siegeLogText = (
   const parts = [`Siege Log, day ${dayNumber(dayIndex)}. Hit Share after a run and your result lands here.`];
   if (extra?.twist) {
     parts.push(
-      `Today is ${extra.twist.name}: ${extra.twist.blurb} If you figured out how to keep the right column down, tell people.`
+      `Today is ${extra.twist.name}: ${extra.twist.blurb} Tell us your best way to handle the right column.`
     );
   }
   if (extra?.recap) parts.push(extra.recap);

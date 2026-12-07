@@ -52,7 +52,7 @@ export type TodayResponse = {
   house: Timeline | null;
   playsLeft: number;
   username: string | null;
-  /** Launch-relative day number ("Day #N"). */
+  /** Launch-relative day number ("Day N"). */
   dayNumber: number;
   /** Sieges finished today across everyone. */
   total: number;

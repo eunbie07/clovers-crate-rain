@@ -573,15 +573,14 @@ const boot = async (): Promise<void> => {
     const info = TWIST_INFO[today.twistId];
     el('twist-name').textContent = info.name;
     el('twist-blurb').textContent = info.blurb;
-    el('start-day').textContent = `Day #${today.dayNumber}`;
+    el('start-day').textContent = `Day ${today.dayNumber}`;
     showStartInfo(today);
     todayHouse = today.houseScore;
     playsLeft = today.playsLeft;
     subscribed = today.subscribed;
     el('practice').classList.toggle('hidden', today.online);
-    // Desktop side column: offline there is no log, so say so instead of leaving the column blank.
-    if (!today.online)
-      renderBoard('side-board', 'side', { type: 'log', day: '', log: [], leaderboard: [] }, "You're offline, so there's no Throne Log. Practice runs aren't recorded.");
+    // Desktop side column: offline there is no log, so collapse the empty panel.
+    if (!today.online) renderBoard('side-board', 'side', { type: 'log', day: '', log: [], leaderboard: [] });
     setText('start-msg', today.online && playsLeft <= 0 ? NO_PLAYS_MSG : null);
     if (today.online) {
       const startLog = el('start-log');
