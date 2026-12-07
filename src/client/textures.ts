@@ -27,6 +27,25 @@ export const SPARK_KEY = 'spark';
 export const SHARD_KEY = 'shard';
 export const DANGER_KEY = 'danger-glow';
 export const CRACK_KEY = 'crack';
+/** Rival siege camp: trebuchet frame, its throwing arm (rotates on the pivot) and the tent with banner. */
+export const ENGINE_KEY = 'engine';
+export const ARM_KEY = 'engine-arm';
+export const CAMP_KEY = 'camp';
+/** Engine texture size and where the arm pivots on it (texture px). */
+export const ENGINE_W = 160;
+export const ENGINE_H = 150;
+export const ENGINE_PIVOT = { x: 84, y: 34 };
+/** Arm texture: pivot point and the long end's reach from it (texture px). */
+export const ARM_W = 200;
+export const ARM_H = 72;
+export const ARM_PIVOT = { x: 56, y: 16 };
+export const ARM_REACH = 120;
+export const CAMP_W = 140;
+export const CAMP_H = 110;
+/** Landing mark painted on a column a queued boulder will hit. */
+export const TARGET_KEY = 'target';
+/** Swallowtail cloth, drawn white so it can be tinted (battle cries, the volley banner). */
+export const BANNER_KEY = 'banner';
 
 export const PALETTE = {
   parchment: 0xefe0bd,
@@ -40,6 +59,14 @@ export const PALETTE = {
   mortar: 0x26221f,
   gold: 0xe5b22a,
   danger: 0xb3261e,
+  /** Open air over the wall: washed parchment, a touch cooler than the sheet. */
+  sky: 0xe4dfc8,
+  /** Far ridge under the rival camp. */
+  ridge: 0xcdbf98,
+  /** Masonry behind the stacked crests (warm stone, dark enough for every crest to pop). */
+  masonry: 0x6a5b49,
+  masonryLight: 0x8d7b62,
+  timber: 0x8a6238,
 };
 
 /** Crest field colours by tile type id; the charge on each is in charges.ts (tower, boar, keys, oak). */
@@ -181,7 +208,255 @@ const canvasTexture = (
   tex.refresh();
 };
 
+/** Inked timber: flat fill under a heavy ink outline. */
+const timber = (g: CanvasRenderingContext2D, path: Path2D, fill = '#8a6238'): void => {
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  g.strokeStyle = INK;
+  g.lineWidth = 7;
+  g.stroke(path);
+  g.fillStyle = fill;
+  g.fill(path);
+};
+
+const rect = (x: number, y: number, w: number, h: number): Path2D => {
+  const p = new Path2D();
+  p.rect(x, y, w, h);
+  return p;
+};
+
+const beam = (x0: number, y0: number, x1: number, y1: number, w: number): Path2D => {
+  const a = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2;
+  const dx = (Math.cos(a) * w) / 2;
+  const dy = (Math.sin(a) * w) / 2;
+  const p = new Path2D();
+  p.moveTo(x0 + dx, y0 + dy);
+  p.lineTo(x1 + dx, y1 + dy);
+  p.lineTo(x1 - dx, y1 - dy);
+  p.lineTo(x0 - dx, y0 - dy);
+  p.closePath();
+  return p;
+};
+
+/** Trebuchet frame (faces left): base on wheels, A-frame up to the pivot. */
+const drawEngine = (g: CanvasRenderingContext2D): void => {
+  const { x: px, y: py } = ENGINE_PIVOT;
+  timber(g, beam(46, 124, px, py, 12));
+  timber(g, beam(124, 124, px, py, 12));
+  timber(g, beam(60, 92, 112, 92, 9));
+  timber(g, rect(12, 118, 136, 14));
+  g.strokeStyle = INK;
+  g.lineWidth = 2.5;
+  // Grain strokes on the base beam.
+  g.beginPath();
+  g.moveTo(22, 125);
+  g.lineTo(60, 125);
+  g.moveTo(92, 126);
+  g.lineTo(136, 126);
+  g.stroke();
+  for (const wx of [34, 126]) {
+    g.lineWidth = 6;
+    g.beginPath();
+    g.arc(wx, 136, 11, 0, Math.PI * 2);
+    g.fillStyle = '#6b4a2a';
+    g.fill();
+    g.stroke();
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(wx - 8, 136);
+    g.lineTo(wx + 8, 136);
+    g.moveTo(wx, 128);
+    g.lineTo(wx, 144);
+    g.stroke();
+  }
+  g.beginPath();
+  g.arc(px, py, 7, 0, Math.PI * 2);
+  g.fillStyle = BONE;
+  g.fill();
+  g.lineWidth = 4;
+  g.stroke();
+};
+
+/** Throwing arm: counterweight box on the short (left) end, sling and pouch on the long end. */
+const drawArm = (g: CanvasRenderingContext2D): void => {
+  const { x: px, y: py } = ARM_PIVOT;
+  const tip = px + ARM_REACH;
+  g.strokeStyle = INK;
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(tip, py);
+  g.quadraticCurveTo(tip + 6, py + 20, tip - 4, py + 34);
+  g.stroke();
+  g.beginPath();
+  g.ellipse(tip - 4, py + 38, 9, 6, 0, 0, Math.PI * 2);
+  g.fillStyle = '#6b4a2a';
+  g.fill();
+  g.lineWidth = 3.5;
+  g.stroke();
+  timber(g, beam(14, py, tip, py, 9));
+  // Counterweight: rope then an iron-banded box.
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(26, py);
+  g.lineTo(26, py + 14);
+  g.stroke();
+  timber(g, rect(10, py + 14, 34, 34), '#5d5750');
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(10, py + 26);
+  g.lineTo(44, py + 26);
+  g.moveTo(10, py + 38);
+  g.lineTo(44, py + 38);
+  g.stroke();
+  g.beginPath();
+  g.arc(px, py, 5, 0, Math.PI * 2);
+  g.fillStyle = BONE;
+  g.fill();
+  g.stroke();
+};
+
+/** Rival pavilion (red and bone stripes) beside a tall swallowtail banner. */
+const drawCamp = (g: CanvasRenderingContext2D): void => {
+  g.lineJoin = 'round';
+  g.lineCap = 'round';
+  // Banner pole and flag.
+  timber(g, rect(108, 6, 7, 102));
+  const flag = new Path2D();
+  flag.moveTo(115, 10);
+  flag.lineTo(138, 14);
+  flag.lineTo(128, 28);
+  flag.lineTo(138, 42);
+  flag.lineTo(115, 40);
+  flag.closePath();
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.stroke(flag);
+  g.fillStyle = '#c23a2f';
+  g.fill(flag);
+  g.lineWidth = 3;
+  g.strokeStyle = BONE;
+  g.beginPath();
+  g.moveTo(118, 18);
+  g.lineTo(126, 25);
+  g.lineTo(118, 32);
+  g.stroke();
+  // Pavilion: cone roof over a drum wall, alternating stripes.
+  const wall = new Path2D();
+  wall.moveTo(8, 106);
+  wall.lineTo(14, 64);
+  wall.lineTo(86, 64);
+  wall.lineTo(92, 106);
+  wall.closePath();
+  const roof = new Path2D();
+  roof.moveTo(50, 22);
+  roof.lineTo(94, 66);
+  roof.lineTo(6, 66);
+  roof.closePath();
+  g.strokeStyle = INK;
+  g.lineWidth = 7;
+  g.stroke(wall);
+  g.stroke(roof);
+  g.fillStyle = BONE;
+  g.fill(wall);
+  g.fill(roof);
+  g.save();
+  g.clip(wall);
+  g.fillStyle = '#c23a2f';
+  for (let x = 8; x < 92; x += 24) g.fillRect(x, 60, 12, 50);
+  g.restore();
+  g.save();
+  g.clip(roof);
+  g.fillStyle = '#c23a2f';
+  for (let i = 0; i < 4; i++) {
+    const p = new Path2D();
+    p.moveTo(50, 22);
+    p.lineTo(6 + i * 24, 66);
+    p.lineTo(18 + i * 24, 66);
+    p.closePath();
+    g.fill(p);
+  }
+  g.restore();
+  g.lineWidth = 3.5;
+  g.stroke(wall);
+  g.stroke(roof);
+  // Door flap and the finial pennant.
+  g.fillStyle = INK;
+  const door = new Path2D();
+  door.moveTo(44, 106);
+  door.lineTo(50, 78);
+  door.lineTo(56, 106);
+  door.closePath();
+  g.fill(door);
+  g.lineWidth = 3;
+  g.beginPath();
+  g.moveTo(50, 22);
+  g.lineTo(50, 8);
+  g.stroke();
+  g.fillStyle = '#c23a2f';
+  const pen = new Path2D();
+  pen.moveTo(50, 8);
+  pen.lineTo(64, 12);
+  pen.lineTo(50, 16);
+  pen.closePath();
+  g.fill(pen);
+  g.stroke(pen);
+};
+
+/** Where a queued boulder will land: a red-inked ring with a cross. */
+const drawTarget = (g: CanvasRenderingContext2D): void => {
+  g.lineCap = 'round';
+  const ring = (w: number, color: string): void => {
+    g.strokeStyle = color;
+    g.lineWidth = w;
+    g.beginPath();
+    g.arc(32, 32, 22, 0, Math.PI * 2);
+    g.moveTo(18, 18);
+    g.lineTo(46, 46);
+    g.moveTo(46, 18);
+    g.lineTo(18, 46);
+    g.stroke();
+  };
+  ring(10, INK);
+  ring(5, '#d9372b');
+};
+
+/** Cloth banner with a swallowtail at each end, drawn white for tinting. */
+const drawBanner = (g: CanvasRenderingContext2D): void => {
+  const cloth = new Path2D();
+  cloth.moveTo(4, 6);
+  cloth.lineTo(252, 6);
+  cloth.lineTo(232, 32);
+  cloth.lineTo(252, 58);
+  cloth.lineTo(4, 58);
+  cloth.lineTo(24, 32);
+  cloth.closePath();
+  g.lineJoin = 'round';
+  g.strokeStyle = INK;
+  g.lineWidth = 6;
+  g.stroke(cloth);
+  g.fillStyle = '#ffffff';
+  g.fill(cloth);
+  // Hems and two folds, lightly inked.
+  g.strokeStyle = 'rgba(43,26,15,0.35)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(30, 12);
+  g.lineTo(226, 12);
+  g.moveTo(30, 52);
+  g.lineTo(226, 52);
+  g.moveTo(88, 8);
+  g.lineTo(84, 56);
+  g.moveTo(170, 8);
+  g.lineTo(174, 56);
+  g.stroke();
+};
+
 export const createTextures = (scene: Phaser.Scene): void => {
+  canvasTexture(scene, ENGINE_KEY, ENGINE_W, ENGINE_H, drawEngine);
+  canvasTexture(scene, ARM_KEY, ARM_W, ARM_H, drawArm);
+  canvasTexture(scene, CAMP_KEY, CAMP_W, CAMP_H, drawCamp);
+  canvasTexture(scene, TARGET_KEY, 64, 64, drawTarget);
+  canvasTexture(scene, BANNER_KEY, 256, 64, drawBanner);
   CRESTS.forEach((_, i) => {
     for (let v = 0; v < TILE_VARIANTS; v++)
       canvasTexture(scene, gemKey(i, v), TEX, TEX, (g) =>
