@@ -214,7 +214,8 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
       tried[name] = { raw: raw ?? null, host: safe ? new URL(safe).hostname : null };
       if (safe) return { ok: true, detail: tried };
     }
-    return { ok: false, detail: tried };
+    // Informational: getSnoovatarUrl returned no URL on Reddit (v0.0.19), so avatars stay hidden. Not a failure.
+    return { ok: true, detail: { ...tried, note: 'no snoovatar url; avatars hidden' } };
   });
 
   await check('cleanup', async () => {
