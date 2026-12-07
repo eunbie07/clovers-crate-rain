@@ -27,6 +27,7 @@ import {
 } from './scenes/Play';
 import {
   CREATOR,
+  HOUSE_LABEL,
   HOUSE_NAME,
   type LogResponse,
   type SubmitResponse,
@@ -34,7 +35,7 @@ import {
 import { formatCountdown, msUntilNextUtcDay } from '../shared/social';
 import { dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
-const NO_PLAYS_MSG = 'No sieges left today — come back tomorrow';
+const NO_PLAYS_MSG = 'No sieges left today. Come back tomorrow.';
 
 const el = (id: string): HTMLElement => {
   const e = document.getElementById(id);
@@ -56,15 +57,16 @@ const setText = (id: string, text: string | null): void => {
 };
 
 const displayName = (name: string): string =>
-  name === HOUSE_NAME ? name : `u/${name}`;
+  name === HOUSE_NAME ? HOUSE_LABEL : `u/${name}`;
 
 const streakText = (n: number): string => (n > 0 ? `🔥 ${n}` : '0');
 
 /**
  * Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names
- * are user data) and shows its `wrapId` disclosure when there is anything to show.
+ * are user data) and shows its `wrapId` disclosure when there is anything to show. With `empty`,
+ * a board with no entries shows that line instead of hiding (the desktop side column).
  */
-const renderBoard = (id: string, wrapId: string, data: LogResponse): void => {
+const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: string): void => {
   const box = el(id);
   box.replaceChildren();
   const section = (title: string, tag: 'ul' | 'ol', lines: string[]) => {
@@ -86,14 +88,22 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse): void => {
       .slice(0, 5)
       .map(
         (e) =>
-          `👑 ${displayName(e.user)} dethroned ${displayName(e.prev)} — ${e.score}`
+          `👑 ${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score}`
       )
   );
   section(
     "Today's best",
     'ol',
-    data.leaderboard.map((e) => `${displayName(e.username)} — ${e.score}`)
+    data.leaderboard.map((e) => `${displayName(e.username)} · ${e.score}`)
   );
+  if (empty && box.childElementCount === 0) {
+    const h = document.createElement('h2');
+    h.textContent = 'Throne Log';
+    const p = document.createElement('p');
+    p.className = 'empty';
+    p.textContent = empty;
+    box.append(h, p);
+  }
   el(wrapId).classList.toggle('hidden', box.childElementCount === 0);
 };
 
@@ -102,7 +112,7 @@ const showBoard = async (id: string, wrapId: string): Promise<void> => {
   if (!r.ok || r.data.type !== 'log') return;
   renderBoard(id, wrapId, r.data);
   // Desktop side column (CSS shows it only on wide screens).
-  renderBoard('side-board', 'side', r.data);
+  renderBoard('side-board', 'side', r.data, `Nobody has taken the throne today. ${HOUSE_LABEL} is still on it.`);
 };
 
 /** Shows or hides a stats cell (unknown values are hidden, never shown as a dash). */
@@ -132,7 +142,9 @@ const progressLine = (p: Progress): string | null => {
     const pct = Math.max(1, Math.ceil((p.rank / p.players) * 100));
     if (pct <= 50) return `Top ${pct}% today`;
   }
-  if (p.champ && p.score <= p.champ.score) return `${pts(p.champ.score - p.score + 1)} short of ${p.champ.name}`;
+  if (p.champ && p.score === 0) return `Beat ${p.champ.name}'s ${p.champ.score.toLocaleString('en-US')} to take the throne`;
+  if (p.champ && p.score === p.champ.score) return `Tied ${p.champ.name}. One more point takes it.`;
+  if (p.champ && p.score < p.champ.score) return `${pts(p.champ.score - p.score)} behind ${p.champ.name}`;
   return null;
 };
 
@@ -146,7 +158,7 @@ let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: b
 const renderEarned = (p: Progress, lost: boolean): void => {
   if (!shown) return;
   const items = [`Goal ${shown.goalOk ? '✓' : '✗'} ${shown.goal.text}`];
-  if (beatHouse(p)) items.push('Beat the House ✓');
+  if (beatHouse(p)) items.push(`Beat ${HOUSE_LABEL} ✓`);
   if (lost && shown.r.maxChain >= 2) items.push(`Best chain ${shown.r.maxChain}`);
   const list = el('result-earned');
   list.replaceChildren(
@@ -163,7 +175,7 @@ const renderEarned = (p: Progress, lost: boolean): void => {
 };
 
 const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoal): void => {
-  const houseScore = r.ghostName === HOUSE_NAME ? r.ghostScore : knownHouse;
+  const houseScore = r.ghostName === HOUSE_LABEL ? r.ghostScore : knownHouse;
   const goalOk = goalMet(goal, {
     score: r.score,
     maxChain: r.maxChain,
@@ -254,9 +266,7 @@ const showStartInfo = (today: Today): void => {
       ? `Yesterday: ${displayName(today.yesterday.username)} held the throne with ${today.yesterday.score.toLocaleString('en-US')}`
       : null
   );
-  el('credit').textContent = today.online
-    ? `by u/${CREATOR}\nA new siege every day at 00:00 UTC`
-    : `by u/${CREATOR}\nOffline practice`;
+  el('credit').textContent = `by u/${CREATOR} · launched Dec 7, 2026`;
 };
 
 /**
@@ -445,7 +455,7 @@ const boot = async (): Promise<void> => {
     sharedRunId = null;
     const opp: RunOpponent = {
       ghost: r.data.opponent,
-      ghostName: r.data.opponentName,
+      ghostName: r.data.opponentName === HOUSE_NAME ? HOUSE_LABEL : r.data.opponentName,
     };
     el(overlay).classList.add('hidden');
     btn.disabled = false;
@@ -487,7 +497,7 @@ const boot = async (): Promise<void> => {
     } else if (!r.ok && r.error?.code === 'conflict') {
       // An earlier attempt is still being recorded (a finished one replays its result with 200):
       // keep the run so Retry fetches the real outcome.
-      setText('result-msg', 'Still recording your siege — tap Retry in a moment.');
+      setText('result-msg', 'Still recording your siege. Tap Retry in a moment.');
       retryBtn.classList.remove('hidden');
     } else if (
       !r.ok &&
@@ -523,7 +533,7 @@ const boot = async (): Promise<void> => {
       autoPauses++;
       setText(
         'pause-sub',
-        `The clock is stopped. Auto-pause ${autoPauses} of ${MAX_AUTO_PAUSES} this run${autoPauses === MAX_AUTO_PAUSES ? ' — the last one' : ''}.`
+        `The clock is stopped. Auto-pause ${autoPauses} of ${MAX_AUTO_PAUSES} this run${autoPauses === MAX_AUTO_PAUSES ? '. That was the last one' : ''}.`
       );
     }
     window.clearInterval(countTimer);
@@ -569,6 +579,9 @@ const boot = async (): Promise<void> => {
     playsLeft = today.playsLeft;
     subscribed = today.subscribed;
     el('practice').classList.toggle('hidden', today.online);
+    // Desktop side column: offline there is no log, so say so instead of leaving the column blank.
+    if (!today.online)
+      renderBoard('side-board', 'side', { type: 'log', day: '', log: [], leaderboard: [] }, "You're offline, so there's no Throne Log. Practice runs aren't recorded.");
     setText('start-msg', today.online && playsLeft <= 0 ? NO_PLAYS_MSG : null);
     if (today.online) {
       const startLog = el('start-log');
@@ -588,7 +601,7 @@ const boot = async (): Promise<void> => {
     retryConnBtn.disabled = false;
     retryConnBtn.textContent = 'Retry connection';
     if (!next.online) {
-      setText('start-msg', 'Still offline. Practice away, or retry in a moment.');
+      setText('start-msg', 'Still offline. You can keep practicing and try again in a bit.');
       return;
     }
     // Only swap days from the idle start card, never under a practice run.

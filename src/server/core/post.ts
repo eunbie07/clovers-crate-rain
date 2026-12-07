@@ -70,7 +70,7 @@ export const readDaySummary = async (dayIndex: number): Promise<DaySummary | nul
 /** Evergreen post (always plays the current UTC day). */
 export const createPost = async () => {
   const post = await reddit.submitCustomPost({
-    title: 'Throne of Chains — daily castle siege',
+    title: 'Throne of Chains: a daily castle siege',
   });
   await createSiegeLog(post.id, null);
   return post;

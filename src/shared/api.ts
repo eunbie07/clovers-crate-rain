@@ -24,7 +24,9 @@ export type DecrementResponse = {
 
 
 export const MAX_PLAYS_PER_DAY = 3;
+/** Stored id of the house ghost (Redis data uses it, so it never changes). Shown as HOUSE_LABEL. */
 export const HOUSE_NAME = 'House Champion';
+export const HOUSE_LABEL = 'Old Garran';
 /** Reddit username credited on the start screen (without "u/"). Edit before upload. */
 export const CREATOR = 'Equivalent_Paint5450';
 

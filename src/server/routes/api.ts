@@ -310,7 +310,7 @@ api.post('/run/start', async (c) => {
       c,
       403,
       'no_plays',
-      'No sieges left today — come back tomorrow'
+      'No sieges left today. Come back tomorrow.'
     );
   }
 
@@ -433,7 +433,7 @@ api.post('/run/submit', async (c) => {
   const body = safeJson(raw);
   if (typeof body !== 'object' || body === null)
     return fail(c, 400, 'bad_request', 'Invalid JSON');
-  const { runId, timeline, goal } = body as Record<string, unknown>;
+  const { runId, timeline } = body as Record<string, unknown>;
   if (typeof runId !== 'string' || !/^[a-z0-9]{6,32}$/.test(runId))
     return fail(c, 400, 'bad_request', 'Bad runId');
 
@@ -481,8 +481,9 @@ api.post('/run/submit', async (c) => {
     const ko = tl.final.reason === 'KO';
     const result = took ? 'took_throne' : ko ? 'lost' : 'defended';
     const maxChain = tl.events.reduce((m, e) => Math.max(m, e.chain), 0);
-    // Side goal: proven from the timeline where possible, else the client's own (cosmetic) claim.
-    const goalMet = goalMetByTimeline(dailyGoal(d.index), tl) ?? goal === true;
+    // Side goal for the share line: only what the timeline proves (4-chain, 600 pts). The other
+    // goals are client-measured, so they get their ✓ on the result card only.
+    const goalMet = goalMetByTimeline(dailyGoal(d.index), tl) === true;
     // Flair + dethrone reply at most once per run, even across retries.
     if (took && (await redis.hSetNX(keys.run(runId), 'crowned', '1')) === 1) {
       await crownFlair(d, username);

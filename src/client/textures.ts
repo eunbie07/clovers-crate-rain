@@ -4,7 +4,12 @@
 import type * as Phaser from 'phaser';
 
 export const TEX = 128;
-export const gemKey = (color: number): string => `gem${color}`;
+/** Hand-inked variants per crest colour; a board tile picks one from its spawn position. */
+export const TILE_VARIANTS = 4;
+export const gemKey = (color: number, variant = 0): string => (variant > 0 ? `gem${color}-${variant}` : `gem${color}`);
+/** Deterministic variant for a tile spawned at (x, y). */
+export const tileVariant = (x: number, y: number): number =>
+  (((Math.round(x) * 73856093) ^ (Math.round(y) * 19349663)) >>> 0) % TILE_VARIANTS;
 export const STONE_KEY = 'stone';
 export const SPARK_KEY = 'spark';
 export const SHARD_KEY = 'shard';
@@ -137,23 +142,83 @@ const drawGem = (g: CanvasRenderingContext2D, c: Crest): void => {
 
 const ICONS = [drawShield, drawSword, drawCrown, drawGem];
 
+/** Small seeded PRNG (mulberry32) so every boot draws the same wobble. */
+const seeded = (seed: number): (() => number) => {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+
+/** Rounded rect traced by hand: the outline drifts up to `amp` px, smoothed through midpoints. */
+const wobblyRect = (
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  amp: number,
+  rand: () => number
+): void => {
+  const pts: [number, number][] = [];
+  const edge = (x0: number, y0: number, x1: number, y1: number) => {
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 14));
+    for (let i = 0; i < n; i++) pts.push([x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
+  };
+  const corner = (cx: number, cy: number, a0: number) => {
+    for (let i = 0; i < 3; i++) {
+      const a = a0 + (i * Math.PI) / 6;
+      pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]);
+    }
+  };
+  edge(x + r, y, x + w - r, y);
+  corner(x + w - r, y + r, -Math.PI / 2);
+  edge(x + w, y + r, x + w, y + h - r);
+  corner(x + w - r, y + h - r, 0);
+  edge(x + w - r, y + h, x + r, y + h);
+  corner(x + r, y + h - r, Math.PI / 2);
+  edge(x, y + h - r, x, y + r);
+  corner(x + r, y + r, Math.PI);
+  const j = pts.map(([px, py]): [number, number] => [px + (rand() * 2 - 1) * amp, py + (rand() * 2 - 1) * amp]);
+  const mid = (i: number): [number, number] => {
+    const p = j[i % j.length] ?? [0, 0];
+    const q = j[(i + 1) % j.length] ?? [0, 0];
+    return [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+  };
+  g.beginPath();
+  g.moveTo(...mid(0));
+  for (let i = 1; i <= j.length; i++) {
+    const p = j[i % j.length] ?? [0, 0];
+    g.quadraticCurveTo(p[0], p[1], ...mid(i));
+  }
+  g.closePath();
+};
+
 const drawCrestTile = (
   g: CanvasRenderingContext2D,
   c: Crest,
-  icon: (g: CanvasRenderingContext2D, c: Crest) => void
+  icon: (g: CanvasRenderingContext2D, c: Crest) => void,
+  seed: number
 ) => {
-  // Enamelled stone tile with a bevel.
-  roundRect(g, 4, 4, TEX - 8, TEX - 8, 20);
+  // Flat enamel on a darker stone lip; edges and charge are slightly off, like a hand-inked tile.
+  const rand = seeded(seed);
+  wobblyRect(g, 4, 4, TEX - 8, TEX - 8, 20, 2.5, rand);
   g.fillStyle = c.dark;
   g.fill();
-  roundRect(g, 10, 8, TEX - 20, TEX - 22, 16);
-  const grad = g.createLinearGradient(0, 8, 0, TEX - 14);
-  grad.addColorStop(0, c.light);
-  grad.addColorStop(0.45, c.base);
-  grad.addColorStop(1, c.base);
-  g.fillStyle = grad;
+  wobblyRect(g, 10, 8, TEX - 20, TEX - 22, 16, 2, rand);
+  g.fillStyle = c.base;
   g.fill();
+  g.save();
+  g.translate(64 + (rand() * 2 - 1) * 2, 64 + (rand() * 2 - 1) * 2);
+  g.rotate((rand() * 2 - 1) * 0.04);
+  g.translate(-64, -64);
   icon(g, c);
+  g.restore();
 };
 
 const drawStone = (g: CanvasRenderingContext2D): void => {
@@ -203,7 +268,9 @@ const canvasTexture = (
 export const createTextures = (scene: Phaser.Scene): void => {
   CRESTS.forEach((crest, i) => {
     const icon = ICONS[i];
-    if (icon) canvasTexture(scene, gemKey(i), TEX, TEX, (g) => drawCrestTile(g, crest, icon));
+    if (!icon) return;
+    for (let v = 0; v < TILE_VARIANTS; v++)
+      canvasTexture(scene, gemKey(i, v), TEX, TEX, (g) => drawCrestTile(g, crest, icon, i * 101 + v * 7919 + 1));
   });
   canvasTexture(scene, STONE_KEY, TEX, TEX, drawStone);
   canvasTexture(scene, SPARK_KEY, 24, 24, (g) => {

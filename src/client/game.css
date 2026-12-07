@@ -74,27 +74,26 @@ body {
   font-style: italic;
 }
 
+/* Today's twist on a swallow-tailed pennant. */
 .twist {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   margin: 0 auto 14px;
-  padding: 8px 10px;
-  border: 2px dashed #b89b62;
-  border-radius: 8px;
+  padding: 7px 26px 8px;
+  background: linear-gradient(#8e2219, #7a1d16);
+  color: #fff4dc;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
 }
 
 .twist strong {
   font-size: 18px;
-  color: #7a1d16;
+  color: #ffe08a;
 }
 
-/* Twist blurb stays on one line. */
 .twist .blurb {
   font-size: 14px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  font-style: italic;
 }
 
 .howto {
@@ -382,6 +381,14 @@ body {
   color: #5c4830;
 }
 
+.author {
+  margin: 2px 0 0;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.3;
+  color: #5c4830;
+}
+
 .actions {
   display: flex;
   flex-direction: column;
@@ -560,30 +567,47 @@ details.log .howto {
   font-weight: normal;
 }
 
-/* Desktop: Throne Log + top 10 in the empty column right of the play sheet. */
+/* Desktop: Throne Log + top 10 under the HUD, in the left column of the wide play sheet. */
 .side {
   display: none;
 }
 
 @media (min-width: 1000px) and (min-aspect-ratio: 4/3) {
+  /* One world unit of the wide layout (Play.ts layoutFor, wide): sheet is 1088 x 942 and fills the height. */
+  #app {
+    --u: calc(100vh / 942);
+  }
   .side:not(.hidden) {
     display: block;
     position: absolute;
-    top: 16px;
-    right: 16px;
+    top: calc(240 * var(--u));
+    left: calc(50vw - 526 * var(--u));
     z-index: 11;
-    /* Sheet is 540 x 920 world units scaled to the viewport height: keep clear of it. */
-    width: min(300px, calc(50vw - 29.4vh - 32px));
-    max-height: calc(100% - 32px);
+    width: calc(504 * var(--u));
+    max-height: calc(684 * var(--u));
     overflow-y: auto;
   }
   .side .board {
     margin: 0;
-    padding: 12px 14px;
-    border: 4px solid #5a5148;
-    border-radius: 12px;
+    padding: 12px 16px;
+    border: 3px solid #5a5148;
+    border-radius: 10px;
     background: #efe0bd;
+    font-size: 15px;
+  }
+  .side .board h2 {
     font-size: 14px;
+  }
+  .side .board .empty {
+    margin: 0 0 6px;
+    font-style: italic;
+    color: #5c4830;
+  }
+  /* Start / result cards sit over the board so the Throne Log stays readable beside them. */
+  #start,
+  #result {
+    justify-content: flex-start;
+    padding-left: calc(50vw + 270 * var(--u) - 190px);
   }
 }
 

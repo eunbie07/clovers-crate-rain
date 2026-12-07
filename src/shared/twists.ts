@@ -3,9 +3,9 @@
 import type { TwistId } from './engine/rules.ts';
 
 export const TWIST_INFO: Record<TwistId, { name: string; blurb: string }> = {
-  classic: { name: 'Classic Siege', blurb: 'The standard assault.' },
-  rush: { name: 'Rush', blurb: 'Walls rise every 6 seconds.' },
-  calm: { name: 'Calm Banners', blurb: 'Only three crests. Chains come easier.' },
-  heavy: { name: 'Heavy Boulders', blurb: 'Every volley hurls one extra boulder.' },
-  deepStart: { name: 'Deep Start', blurb: 'The courtyard starts four rows deep.' },
+  classic: { name: 'Classic Siege', blurb: 'No tricks today. Just the wall.' },
+  rush: { name: 'Sappers', blurb: 'Sappers push the wall up every 6 seconds.' },
+  calm: { name: 'Three Banners', blurb: 'Just three crests today. Chains come easy.' },
+  heavy: { name: 'Heavy Boulders', blurb: 'Each volley throws one more boulder at you.' },
+  deepStart: { name: 'Rubble Morning', blurb: 'The courtyard starts four rows deep.' },
 };

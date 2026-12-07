@@ -81,7 +81,7 @@ void test('shareText names the opponent and covers wins and losses', () => {
   const base = { dayIndex: D, endT: 45_000 };
   assert.equal(
     shareText({ ...base, score: 2340, maxChain: 5, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1063 } }),
-    "🏰 Day 12 · 2,340 pts · best chain 5 · beat the House's 1,063 and took the throne"
+    "🏰 Day 12 · 2,340 pts · best chain 5 · beat Old Garran's 1,063 and took the throne"
   );
   assert.equal(
     shareText({ ...base, score: 870, maxChain: 2, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
@@ -92,7 +92,7 @@ void test('shareText names the opponent and covers wins and losses', () => {
     "🏰 Day 12 · 1,500 pts · best chain 3 · beat Alice's 1,412 but the throne had moved on"
   );
   const lost = shareText({ dayIndex: D, endT: 36_200, score: 300, maxChain: 1, result: 'lost', opponent: { name: 'Bob', score: 900 } });
-  assert.equal(lost, "🏰 Day 12 · 300 pts · best chain 1 · walls breached at 36s vs Bob's 900 — rematch tomorrow");
+  assert.equal(lost, "🏰 Day 12 · 300 pts · best chain 1 · walls breached at 36s against Bob's 900. Rematch tomorrow");
   assert.equal(emojiCount(lost), 1);
   assert.doesNotMatch(lost, /u\//);
 });
@@ -104,13 +104,13 @@ void test('shareText appends the goal mark only when the goal was met', () => {
   assert.doesNotMatch(shareText(base), /goal/);
 });
 
-void test('dethroneText: plain names, House label, formatted scores', () => {
+void test('dethroneText: plain names, Old Garran label, formatted scores', () => {
   assert.equal(
     dethroneText({ user: 'Alice', prev: 'Bob', score: 1412, prevScore: 1063, maxChain: 4 }),
-    'Throne taken: Alice dethroned Bob — 1,412 vs 1,063 (best chain 4)'
+    'Alice took the throne from Bob, 1,412 to 1,063 (best chain 4).'
   );
   const house = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, prevScore: 1063, maxChain: 4 });
-  assert.match(house, /dethroned the House/);
+  assert.match(house, /from Old Garran,/);
   assert.doesNotMatch(house, /u\//);
 });
 
@@ -124,39 +124,41 @@ void test('shouldAnnounceDethrone: first 5 per day always, then at most one per 
 
 void test('recap / finale text', () => {
   const s = { champion: 'Alice', score: 1412, sieges: 37, top: ['Alice', 'Bob', 'Cara'] };
-  assert.equal(recapText(s), 'Yesterday: Alice held the throne with 1,412 — 37 sieges. Top: Alice, Bob, Cara.');
+  assert.equal(recapText(s), 'Yesterday Alice held the throne with 1,412 after 37 sieges. Top: Alice, Bob, Cara.');
   assert.equal(
     recapText({ champion: HOUSE_NAME, score: 1063, sieges: 1, top: [] }),
-    'Yesterday: the House held the throne with 1,063 — 1 siege.'
+    'Yesterday Old Garran held the throne with 1,063 after 1 siege.'
   );
-  assert.match(finaleText(D, s), /^Day 12 is over: Alice holds the throne with 1,412 after 37 sieges\. Top: Alice, Bob, Cara\./);
+  assert.match(finaleText(D, s), /^That's day 12\. Alice kept the throne with 1,412 after 37 sieges\. Top: Alice, Bob, Cara\./);
+  assert.doesNotMatch(finaleText(D, s), /—/);
 });
 
 void test('dailyTitle names yesterday\'s human champion and stays under the title limit', () => {
-  assert.equal(dailyTitle(D, 'Heavy Boulders', 'Alice'), 'Throne of Chains — Day 12: Heavy Boulders · defend or dethrone Alice');
-  assert.equal(dailyTitle(D, 'Heavy Boulders', HOUSE_NAME), 'Throne of Chains — Day 12: Heavy Boulders');
-  assert.equal(dailyTitle(D, 'Heavy Boulders', null), 'Throne of Chains — Day 12: Heavy Boulders');
+  assert.equal(dailyTitle(D, 'Heavy Boulders', 'Alice'), 'Throne of Chains, Day 12: Heavy Boulders (Alice is on the throne)');
+  assert.equal(dailyTitle(D, 'Heavy Boulders', HOUSE_NAME), 'Throne of Chains, Day 12: Heavy Boulders');
+  assert.equal(dailyTitle(D, 'Heavy Boulders', null), 'Throne of Chains, Day 12: Heavy Boulders');
   assert.ok(dailyTitle(D, 'Heavy Boulders', 'x'.repeat(400)).length <= MAX_TITLE);
 });
 
 void test('siegeLogText names the day for daily posts only', () => {
-  assert.match(siegeLogText(D), /Siege Log for Day 12/);
+  assert.match(siegeLogText(D), /Siege Log, day 12\./);
   assert.doesNotMatch(siegeLogText(null), /Day \d/);
 });
 
 void test('siegeLogText adds a twist prompt and recap with at most one emoji', () => {
   const t = siegeLogText(D, {
-    twist: { name: 'Heavy Boulders', blurb: 'Every volley hurls one extra stone.' },
-    recap: 'Yesterday: Alice held the throne with 1,412 — 37 sieges.',
+    twist: { name: 'Heavy Boulders', blurb: 'Each volley throws one more boulder at you.' },
+    recap: 'Yesterday Alice held the throne with 1,412 after 37 sieges.',
   });
-  assert.match(t, /Today's twist: Heavy Boulders — every volley hurls one extra stone\. How are you handling it\?/);
-  assert.match(t, /Yesterday: Alice/);
-  assert.equal(emojiCount(t), 1);
+  assert.match(t, /Today is Heavy Boulders: Each volley throws one more boulder at you\. If you figured out/);
+  assert.match(t, /Yesterday Alice/);
+  assert.doesNotMatch(t, /—|How are you handling it/);
+  assert.ok(emojiCount(t) <= 1);
 });
 
 void test('splash headline and latest line', () => {
   assert.equal(splashHeadline({ username: 'Alice', score: 1412 }), "Beat Alice's 1,412 in 45 seconds");
-  assert.equal(splashHeadline({ username: HOUSE_NAME, score: 1063 }), "Beat the House's 1,063 in 45 seconds");
+  assert.equal(splashHeadline({ username: HOUSE_NAME, score: 1063 }), "Beat Old Garran's 1,063 in 45 seconds");
   assert.equal(latestLine('Alice', 12 * 60_000 + 5_000), 'Latest: Alice took the throne 12m ago');
   assert.equal(agoText(-5), 'just now');
   assert.equal(agoText(3 * 3_600_000 + 1), '3h ago');

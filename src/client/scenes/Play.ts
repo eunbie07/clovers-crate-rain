@@ -20,6 +20,7 @@ import {
   createTextures,
   crestCss,
   gemKey,
+  tileVariant,
 } from '../textures';
 
 /** Logical world width; the height adapts to the viewport (see layoutFor). */
@@ -38,13 +39,16 @@ type Anchor = { x: number; y: number; ox: number; oy: number };
 /** Every position the HUD and board need; two shapes: side panel (short screens) or top strip (tall phones). */
 export type Layout = {
   tall: boolean;
-  /** Layout height in world units (width is always WORLD_W). */
+  /** Layout size in world units (w is WORLD_W except on the wide desktop layout). */
+  w: number;
   h: number;
   cell: number;
   boardX: number;
   boardTop: number;
   tugY: number;
   bandY: number;
+  /** Left/right edge of the INCOMING band. */
+  band: { x0: number; x1: number };
   panel: { x: number; y: number; w: number; h: number };
   nextLabel: Anchor;
   queue: { x: number; y: number; size: number }[];
@@ -59,35 +63,63 @@ export type Layout = {
   labelSize: number;
 };
 
+/** Desktop: HUD column left, a full-height board right, Throne Log under the HUD (see game.css). */
+export const WIDE_QUERY = '(min-width: 1000px) and (min-aspect-ratio: 4/3)';
+
 /** Picks the layout for a viewport aspect (height / width). */
-export const layoutFor = (aspect: number, cols: number, rows: number): Layout => {
+export const layoutFor = (aspect: number, cols: number, rows: number, wide = false): Layout => {
+  const a = (x: number, y: number, ox = 0, oy = 0): Anchor => ({ x, y, ox, oy });
+  /** NEXT / COMBO / BEST strip shared by the tall and wide layouts. */
+  const strip = {
+    panel: { x: 18, y: 148, w: WORLD_W - 36, h: 68 },
+    nextLabel: a(32, 182, 0, 0.5),
+    queue: [
+      { x: 116, y: 182, size: 54 },
+      { x: 168, y: 186, size: 38 },
+      { x: 205, y: 189, size: 30 },
+    ],
+    comboLabel: a(236, 152),
+    comboText: a(236, 176),
+    pips: { x: 324, y: 164 },
+    bar: { x: 312, y: 196, w: 60 },
+    bestLabel: a(392, 152),
+    bestText: a(392, 176),
+    dividers: [224, 382],
+  };
+  if (wide) {
+    // Board right of the HUD column; it takes ~89% of the sheet height (the sheet fills the viewport).
+    const cell = MAX_CELL;
+    const boardX = WORLD_W + 22;
+    const boardTop = 76;
+    return {
+      tall: true,
+      w: boardX + cols * cell + 22,
+      h: boardTop + rows * cell + 26,
+      cell,
+      boardX,
+      boardTop,
+      tugY: 104,
+      bandY: 28,
+      band: { x0: boardX - 10, x1: boardX + cols * cell + 10 },
+      ...strip,
+      labelSize: 18,
+    };
+  }
   const top = 290;
   const fit = Math.floor((WORLD_W * aspect - top - 26) / rows);
   const cell = Math.min(MAX_CELL, Math.floor((WORLD_W - 36) / cols), fit);
   if (cell >= TALL_MIN_CELL) {
-    const a = (x: number, y: number, ox = 0, oy = 0): Anchor => ({ x, y, ox, oy });
     return {
       tall: true,
+      w: WORLD_W,
       h: top + rows * cell + 26,
       cell,
       boardX: (WORLD_W - cols * cell) / 2,
       boardTop: top,
       tugY: 104,
       bandY: 242,
-      panel: { x: 18, y: 148, w: WORLD_W - 36, h: 68 },
-      nextLabel: a(32, 182, 0, 0.5),
-      queue: [
-        { x: 116, y: 182, size: 54 },
-        { x: 168, y: 186, size: 38 },
-        { x: 205, y: 189, size: 30 },
-      ],
-      comboLabel: a(236, 152),
-      comboText: a(236, 176),
-      pips: { x: 324, y: 164 },
-      bar: { x: 312, y: 196, w: 60 },
-      bestLabel: a(392, 152),
-      bestText: a(392, 176),
-      dividers: [224, 382],
+      band: { x0: 22, x1: WORLD_W - 22 },
+      ...strip,
       labelSize: 18,
     };
   }
@@ -97,6 +129,7 @@ export const layoutFor = (aspect: number, cols: number, rows: number): Layout =>
   const m = (x: number, y: number): Anchor => ({ x, y, ox: 0.5, oy: 0 });
   return {
     tall: false,
+    w: WORLD_W,
     // Sheet ends just under the board so short/wide (desktop) screens give the board the height.
     h: sideTop + rows * c + 26,
     cell: c,
@@ -104,6 +137,7 @@ export const layoutFor = (aspect: number, cols: number, rows: number): Layout =>
     boardTop: sideTop,
     tugY: 104,
     bandY: 168,
+    band: { x0: 22, x1: WORLD_W - 22 },
     panel: { x: px - 42, y: 208, w: 84, h: 440 },
     nextLabel: m(px, 214),
     queue: [
@@ -272,9 +306,9 @@ export class Play extends Phaser.Scene {
     this.mode = 'idle';
 
     const { width: gw, height: gh } = this.scale.gameSize;
-    this.L = layoutFor(gh / gw, this.cols, this.rows);
+    this.L = layoutFor(gh / gw, this.cols, this.rows, window.matchMedia(WIDE_QUERY).matches);
     this.sc = (this.L.cell - 4) / TEX;
-    const zoom = Math.min(gw / WORLD_W, gh / this.L.h);
+    const zoom = Math.min(gw / this.L.w, gh / this.L.h);
     this.zoom = zoom;
     textRes = Math.max(1, Math.ceil(zoom));
     this.reduceMotion = reducedMotion();
@@ -283,7 +317,7 @@ export class Play extends Phaser.Scene {
     this.fx = this.add.group();
     const cam = this.cameras.main;
     cam.setZoom(zoom);
-    cam.centerOn(WORLD_W / 2, this.L.h / 2);
+    cam.centerOn(this.L.w / 2, this.L.h / 2);
     this.drawBackdrop(gw / zoom, gh / zoom);
     this.createHud();
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.onPointer(p.worldX, p.worldY));
@@ -342,13 +376,13 @@ export class Play extends Phaser.Scene {
 
   /** Draws the stone keep (filling the whole visible area) and the parchment play sheet. */
   private drawBackdrop(viewW: number, viewH: number): void {
-    const { cell, boardX: bx, boardTop: top, h } = this.L;
+    const { cell, boardX: bx, boardTop: top, w, h } = this.L;
     const g = this.add.graphics();
     const bw = this.cols * cell;
     const bb = this.boardBottom;
 
     // Keep wall behind the sheet: only visible on wide (desktop) or extra-tall screens.
-    const x0 = WORLD_W / 2 - viewW / 2 - 2;
+    const x0 = w / 2 - viewW / 2 - 2;
     const y0 = h / 2 - viewH / 2 - 2;
     g.fillStyle(PALETTE.wallDark, 1).fillRect(x0, y0, viewW + 4, viewH + 4);
     g.lineStyle(2, PALETTE.mortar, 0.45);
@@ -360,8 +394,8 @@ export class Play extends Phaser.Scene {
     }
 
     // Parchment sheet with darker edges.
-    g.fillStyle(PALETTE.parchmentDark, 1).fillRoundedRect(0, 0, WORLD_W, h, 12);
-    g.fillStyle(PALETTE.parchment, 1).fillRoundedRect(6, 6, WORLD_W - 12, h - 12, 10);
+    g.fillStyle(PALETTE.parchmentDark, 1).fillRoundedRect(0, 0, w, h, 12);
+    g.fillStyle(PALETTE.parchment, 1).fillRoundedRect(6, 6, w - 12, h - 12, 10);
 
     // Castle wall frame around the courtyard.
     g.fillStyle(PALETTE.wall, 1).fillRect(bx - 10, top - 6, bw + 20, bb - top + 22);
@@ -435,11 +469,12 @@ export class Play extends Phaser.Scene {
 
     // Incoming stones band.
     const by = L.bandY;
-    this.bandBg = this.add.rectangle(WORLD_W / 2, by, WORLD_W - 44, 40, PALETTE.danger, 0.85);
-    this.bandText = txt(this, WORLD_W - 34, by - 2, '', 16, '#fff4dc', { fontStyle: 'bold' }).setOrigin(1, 0.5);
-    this.bandBar = this.add.rectangle(22, by + 17, WORLD_W - 44, 5, 0xfff4dc).setOrigin(0, 0.5);
+    const { x0: bx0, x1: bx1 } = L.band;
+    this.bandBg = this.add.rectangle((bx0 + bx1) / 2, by, bx1 - bx0, 40, PALETTE.danger, 0.85);
+    this.bandText = txt(this, bx1 - 12, by - 2, '', 16, '#fff4dc', { fontStyle: 'bold' }).setOrigin(1, 0.5);
+    this.bandBar = this.add.rectangle(bx0, by + 17, bx1 - bx0, 5, 0xfff4dc).setOrigin(0, 0.5);
     for (let i = 0; i < 8; i++) {
-      this.bandIcons.push(this.add.image(46 + i * 30, by - 1, STONE_KEY).setScale(0.22));
+      this.bandIcons.push(this.add.image(bx0 + 24 + i * 30, by - 1, STONE_KEY).setScale(0.22));
     }
     this.band = this.add.container(0, 0, [this.bandBg, this.bandText, this.bandBar, ...this.bandIcons]).setDepth(6);
     this.band.setVisible(false);
@@ -516,7 +551,7 @@ export class Play extends Phaser.Scene {
     }
 
     // First-volley tip, anchored just under the INCOMING band.
-    this.tip = txt(this, WORLD_W / 2, L.bandY + 24, 'Pop crests to smash incoming boulders!', 18, '#fff4dc', {
+    this.tip = txt(this, (bx0 + bx1) / 2, L.bandY + 24, 'Pop crests to smash their boulders', 18, '#fff4dc', {
       fontStyle: 'bold',
       backgroundColor: '#3a2a1a',
       padding: { x: 10, y: 6 },
@@ -727,9 +762,12 @@ export class Play extends Phaser.Scene {
     return r * this.cols + c;
   }
 
+  /** Spawns so far this scene; mixed into the tile variant so repeat spawn spots still vary. */
+  private spawns = 0;
+
   private makeCell(v: number, x: number, y: number): Cell {
     const img = this.add
-      .image(x, y, v === STONE ? STONE_KEY : gemKey(v))
+      .image(x, y, v === STONE ? STONE_KEY : gemKey(v, tileVariant(x, y + this.spawns++ * 37)))
       .setScale(this.sc)
       .setDepth(2);
     return { img, v };
@@ -1021,7 +1059,7 @@ export class Play extends Phaser.Scene {
         onComplete: () => sh.destroy(),
       });
     }
-    this.floater(WORLD_W / 2, this.L.bandY + 34, `SMASHED ×${e.count}`, 20, '#ffe08a');
+    this.floater((this.L.band.x0 + this.L.band.x1) / 2, this.L.bandY + 34, `SMASHED ×${e.count}`, 20, '#ffe08a');
   }
 
   private onStonesLand(e: Ev<'stonesLand'>): void {
@@ -1162,7 +1200,7 @@ export class Play extends Phaser.Scene {
       const left = Math.max(0, oldest.deadline - t);
       const span = oldest.id === 0 && this.preWarned ? 2 * rules.attackCountdownMs : rules.attackCountdownMs;
       this.bandText.setText(left > 0 ? `INCOMING ${(left / 1000).toFixed(1)}s` : 'INCOMING!');
-      this.bandBar.width = (WORLD_W - 44) * Math.min(1, left / span);
+      this.bandBar.width = (this.L.band.x1 - this.L.band.x0) * Math.min(1, left / span);
       this.bandIcons.forEach((img, i) => img.setVisible(i < pending));
       this.bandBg.setFillStyle(PALETTE.danger, 0.7 + 0.25 * Math.sin(t / 90));
     } else {

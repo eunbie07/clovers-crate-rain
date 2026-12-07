@@ -1,7 +1,7 @@
 // Pure community / re-engagement helpers (streaks, share text, day numbering). No Devvit imports
 // so client, server and node --test can all use them.
 
-import { HOUSE_NAME, type SubmitResult } from './api.ts';
+import { HOUSE_LABEL, HOUSE_NAME, type SubmitResult } from './api.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -53,9 +53,9 @@ const fmt = (n: number): string => n.toLocaleString('en-US');
  * Plain display name for app comments, shares and the feed card. Never prefixed with "u/", so
  * app replies and shares do not fire username-mention notifications.
  */
-export const displayName = (name: string): string => (name === HOUSE_NAME ? 'the House' : name);
+export const displayName = (name: string): string => (name === HOUSE_NAME ? HOUSE_LABEL : name);
 
-/** "Alice's" / "the House's". */
+/** "Alice's" / "Old Garran's". */
 export const possessive = (name: string): string => `${displayName(name)}'s`;
 
 export type ShareInput = {
@@ -67,14 +67,14 @@ export type ShareInput = {
   opponent: { name: string; score: number };
   /** Game end time in ms ("walls breached at 36s"). */
   endT: number;
-  /** Today's side goal was met (appends "· goal ✓"). */
+  /** Today's side goal was met and the server proved it from the timeline (appends "· goal ✓"). */
   goalMet?: boolean;
 };
 
 const outcome = (o: ShareInput): string => {
   const opp = `${possessive(o.opponent.name)} ${fmt(o.opponent.score)}`;
   if (o.result === 'took_throne') return `beat ${opp} and took the throne`;
-  if (o.result === 'lost') return `walls breached at ${Math.round(o.endT / 1000)}s vs ${opp} — rematch tomorrow`;
+  if (o.result === 'lost') return `walls breached at ${Math.round(o.endT / 1000)}s against ${opp}. Rematch tomorrow`;
   // Held: either the ghost won, or we beat it but the throne had already moved higher.
   return o.score > o.opponent.score ? `beat ${opp} but the throne had moved on` : `fell to ${opp}`;
 };
@@ -91,7 +91,7 @@ export const dethroneText = (o: {
   prevScore: number;
   maxChain: number;
 }): string =>
-  `Throne taken: ${displayName(o.user)} dethroned ${displayName(o.prev)} — ${fmt(o.score)} vs ${fmt(o.prevScore)} (best chain ${o.maxChain})`;
+  `${displayName(o.user)} took the throne from ${displayName(o.prev)}, ${fmt(o.score)} to ${fmt(o.prevScore)} (best chain ${o.maxChain}).`;
 
 /** Dethrone replies posted individually each day before throttling kicks in. */
 export const DETHRONE_FREE_PER_DAY = 5;
@@ -110,21 +110,21 @@ export type DaySummary = { champion: string; score: number; sieges: number; top:
 const topLine = (top: string[]): string => (top.length > 0 ? ` Top: ${top.map(displayName).join(', ')}.` : '');
 const siegeCount = (n: number): string => `${fmt(n)} siege${n === 1 ? '' : 's'}`;
 
-/** "Yesterday: Alice held the throne with 1,412 — 37 sieges. Top: Alice, Bob, Cara." */
+/** "Yesterday Alice held the throne with 1,412 after 37 sieges. Top: Alice, Bob, Cara." */
 export const recapText = (s: DaySummary): string =>
-  `Yesterday: ${displayName(s.champion)} held the throne with ${fmt(s.score)} — ${siegeCount(s.sieges)}.${topLine(s.top)}`;
+  `Yesterday ${displayName(s.champion)} held the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
 
 /** End-of-day finale reply under that day's Siege Log. */
 export const finaleText = (dayIndex: number, s: DaySummary): string =>
-  `Day ${dayNumber(dayIndex)} is over: ${displayName(s.champion)} holds the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} A new siege opens after 00:00 UTC.`;
+  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} New siege at 00:00 UTC.`;
 
 /** Reddit's post title limit. */
 export const MAX_TITLE = 300;
 
 /** Daily post title. `champion` = yesterday's champion (ignored when the House held). */
 export const dailyTitle = (dayIndex: number, twistName: string, champion: string | null): string => {
-  const base = `Throne of Chains — Day ${dayNumber(dayIndex)}: ${twistName}`;
-  const full = champion && champion !== HOUSE_NAME ? `${base} · defend or dethrone ${champion}` : base;
+  const base = `Throne of Chains, Day ${dayNumber(dayIndex)}: ${twistName}`;
+  const full = champion && champion !== HOUSE_NAME ? `${base} (${champion} is on the throne)` : base;
   return full.length <= MAX_TITLE ? full : base.slice(0, MAX_TITLE);
 };
 
@@ -137,14 +137,12 @@ export const siegeLogText = (
   extra?: { twist?: { name: string; blurb: string }; recap?: string | null }
 ): string => {
   if (dayIndex === null)
-    return '⚔️ **Siege Log** — reply here with your daily result (use the Share button after a siege).';
-  const parts = [
-    `⚔️ **Siege Log for Day ${dayNumber(dayIndex)}** — reply here with your result (use the Share button after a siege).`,
-  ];
+    return 'Siege Log. Hit Share after a run and your result lands here.';
+  const parts = [`Siege Log, day ${dayNumber(dayIndex)}. Hit Share after a run and your result lands here.`];
   if (extra?.twist) {
-    const b = extra.twist.blurb.replace(/\.$/, '');
-    const blurb = b.charAt(0).toLowerCase() + b.slice(1);
-    parts.push(`Today's twist: ${extra.twist.name} — ${blurb}. How are you handling it? Post your best chain or a tip.`);
+    parts.push(
+      `Today is ${extra.twist.name}: ${extra.twist.blurb} If you figured out how to keep the right column down, tell people.`
+    );
   }
   if (extra?.recap) parts.push(extra.recap);
   return parts.join('\n\n');

@@ -5,7 +5,7 @@ import { rulesForTwist, twistForDay, TWIST_IDS, type Rules, type TwistId } from 
 import type { Timeline } from '../shared/engine/timeline';
 import { generateHouseTimeline } from '../shared/gen/bot';
 import {
-  HOUSE_NAME,
+  HOUSE_LABEL,
   MAX_PLAYS_PER_DAY,
   type ErrorResponse,
   type LogResponse,
@@ -59,7 +59,7 @@ const offlineToday = (): Today => {
     rules,
     ghost,
     houseScore: ghost.final.score,
-    ghostName: HOUSE_NAME,
+    ghostName: HOUSE_LABEL,
     online: false,
     playsLeft: MAX_PLAYS_PER_DAY,
     username: null,
@@ -112,7 +112,7 @@ export const loadToday = async (): Promise<Today> => {
     twistId: t.twist,
     rules,
     ghost,
-    ghostName: t.champion ? `u/${t.champion.username}` : HOUSE_NAME,
+    ghostName: t.champion ? `u/${t.champion.username}` : HOUSE_LABEL,
     online: true,
     playsLeft: t.playsLeft,
     username: t.username,
