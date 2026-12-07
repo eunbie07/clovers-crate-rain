@@ -74,7 +74,7 @@ export type ShareInput = {
 const outcome = (o: ShareInput): string => {
   const opp = `${possessive(o.opponent.name)} ${fmt(o.opponent.score)}`;
   if (o.result === 'took_throne') return `beat ${opp} and took the throne`;
-  if (o.result === 'lost') return `walls breached at ${Math.round(o.endT / 1000)}s against ${opp}. Rematch tomorrow`;
+  if (o.result === 'lost') return `walls breached at ${Math.round(o.endT / 1000)}s against ${opp}`;
   // Held: either the ghost won, or we beat it but the throne had already moved higher.
   return o.score > o.opponent.score ? `beat ${opp} but the throne had moved on` : `fell to ${opp}`;
 };
@@ -141,7 +141,7 @@ export const siegeLogText = (
   const parts = [`Siege Log, day ${dayNumber(dayIndex)}. Hit Share after a run and your result lands here.`];
   if (extra?.twist) {
     parts.push(
-      `Today is ${extra.twist.name}: ${extra.twist.blurb} Tell us your best way to handle the right column.`
+      `Today is ${extra.twist.name}: ${extra.twist.blurb} Post your score or what tripped you up.`
     );
   }
   if (extra?.recap) parts.push(extra.recap);
