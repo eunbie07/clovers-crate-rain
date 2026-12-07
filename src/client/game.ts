@@ -228,8 +228,23 @@ const canvasSize = (): { width: number; height: number } => {
   return { width: Math.round(w * k), height: Math.round(h * k) };
 };
 
+/** Load the bundled faces before Phaser draws its first text; on timeout continue with the fallback. */
+const loadFonts = async (): Promise<void> => {
+  const loads = Promise.all([
+    document.fonts.load('700 20px Cinzel'),
+    document.fonts.load('400 18px Alegreya'),
+    document.fonts.load('700 18px Alegreya'),
+  ]).then(() => undefined);
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, 300));
+  try {
+    await Promise.race([loads, timeout]);
+  } catch {
+    /* fallback font */
+  }
+};
+
 const boot = async (): Promise<void> => {
-  let today = await loadToday();
+  let today = (await Promise.all([loadToday(), loadFonts()]))[0];
   /** Today's house ghost score, when the house still held the throne at load. */
   let todayHouse: number | null = null;
 

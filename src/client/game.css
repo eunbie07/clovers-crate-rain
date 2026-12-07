@@ -1,3 +1,5 @@
+@import './fonts-game.css';
+
 * {
   box-sizing: border-box;
 }
@@ -10,7 +12,7 @@ body {
   overflow: hidden;
   background: #3c352f;
   color: #3a2a1a;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: Alegreya, Georgia, 'Times New Roman', serif;
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
@@ -61,8 +63,9 @@ body {
 
 .card h1 {
   margin: 6px 0 4px;
-  font-size: 30px;
-  letter-spacing: 0.5px;
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-size: 28px;
+  letter-spacing: 0;
 }
 
 .sub {
@@ -129,8 +132,9 @@ body {
   background: #b3261e;
   box-shadow: inset 0 -4px 0 #7a1d16;
   color: #fff4dc;
-  font-family: inherit;
-  font-size: 20px;
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-size: 18px;
+  letter-spacing: 0.5px;
   font-weight: bold;
   cursor: pointer;
 }
@@ -198,12 +202,14 @@ body {
 }
 
 .versus .you strong {
-  font-size: 40px;
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-size: 34px;
   line-height: 1.05;
   color: #173a7a;
 }
 
 .versus .foe strong {
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
   font-size: 20px;
   line-height: 1.3;
   color: #7a1d16;
@@ -258,6 +264,7 @@ body {
 }
 
 .stats dd {
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
   margin: 2px 0 0;
   font-size: 24px;
   font-weight: bold;
@@ -292,6 +299,7 @@ body {
 }
 
 .board h2 {
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
   margin: 0 0 4px;
   font-size: 13px;
   text-transform: uppercase;
@@ -501,6 +509,7 @@ details.log .howto {
 
 .overlay.pause.counting::after {
   content: attr(data-count);
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
   font-size: 96px;
   font-weight: bold;
   color: #efe0bd;
@@ -512,7 +521,7 @@ details.log .howto {
     padding: 16px 16px 14px;
   }
   .card h1 {
-    font-size: 26px;
+    font-size: 24px;
   }
   #start .card .howto {
     display: none;

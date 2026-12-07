@@ -24,7 +24,8 @@ import {
 
 /** Logical world width; the height adapts to the viewport (see layoutFor). */
 export const WORLD_W = 540;
-const FONT = 'Georgia, "Times New Roman", serif';
+const FONT_BODY = 'Alegreya, Georgia, "Times New Roman", serif';
+const FONT_DISPLAY = 'Cinzel, Georgia, "Times New Roman", serif';
 const CROWN_X = 506;
 const BAR_X0 = 78;
 const BAR_W = 384;
@@ -180,7 +181,7 @@ const txt = (
   color = INK,
   extra: Phaser.Types.GameObjects.Text.TextStyle = {}
 ): Phaser.GameObjects.Text =>
-  scene.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, color, resolution: textRes, ...extra });
+  scene.add.text(x, y, s, { fontFamily: extra.fontStyle === 'bold' ? FONT_DISPLAY : FONT_BODY, fontSize: `${size}px`, color, resolution: textRes, ...extra });
 
 export class Play extends Phaser.Scene {
   private today: Today;

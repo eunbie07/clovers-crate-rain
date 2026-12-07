@@ -80,6 +80,7 @@ The playtest subreddit is set in `devvit.json` (`dev.subreddit`).
 ## Credits
 
 By u/Equivalent_Paint5450. All art and sound are generated in code. No third-party game assets are used.
+- Fonts: [Cinzel](https://fonts.google.com/specimen/Cinzel) and [Alegreya](https://fonts.google.com/specimen/Alegreya), bundled via `@fontsource`, licensed under the SIL Open Font License 1.1.
 
 ## License
 

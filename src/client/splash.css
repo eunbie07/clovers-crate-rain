@@ -1,3 +1,5 @@
+@import './fonts-splash.css';
+
 * {
   box-sizing: border-box;
   margin: 0;
@@ -19,7 +21,7 @@ body {
   min-height: 100%;
   padding: 24px 12px 12px;
   overflow: hidden;
-  font-family: Georgia, 'Times New Roman', serif;
+  font-family: Alegreya, Georgia, 'Times New Roman', serif;
   color: #3a2a1a;
   background: radial-gradient(ellipse at center, #efe0bd 55%, #d9c393 100%);
 }
@@ -96,18 +98,19 @@ body {
 }
 
 .title {
-  font-size: 1.9em;
-  letter-spacing: 0.5px;
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-size: 1.7em;
+  letter-spacing: 0;
 }
 
 .headline {
-  font-size: 1.08em;
-  font-weight: bold;
+  font-size: 1.12em;
+  font-weight: 400;
   color: #3a2a1a;
 }
 
 .twist {
-  font-weight: bold;
+  font-weight: 400;
   color: #7a1d16;
 }
 
@@ -119,8 +122,9 @@ body {
   background: #b3261e;
   box-shadow: inset 0 -4px 0 #7a1d16;
   color: #fff4dc;
-  font-family: inherit;
-  font-size: 1.25em;
+  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-size: 1.1em;
+  letter-spacing: 0.5px;
   font-weight: bold;
   cursor: pointer;
 }
@@ -166,6 +170,6 @@ body {
     height: 26px;
   }
   .title {
-    font-size: 1.6em;
+    font-size: 1.45em;
   }
 }
