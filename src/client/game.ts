@@ -1004,6 +1004,15 @@ const boot = async (): Promise<void> => {
       const id = pill.getAttribute('aria-controls');
       openPane(pill.getAttribute('aria-expanded') === 'true' ? null : id);
     });
+  // Escape closes the open pane and puts focus back on its pill.
+  el('start').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const open = pills().find((p) => p.getAttribute('aria-expanded') === 'true');
+    if (!open) return;
+    e.preventDefault();
+    openPane(null);
+    open.focus();
+  });
   againBtn.addEventListener('click', () => void run('result'));
   shareBtn.addEventListener('click', (e) => void onShare(e));
   joinBtn.addEventListener('click', () => void onJoin());
@@ -1040,7 +1049,6 @@ const boot = async (): Promise<void> => {
   const mirrorCards = (): void => {
     app.classList.toggle('result-up', !resultCard.classList.contains('hidden'));
     app.classList.toggle('start-up', !startEl.classList.contains('hidden'));
-    app.classList.toggle('pane-up', startEl.classList.contains('pane-open'));
   };
   const cardWatch = new MutationObserver(mirrorCards);
   for (const card of [startEl, resultCard]) cardWatch.observe(card, { attributes: true, attributeFilter: ['class'] });

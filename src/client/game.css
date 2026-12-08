@@ -1002,7 +1002,7 @@ details.log .howto {
 
 /* ---------------------------------------------------------------- result card over the HUD
    The in-play HUD bars sit behind the result card: hide them so no corners poke out around it.
-   (#app.result-up / .start-up / .pane-up are set by game.ts: no :has(), so iOS 15 and Chrome < 105 match.) */
+   (#app.result-up / .start-up are set by game.ts: no :has(), so iOS 15 and Chrome < 105 match.) */
 #app.result-up .garden-view #hud {
   opacity: 0;
   visibility: hidden;
@@ -1058,16 +1058,19 @@ details.log .howto {
   flex: none;
 }
 
-/* Panes sit above the head: opening one grows the sheet upward and scrolls inside it. */
-.sheet-panes {
+/* Each pane follows its pill in the DOM (tab order: pill, then its pane) and shows full width under
+   the pill row; opening one grows the sheet upward and the pill group scrolls inside it. */
+.sheet-card > .pills {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-#app:not(.pane-up) .sheet-panes {
-  display: none;
+.pills > .pane {
+  order: 1;
+  flex-basis: 100%;
+  margin: 8px 0 2px;
 }
 
 .pane {
@@ -1262,6 +1265,7 @@ details.log .howto {
 
 .pills {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 6px;
   margin: 8px 0 0;
@@ -1288,15 +1292,15 @@ details.log .howto {
   display: none;
 }
 
-/* Chevron: up while closed (the pane opens upward), down once open. */
+/* Chevron points the way the pane opens: down while closed (it opens under the pills), up once open. */
 .pill::after {
   content: '';
   width: 6px;
   height: 6px;
-  margin-top: 3px;
+  margin-top: -3px;
   border-left: 2px solid var(--g-carrot-dark);
   border-top: 2px solid var(--g-carrot-dark);
-  transform: rotate(45deg);
+  transform: rotate(-135deg);
   transition: transform 0.15s ease;
 }
 
@@ -1306,8 +1310,8 @@ details.log .howto {
 }
 
 .pill[aria-expanded='true']::after {
-  margin-top: -3px;
-  transform: rotate(-135deg);
+  margin-top: 3px;
+  transform: rotate(45deg);
 }
 
 .pill:focus-visible {

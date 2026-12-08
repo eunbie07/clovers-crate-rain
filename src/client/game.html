@@ -57,28 +57,6 @@
 
       <section id="start" class="overlay sheet" aria-labelledby="start-title">
         <div class="card sheet-card" id="start-card">
-          <div class="sheet-panes">
-            <div class="pane hidden" id="pane-howto" role="region" aria-label="How to play">
-              <ul class="howto">
-                <li>Tap a column to hop. You have 45 seconds.</li>
-                <li>The next crate follows you, locks onto your column and drops: hop away.</li>
-                <li>Match 3 touching crates to pop them. Falls can chain.</li>
-                <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
-                <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
-              </ul>
-              <p class="pane-note">Same garden for everyone. You race their real hops.</p>
-              <p class="pane-note">Bugs? Post them in Garden Gossip.</p>
-            </div>
-            <div class="pane hidden" id="pane-today" role="region" aria-label="Today">
-              <p class="pane-twist"><strong id="twist-name">Sunny Day</strong> <span id="twist-blurb"></span></p>
-              <p class="goal" id="start-goal"></p>
-              <p class="pane-note hidden" id="start-from"></p>
-              <p class="pane-note hidden" id="start-yesterday"></p>
-            </div>
-            <div class="pane hidden" id="pane-log" role="region" aria-label="Carrot Log">
-              <div id="start-board" class="board"></div>
-            </div>
-          </div>
           <div class="sheet-head">
             <p class="day-chip"><span><span id="start-day">Today</span>: <span id="twist-chip">Sunny Day</span></span></p>
             <h1 id="start-title">Clover's Crate Rain</h1>
@@ -94,8 +72,28 @@
           </p>
           <div class="pills" role="group" aria-label="More">
             <button class="pill" type="button" aria-expanded="false" aria-controls="pane-howto">How to play</button>
+            <div class="pane hidden" id="pane-howto" role="region" aria-label="How to play">
+              <ul class="howto">
+                <li>Tap a column to hop. You have 45 seconds.</li>
+                <li>The next crate follows you, locks onto your column and drops: hop away.</li>
+                <li>Match 3 touching crates to pop them. Falls can chain.</li>
+                <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
+                <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
+              </ul>
+              <p class="pane-note">Same garden for everyone. You race their real hops.</p>
+              <p class="pane-note">Bugs? Post them in Garden Gossip.</p>
+            </div>
             <button class="pill" type="button" aria-expanded="false" aria-controls="pane-today">Today's goal</button>
+            <div class="pane hidden" id="pane-today" role="region" aria-label="Today">
+              <p class="pane-twist"><strong id="twist-name">Sunny Day</strong> <span id="twist-blurb"></span></p>
+              <p class="goal" id="start-goal"></p>
+              <p class="pane-note hidden" id="start-from"></p>
+              <p class="pane-note hidden" id="start-yesterday"></p>
+            </div>
             <button class="pill hidden" id="start-log" type="button" aria-expanded="false" aria-controls="pane-log">Carrot Log</button>
+            <div class="pane hidden" id="pane-log" role="region" aria-label="Carrot Log">
+              <div id="start-board" class="board"></div>
+            </div>
           </div>
           <p class="foot"><span class="credit" id="credit"></span><button id="feed-btn-start" class="btn-link inline hidden" type="button">Back to feed</button></p>
         </div>
