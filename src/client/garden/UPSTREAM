@@ -200,7 +200,8 @@ Pop frequency, r3 rules (not upstream):
 Beginner pass (not upstream):
   duel.ts      onTeach(k) host hook ('hop' | 'lock' | 'pop' | 'bonk'); while it is set (the player's
                first run) a lock on Clover calls it instead of the "Hop!" callout. Near-miss bubble
-               "Nice dodge!" (was "Close!").
+               "Nice dodge!" (was "Close!"). The host hook takes only the first lock of the run; the 2nd
+               and 3rd locks show the normal "Hop!" callout.
   hud.ts       the last-10-s close score callout is "Close race!" (was "Close!").
   host.css     .acorn-cue replaced by .first-cue (2 s; text may wrap, balanced, beside the lane).
   duel.ts      pop burst: colour sparks 10 + 2n + 2*step (was 8 + 2n), size 0.34 growing 12% per chain step
