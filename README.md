@@ -34,7 +34,7 @@ I built it on Devvit Web for the Reddit Game of the Day Hackathon. It is a separ
 ## How to play
 
 1. Open the post and tap **Start hopping**.
-2. Tap a column and Clover hops there. The next crate follows him, locks onto his column and falls exactly 0.7 seconds later.
+2. Tap a column and Clover hops there. The next crate follows him, locks onto his column and falls about 0.7 seconds later.
 3. Stand under a falling crate and you get bonked: 1 second stunned and your combo resets. Never a knock-out.
 4. Three or more matching crates that touch (up, down, left, right) pop. Whatever sits above falls, and if that makes a new match, it chains.
 5. Pop again within 2 seconds of your last pop and you build a speed combo, up to 4 stacks.
