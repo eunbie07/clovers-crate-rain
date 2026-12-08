@@ -58,6 +58,7 @@ Local edits inside copied files (beyond the import rewrite):
                (host.css makes the root a size container) and its 26vh is 26cqh.
   lib/audio.ts readStore/writeStore/isMuted/setMuted come from this repo's src/client/audio.ts
                (one mute switch for the page); its own MUTE_KEY, muted state and localStorage removed.
+               unlockAudio() unlocks the host's AudioContext and plays on it (one context per page).
   lib/world.ts CameraRig.front is false (no ?cam query read from window.location).
   produce.ts   line 19 `let g` -> `const g` (lint prefer-const).
   daily.ts     line 23 `let raw: string | null = null;` -> `let raw: string | null;` (lint).

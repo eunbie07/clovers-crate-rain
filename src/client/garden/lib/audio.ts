@@ -3,7 +3,8 @@
 
 // Crate Rain on Reddit: storage and the mute switch are the host app's (src/client/audio.ts), so
 // one mute choice covers the whole page.
-import { isMuted, readStore, setMuted, writeStore } from '../../audio';
+// The AudioContext is the host's too (one context per page).
+import { audioContext, isMuted, readStore, setMuted, unlockAudio as unlockHost, writeStore } from '../../audio';
 
 export { isMuted, readStore, setMuted, writeStore };
 
@@ -11,18 +12,18 @@ let ctx: AudioContext | null = null;
 let noise: AudioBuffer | null = null;
 
 export const unlockAudio = (): void => {
-  if (!ctx) {
+  unlockHost();
+  ctx = audioContext();
+  if (ctx && !noise) {
     try {
-      ctx = new AudioContext();
       const len = ctx.sampleRate;
       noise = ctx.createBuffer(1, len, ctx.sampleRate);
       const d = noise.getChannelData(0);
       for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     } catch {
-      ctx = null;
+      noise = null;
     }
   }
-  if (ctx?.state === 'suspended') void ctx.resume();
 };
 
 export const suspendAudio = (on: boolean): void => {

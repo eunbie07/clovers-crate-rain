@@ -6,6 +6,6 @@ export const setChampionFlair = (subredditName: string, username: string, _dayIn
     subredditName,
     username,
     text: 'Top Hopper',
-    backgroundColor: '#b3261e',
-    textColor: 'light',
+    backgroundColor: '#ff8a2a',
+    textColor: 'dark',
   });

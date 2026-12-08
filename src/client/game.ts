@@ -393,9 +393,8 @@ const showStartInfo = (today: Today): void => {
 /** Load the bundled faces before Phaser draws its first text; on timeout continue with the fallback. */
 const loadFonts = async (): Promise<void> => {
   const loads = Promise.all([
-    document.fonts.load('700 20px Cinzel'),
-    document.fonts.load('400 18px Alegreya'),
-    document.fonts.load('700 18px Alegreya'),
+    document.fonts.load('600 20px Fredoka'),
+    document.fonts.load('700 20px Fredoka'),
   ]).then(() => undefined);
   const timeout = new Promise<void>((resolve) => setTimeout(resolve, 300));
   try {

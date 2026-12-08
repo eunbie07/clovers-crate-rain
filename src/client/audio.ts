@@ -33,6 +33,9 @@ export const unlockAudio = (): void => {
   if (ctx?.state === 'suspended') void ctx.resume();
 };
 
+/** The page's one AudioContext (null until a gesture unlocked it); the garden synth plays on it too. */
+export const audioContext = (): AudioContext | null => ctx;
+
 export const isMuted = (): boolean => muted;
 
 export const setMuted = (m: boolean): void => {
@@ -40,10 +43,10 @@ export const setMuted = (m: boolean): void => {
   writeStore(MUTE_KEY, m ? '1' : '0');
 };
 
+// Hidden page: silence. Coming back, the garden view (or the next gesture's unlockAudio) resumes it,
+// so a paused run stays quiet.
 document.addEventListener('visibilitychange', () => {
-  if (!ctx) return;
-  if (document.hidden) void ctx.suspend();
-  else void ctx.resume();
+  if (ctx && document.hidden) void ctx.suspend();
 });
 
 const tone = (freq: number, dur: number, type: OscillatorType, vol: number, delay = 0, slideTo?: number): void => {
