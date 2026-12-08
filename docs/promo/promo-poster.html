@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clover's Crate Rain</title>
+<!-- Devpost key art. Open as promo-poster.html?w=1080&h=1080 or ?w=1500&h=1000.
+     Characters, crates, planter and Golden Carrot are copied from src/client/splash.html and game.html. -->
+<style>
+@font-face{font-family:'Fredoka';font-weight:500;src:url('file:///Users/a311/Documents/works/chain-duel-garden/node_modules/@fontsource/fredoka/files/fredoka-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'Fredoka';font-weight:600;src:url('file:///Users/a311/Documents/works/chain-duel-garden/node_modules/@fontsource/fredoka/files/fredoka-latin-600-normal.woff2') format('woff2')}
+@font-face{font-family:'Fredoka';font-weight:700;src:url('file:///Users/a311/Documents/works/chain-duel-garden/node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2') format('woff2')}
+:root{--ink:#5a3417;--cream:#fff8e8;--sky-top:#7fcbff;--sky-low:#d9f0ff;--leaf:#5cc05a;--leaf-dark:#2b7a2a;--carrot:#ff8a2a;--gold:#ffd23f}
+*{margin:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--cream)}
+svg.poster{display:block;width:100vw;height:100vh;font-family:'Fredoka','Arial Rounded MT Bold',sans-serif}
+.t{text-anchor:middle;dominant-baseline:central;paint-order:stroke fill;stroke-linejoin:round}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fcbff"/><stop offset=".78" stop-color="#d9f0ff"/></linearGradient>
+  <linearGradient id="gc-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a0"/><stop offset=".45" stop-color="#ffc928"/><stop offset="1" stop-color="#d98a0b"/></linearGradient>
+  <radialGradient id="glow"><stop offset="0" stop-color="#fff6b8" stop-opacity=".95"/><stop offset=".45" stop-color="#ffe27a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd23f" stop-opacity="0"/></radialGradient>
+  <linearGradient id="goldpill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#ffc928"/></linearGradient>
+  <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8b46c"/><stop offset="1" stop-color="#d49a52"/></linearGradient>
+  <pattern id="check" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#fff8e8"/><rect width="12" height="12" fill="#ff8fb3"/><rect x="12" y="12" width="12" height="12" fill="#ff8fb3"/></pattern>
+
+  <!-- Crate tiles: verbatim from src/client/splash.html -->
+  <symbol id="tile-blue" viewBox="0 0 128 128">
+    <rect x="6" y="8" width="116" height="114" rx="24" fill="#2a54a8"/>
+    <rect x="6" y="4" width="116" height="114" rx="24" fill="#4f86e8" stroke="#5a3417" stroke-width="7"/>
+    <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8"/>
+    <path d="M20 96H108M20 107H108" stroke="#2a54a8" stroke-width="4.5" stroke-linecap="round" opacity=".75"/>
+    <g stroke="#2a3f7a" stroke-width="4" stroke-linejoin="round"><circle cx="46" cy="64" r="15" fill="#4f86e8"/><circle cx="80" cy="64" r="15" fill="#3d6ad0"/><circle cx="63" cy="42" r="15" fill="#6fa0ff"/></g>
+    <g fill="#24305e"><circle cx="46" cy="64" r="3.2"/><circle cx="80" cy="64" r="3.2"/><circle cx="63" cy="42" r="3.2"/></g>
+    <path d="M63 28Q75 18 86 24Q76 34 63 28Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="3.5" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="tile-red" viewBox="0 0 128 128">
+    <rect x="6" y="8" width="116" height="114" rx="24" fill="#94306e"/>
+    <rect x="6" y="4" width="116" height="114" rx="24" fill="#d65aa8" stroke="#5a3417" stroke-width="7"/>
+    <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8"/>
+    <path d="M20 96H108M20 107H108" stroke="#94306e" stroke-width="4.5" stroke-linecap="round" opacity=".75"/>
+    <path d="M64 82L58 70H70Z" fill="#fff6ee" stroke="#5a3417" stroke-width="4" stroke-linejoin="round"/>
+    <ellipse cx="64" cy="57" rx="27" ry="23" fill="#fff6ee" stroke="#5a3417" stroke-width="4.5"/>
+    <path d="M38.500 52Q64 36 89.500 52Q88 40 64 35Q40 40 38.500 52Z" fill="#d65aa8" stroke="#5a3417" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M60 36Q50 22 42 24Q46 34 60 38Z M68 36Q78 20 88 24Q82 36 68 38Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="3.5" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="tile-green" viewBox="0 0 128 128">
+    <rect x="6" y="8" width="116" height="114" rx="24" fill="#2f7d2e"/>
+    <rect x="6" y="4" width="116" height="114" rx="24" fill="#5cc05a" stroke="#5a3417" stroke-width="7"/>
+    <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8"/>
+    <path d="M20 96H108M20 107H108" stroke="#2f7d2e" stroke-width="4.5" stroke-linecap="round" opacity=".75"/>
+    <path d="M64 52Q65 72 78 86" fill="none" stroke="#2b7a2a" stroke-width="6" stroke-linecap="round"/>
+    <g fill="#7fd35a" stroke="#2b7a2a" stroke-width="4.5" stroke-linejoin="round"><path id="leaf" transform="translate(64 50) rotate(45)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/><path transform="translate(64 50) rotate(135)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/><path transform="translate(64 50) rotate(225)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/><path transform="translate(64 50) rotate(315)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/></g>
+  </symbol>
+
+  <!-- Four-leaf clover alone (the tile-green leaf shape), for the sign ends and pills. -->
+  <symbol id="clover-leaf" viewBox="-28 -28 56 56">
+    <g fill="#7fd35a" stroke="#2b7a2a" stroke-width="4" stroke-linejoin="round">
+      <path transform="rotate(45)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/>
+      <path transform="rotate(135)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/>
+      <path transform="rotate(225)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/>
+      <path transform="rotate(315)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/>
+    </g>
+  </symbol>
+
+  <!-- Golden Carrot: verbatim from the result card in src/client/game.html -->
+  <symbol id="gcarrot" viewBox="0 0 64 64">
+    <path d="M30 20Q22 8 15 9Q19 18 28 23Z M34 20Q38 6 46 5Q45 16 36 22Z M32 19Q30 6 33 2Q38 9 36 20Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M20 26Q32 15 45 25Q47 30 44 36L30 61Q28 63 26 60L18 35Q16 30 20 26Z" fill="url(#gc-body)" stroke="#5a3417" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M24 34L30 36M27 44L32 45M29 52L33 52" stroke="#b86e08" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M24 29Q28 25 33 25" fill="none" stroke="#fffbe0" stroke-width="3" stroke-linecap="round" opacity="0.85"/>
+  </symbol>
+
+  <symbol id="spark" viewBox="-10 -10 20 20"><path d="M0 -9Q1.4 -1.4 9 0Q1.4 1.4 0 9Q-1.4 1.4 -9 0Q-1.4 -1.4 0 -9Z" fill="#fff6b8" stroke="#e8a20c" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+
+  <!-- Planter with crate stack: the splash planter (rim, back wall, posts, lip), stack re-arranged. -->
+  <symbol id="planter" viewBox="68 60 164 166">
+    <rect x="93" y="114" width="114" height="102" fill="#6b4524"/>
+    <path d="M112 114V216M131 114V216M150 114V216M169 114V216M188 114V216" stroke="#5a3417" stroke-width="1.500" opacity=".55"/>
+    <rect x="77" y="108" width="146" height="9" rx="3" fill="#e0a85f" stroke="#5a3417" stroke-width="2"/>
+    <path d="M101 108v-4h10v4Z" fill="#e8743b" stroke="#5a3417" stroke-width="1.500" stroke-linejoin="round"/>
+    <circle cx="106" cy="99" r="5" fill="#ff8fb3" stroke="#5a3417" stroke-width="1.500"/>
+    <path d="M189 108v-4h10v4Z" fill="#e8743b" stroke="#5a3417" stroke-width="1.500" stroke-linejoin="round"/>
+    <circle cx="194" cy="99" r="5" fill="#ffd23f" stroke="#5a3417" stroke-width="1.500"/>
+    <use href="#tile-blue" x="93" y="178" width="38" height="38"/>
+    <use href="#tile-red" x="131" y="178" width="38" height="38"/>
+    <use href="#tile-blue" x="169" y="178" width="38" height="38"/>
+    <use href="#tile-green" x="112" y="140" width="38" height="38"/>
+    <use href="#tile-green" x="150" y="140" width="38" height="38"/>
+    <use href="#tile-red" x="131" y="102" width="38" height="38"/>
+    <rect x="77" y="100" width="16" height="118" rx="5" fill="#d9a566" stroke="#5a3417" stroke-width="2.200"/>
+    <rect x="207" y="100" width="16" height="118" rx="5" fill="#d9a566" stroke="#5a3417" stroke-width="2.200"/>
+    <path d="M82 110V208M212 110V208" stroke="#f0c98f" stroke-width="2.500" stroke-linecap="round"/>
+    <rect x="71" y="214" width="158" height="10" rx="4" fill="#c98f4c" stroke="#5a3417" stroke-width="2.200"/>
+  </symbol>
+
+  <!-- Clover: the splash mochi, with a waving paw, a tail puff and an open smile. -->
+  <symbol id="clover" viewBox="-26 -64 52 67" overflow="visible">
+    <ellipse cx="0" cy="1" rx="16" ry="2.6" fill="#3a2410" opacity=".22"/>
+    <circle cx="-11.5" cy="-4" r="3.6" fill="#fff6ee" stroke="#5a3417" stroke-width="1.4"/>
+    <g transform="translate(0 -10)">
+      <g transform="rotate(-6 -6 -22)"><path d="M-9.5 -22Q-14 -40 -10 -48Q-5 -52 -3.5 -44Q-2 -34 -4 -22Z" fill="#fff6ee" stroke="#5a3417" stroke-width="1.8" stroke-linejoin="round"/><path d="M-8.4 -26Q-10.5 -38 -8.6 -44.5Q-6.4 -46 -5.8 -41Q-5 -33 -6 -26Z" fill="#ffb8a8"/></g>
+      <g transform="rotate(8 6 -22)"><path d="M9.5 -22Q14 -40 10 -48Q5 -52 3.5 -44Q2 -34 4 -22Z" fill="#fff6ee" stroke="#5a3417" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.4 -26Q10.5 -38 8.6 -44.5Q6.4 -46 5.8 -41Q5 -33 6 -26Z" fill="#ffb8a8"/></g>
+    </g>
+    <ellipse cx="-6.5" cy="-1" rx="5" ry="2.4" fill="#fff6ee" stroke="#5a3417" stroke-width="1.5"/>
+    <ellipse cx="6.5" cy="-1" rx="5" ry="2.4" fill="#fff6ee" stroke="#5a3417" stroke-width="1.5"/>
+    <ellipse cx="0" cy="-6" rx="10.5" ry="7" fill="#fff6ee" stroke="#5a3417" stroke-width="1.6"/>
+    <ellipse cx="-10.5" cy="-6" rx="3.2" ry="3.8" fill="#fff6ee" stroke="#5a3417" stroke-width="1.4"/>
+    <path d="M8 -7Q15 -12 18.5 -24" fill="none" stroke="#5a3417" stroke-width="7.4" stroke-linecap="round"/>
+    <path d="M8 -7Q15 -12 18.5 -24" fill="none" stroke="#fff6ee" stroke-width="4.4" stroke-linecap="round"/>
+    <ellipse cx="0" cy="-21" rx="16" ry="14.5" fill="#fff6ee" stroke="#5a3417" stroke-width="1.8"/>
+    <ellipse cx="-10.8" cy="-14.4" rx="4.4" ry="2.7" fill="#ffa3b0" opacity=".9"/>
+    <ellipse cx="10.8" cy="-14.4" rx="4.4" ry="2.7" fill="#ffa3b0" opacity=".9"/>
+    <ellipse cx="-7.2" cy="-17.6" rx="2.5" ry="3" fill="#2b1a0f"/>
+    <ellipse cx="7.2" cy="-17.6" rx="2.5" ry="3" fill="#2b1a0f"/>
+    <ellipse cx="-7.2" cy="-16.3" rx="1.6" ry="1.2" fill="#8a4a24"/>
+    <ellipse cx="7.2" cy="-16.3" rx="1.6" ry="1.2" fill="#8a4a24"/>
+    <circle cx="-8" cy="-18.8" r="1.05" fill="#fff"/>
+    <circle cx="6.4" cy="-18.8" r="1.05" fill="#fff"/>
+    <path d="M-1 -15h2l-1 1.2Z" fill="#e0607a" stroke="#e0607a" stroke-width=".6" stroke-linejoin="round"/>
+    <ellipse cx="18.8" cy="-25.5" rx="3.6" ry="4.4" transform="rotate(-20 18.8 -25.5)" fill="#fff6ee" stroke="#5a3417" stroke-width="1.4"/>
+    <path d="M-2.4 -13Q0 -9.6 2.4 -13Q0 -12.2 -2.4 -13Z" fill="#c8505a" stroke="#7a2a1e" stroke-width=".7" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Bramble: the splash mochi without the acorn, one paw raised, open smile. -->
+  <symbol id="bramble" viewBox="-28 -60 66 63" overflow="visible">
+    <ellipse cx="2" cy="1" rx="19" ry="2.6" fill="#3a2410" opacity=".22"/>
+    <g transform="rotate(-32 21 -13)">
+      <ellipse cx="21" cy="-13" rx="8.5" ry="14.5" fill="#f07a1c" stroke="#5a3417" stroke-width="1.8"/>
+      <path d="M13.4 -19Q15 -16 17 -19Q19 -16 21 -19Q23 -16 25 -19Q27 -16 28.6 -19Q28 -27.5 21 -27.5Q14 -27.5 13.4 -19Z" fill="#fff6ee" stroke="#5a3417" stroke-width="1.2" stroke-linejoin="round"/>
+    </g>
+    <ellipse cx="0" cy="-8" rx="12" ry="9" fill="#f07a1c" stroke="#5a3417" stroke-width="1.8"/>
+    <ellipse cx="0" cy="-6.5" rx="6" ry="6" fill="#fff6ee"/>
+    <ellipse cx="-9.5" cy="-2.6" rx="5" ry="3.6" fill="#fff6ee" stroke="#5a3417" stroke-width="1.4"/>
+    <ellipse cx="9.5" cy="-2.6" rx="5" ry="3.6" fill="#fff6ee" stroke="#5a3417" stroke-width="1.4"/>
+    <g fill="#ec9584"><ellipse cx="-9.5" cy="-2" rx="1.8" ry="1.3"/><ellipse cx="9.5" cy="-2" rx="1.8" ry="1.3"/><circle cx="-11.4" cy="-4.3" r=".6"/><circle cx="-9.5" cy="-4.8" r=".6"/><circle cx="-7.6" cy="-4.3" r=".6"/><circle cx="7.6" cy="-4.3" r=".6"/><circle cx="9.5" cy="-4.8" r=".6"/><circle cx="11.4" cy="-4.3" r=".6"/></g>
+    <ellipse cx="3.6" cy="-1.6" rx="3.2" ry="2.5" fill="#7a3e1e" stroke="#5a3417" stroke-width="1.2"/>
+    <g transform="translate(0 -4)">
+      <path d="M-17 -34L-16 -51Q-15 -54 -12 -52L-3 -39Z" fill="#f07a1c" stroke="#5a3417" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M17 -34L16 -51Q15 -54 12 -52L3 -39Z" fill="#f07a1c" stroke="#5a3417" stroke-width="1.8" stroke-linejoin="round"/>
+      <path d="M-14.6 -37L-14.2 -46L-7.5 -39Z M14.6 -37L14.2 -46L7.5 -39Z" fill="#fff6ee"/>
+      <path d="M-16.3 -46L-16 -51Q-15 -54 -12 -52L-10.2 -49Z M16.3 -46L16 -51Q15 -54 12 -52L10.2 -49Z" fill="#6e3418"/>
+    </g>
+    <path d="M-8 -11Q-17 -15 -21 -28" fill="none" stroke="#5a3417" stroke-width="7.6" stroke-linecap="round"/>
+    <path d="M-8 -11Q-17 -15 -21 -28" fill="none" stroke="#f07a1c" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M-18 -25Q-18 -43.5 0 -44Q18 -43.5 18 -25Q21.5 -19.5 17.5 -16.5Q13 -11.5 0 -11.5Q-13 -11.5 -17.5 -16.5Q-21.5 -19.5 -18 -25Z" fill="#f07a1c" stroke="#5a3417" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M-3 -43.5Q0 -49.5 4.5 -46Q2.5 -44 1 -43.7Z" fill="#f07a1c" stroke="#5a3417" stroke-width="1.3" stroke-linejoin="round"/>
+    <path d="M-18.2 -19.5Q-13.5 -24 -9.5 -20.5Q-5 -18 0 -19.5Q5 -18 9.5 -20.5Q13.5 -24 18.2 -19.5Q14.5 -12.3 0 -12.1Q-14.5 -12.3 -18.2 -19.5Z" fill="#fff6ee"/>
+    <ellipse cx="-6.8" cy="-34.5" rx="1.9" ry="1.1" fill="#fff6ee"/>
+    <ellipse cx="6.8" cy="-34.5" rx="1.9" ry="1.1" fill="#fff6ee"/>
+    <ellipse cx="-12" cy="-17.6" rx="3.8" ry="2.3" fill="#ff9a8a" opacity=".85"/>
+    <ellipse cx="12" cy="-17.6" rx="3.8" ry="2.3" fill="#ff9a8a" opacity=".85"/>
+    <ellipse cx="-7.4" cy="-23.2" rx="2.5" ry="3" fill="#2b1a0f"/>
+    <ellipse cx="7.4" cy="-23.2" rx="2.5" ry="3" fill="#2b1a0f"/>
+    <ellipse cx="-7.4" cy="-21.9" rx="1.6" ry="1.2" fill="#8a4a1c"/>
+    <ellipse cx="7.4" cy="-21.9" rx="1.6" ry="1.2" fill="#8a4a1c"/>
+    <circle cx="-8.2" cy="-24.4" r="1.05" fill="#fff"/>
+    <circle cx="6.6" cy="-24.4" r="1.05" fill="#fff"/>
+    <ellipse cx="0" cy="-19" rx="1.7" ry="1.15" fill="#2b1a0f"/>
+    <g transform="rotate(22 -21 -30)"><ellipse cx="-21" cy="-30" rx="3.8" ry="5" fill="#f07a1c" stroke="#5a3417" stroke-width="1.3"/><ellipse cx="-21" cy="-29" rx="2" ry="2.4" fill="#fff6ee"/></g>
+    <path d="M-2.4 -16.8Q0 -13.4 2.4 -16.8Q0 -16 -2.4 -16.8Z" fill="#c8505a" stroke="#7a2a1e" stroke-width=".7" stroke-linejoin="round"/>
+  </symbol>
+
+  <!-- Simple garden props drawn in the same flat, brown-outlined style. -->
+  <symbol id="tree" viewBox="-60 -150 120 152" overflow="visible">
+    <path d="M-8 0L-6 -60H6L8 0Z" fill="#a8703a" stroke="#5a3417" stroke-width="3" stroke-linejoin="round"/>
+    <g stroke="#2b7a2a" stroke-width="3">
+      <circle cx="-26" cy="-70" r="30" fill="#4fb04a"/><circle cx="26" cy="-72" r="30" fill="#4fb04a"/><circle cx="0" cy="-104" r="38" fill="#5cc05a"/>
+    </g>
+    <path d="M-30 -66a30 30 0 0 1 56 -6" fill="#4fb04a"/>
+    <circle cx="-12" cy="-118" r="11" fill="#8fdc6a" opacity=".8"/>
+  </symbol>
+  <symbol id="blossom" viewBox="-60 -150 120 152" overflow="visible">
+    <path d="M-8 0L-6 -60H6L8 0Z" fill="#a8703a" stroke="#5a3417" stroke-width="3" stroke-linejoin="round"/>
+    <g stroke="#b04a7a" stroke-width="3">
+      <circle cx="-28" cy="-72" r="30" fill="#ff9fc4"/><circle cx="28" cy="-74" r="30" fill="#ff9fc4"/><circle cx="0" cy="-104" r="38" fill="#ffb3d1"/>
+    </g>
+    <path d="M-32 -68a30 30 0 0 1 60 -6" fill="#ff9fc4"/>
+    <g fill="#ffe0ec"><circle cx="-12" cy="-116" r="9"/><circle cx="16" cy="-96" r="5"/><circle cx="-30" cy="-80" r="5"/></g>
+  </symbol>
+  <symbol id="sunflower" viewBox="-30 -120 60 122" overflow="visible">
+    <path d="M0 0V-80" stroke="#2b7a2a" stroke-width="5" stroke-linecap="round"/>
+    <path d="M0 -36Q16 -52 26 -44Q16 -30 0 -36Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M0 -24Q-16 -40 -24 -32Q-16 -18 0 -24Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="2.5" stroke-linejoin="round"/>
+    <g transform="translate(0 -88)" fill="#ffd23f" stroke="#5a3417" stroke-width="2.2" stroke-linejoin="round">
+      <g id="petals"><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(0)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(30)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(60)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(90)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(120)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(150)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(180)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(210)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(240)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(270)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(300)"/><path d="M0 -10Q6 -24 0 -30Q-6 -24 0 -10Z" transform="rotate(330)"/></g>
+      <circle r="13" fill="#7a4a22"/>
+      <circle cx="-4" cy="-4" r="3" fill="#a8703a" stroke="none"/>
+    </g>
+  </symbol>
+  <symbol id="fence" viewBox="0 -64 150 66" overflow="visible">
+    <g fill="#fff8e8" stroke="#5a3417" stroke-width="2.5" stroke-linejoin="round">
+      <rect x="-4" y="-46" width="158" height="9" rx="3"/><rect x="-4" y="-22" width="158" height="9" rx="3"/>
+      <path d="M4 0V-52L12 -60L20 -52V0Z"/><path d="M34 0V-52L42 -60L50 -52V0Z"/><path d="M64 0V-52L72 -60L80 -52V0Z"/><path d="M94 0V-52L102 -60L110 -52V0Z"/><path d="M124 0V-52L132 -60L140 -52V0Z"/>
+    </g>
+  </symbol>
+  <symbol id="daisy" viewBox="-10 -10 20 20"><g fill="#fff" stroke="#5a3417" stroke-width="1.2"><circle cx="0" cy="-5" r="3.6"/><circle cx="4.8" cy="-1.5" r="3.6"/><circle cx="3" cy="4" r="3.6"/><circle cx="-3" cy="4" r="3.6"/><circle cx="-4.8" cy="-1.5" r="3.6"/></g><circle r="2.8" fill="#ffd23f" stroke="#5a3417" stroke-width="1"/></symbol>
+  <symbol id="bush" viewBox="-60 -44 120 46" overflow="visible"><g fill="#4fb04a" stroke="#2b7a2a" stroke-width="3"><circle cx="-30" cy="-14" r="20"/><circle cx="30" cy="-14" r="20"/><circle cx="0" cy="-22" r="26"/></g><rect x="-52" y="-14" width="104" height="16" fill="#4fb04a"/><path d="M-50 2H50" stroke="#2b7a2a" stroke-width="3"/><circle cx="-6" cy="-32" r="7" fill="#7fd35a" opacity=".8"/></symbol>
+</defs>
+</svg>
+
+<svg class="poster" id="poster" role="img" aria-label="Clover's Crate Rain poster: Clover the rabbit and Bramble the fox beside a wooden planter of blueberry, turnip and clover crates, with a Golden Carrot shining above."></svg>
+
+<script>
+const q = new URLSearchParams(location.search);
+const W = +(q.get('w') || 1080), H = +(q.get('h') || 1080);
+const wide = W / H > 1.2;
+
+/* Layout per format. All numbers are in poster pixels. */
+const L = wide ? {
+  frame: 14, border: 12, r: 52, horizon: 520,
+  carrotTop: { x: 750, y: 94, s: 84 },
+  sign: { x: 750, y: 222, w: 700, h: 180 }, t1: 100, t2: 112,
+  pill1: { x: 750, y: 352, fs: 32, h: 58 },
+  planter: { x: 750, bottom: 822, h: 400 },
+  clover: { x: 372, bottom: 830, h: 400 }, bramble: { x: 1100, bottom: 830, h: 380 },
+  pill2: { x: 0, y: 884, fs: 34, h: 64 }, pill3: { x: 0, y: 884, fs: 32, h: 60 }, row: 34,
+  crates: [[110, 812, 92, -12, 'tile-red'], [150, 730, 66, 10, 'tile-green'], [1382, 812, 80, 10, 'tile-blue']],
+  trees: [['tree', 230, 560, 1.4], ['tree', 330, 540, 1.05], ['blossom', 1260, 556, 1.4], ['tree', 1370, 540, 1.1], ['blossom', 120, 570, 1.0]],
+  suns: [[90, 760, 1.4], [1440, 740, 1.4]],
+  fence: [150, 700, 1.2], cloth: [1180, 660],
+  bushes: [[150, 1010, 1.7], [1350, 1010, 1.7]],
+  daisies: [[560, 960], [960, 965], [300, 950], [1200, 955]],
+  clouds: [[170, 120], [1330, 150], [1220, 70]]
+} : {
+  frame: 14, border: 12, r: 52, horizon: 520,
+  carrotTop: { x: 540, y: 92, s: 104 },
+  sign: { x: 540, y: 222, w: 760, h: 196 }, t1: 112, t2: 124,
+  pill1: { x: 540, y: 380, fs: 34, h: 62 },
+  planter: { x: 540, bottom: 870, h: 440 },
+  clover: { x: 205, bottom: 872, h: 420 }, bramble: { x: 852, bottom: 872, h: 392 },
+  pill2: { x: 540, y: 922, fs: 38, h: 68 }, pill3: { x: 540, y: 1000, fs: 32, h: 58 },
+  crates: [[78, 936, 92, -12, 'tile-red'], [160, 968, 68, 8, 'tile-green'], [1000, 950, 92, 10, 'tile-blue']],
+  trees: [['tree', 120, 560, 1.4], ['tree', 250, 520, 1.0], ['blossom', 960, 540, 1.4], ['tree', 1060, 520, 1.0], ['blossom', 40, 600, 1.0]],
+  suns: [[60, 790, 1.4], [1030, 760, 1.35]],
+  fence: [70, 700, 1.1], cloth: [930, 690],
+  bushes: [[80, 1080, 1.6], [1010, 1080, 1.6]],
+  daisies: [[300, 1000], [850, 1012], [905, 955]],
+  clouds: [[140, 120], [960, 140], [880, 64]]
+};
+
+const svgNS = 'http://www.w3.org/2000/svg';
+const use = (id, x, y, w, h, extra = '') => `<use href="#${id}" x="${x}" y="${y}" width="${w}" height="${h}" ${extra}/>`;
+const cloud = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff" opacity=".9"><ellipse cx="0" cy="0" rx="70" ry="24"/><ellipse cx="30" cy="-18" rx="40" ry="26"/><ellipse cx="-24" cy="-10" rx="30" ry="20"/></g>`;
+const sparkAt = (x, y, s) => use('spark', x - s / 2, y - s / 2, s, s);
+
+function charAt(id, vb, c) {
+  // vb = [minX, minY, w, h]; place so that y=0 of the art (feet) sits on c.bottom.
+  const s = c.h / vb[3];
+  const w = vb[2] * s;
+  const x = c.x - (0 - vb[0]) * s;
+  const y = c.bottom - (0 - vb[1]) * s;
+  return `<g filter="url(#soft)">${use(id, x, y, w, c.h)}</g>`;
+}
+
+let s = '';
+s += `<defs><clipPath id="clip"><rect x="${L.frame}" y="${L.frame}" width="${W - 2 * L.frame}" height="${H - 2 * L.frame}" rx="${L.r}"/></clipPath>
+<filter id="soft" x="-10%" y="-10%" width="120%" height="125%"><feDropShadow dx="0" dy="6" stdDeviation="0" flood-color="#3a2410" flood-opacity=".18"/></filter>
+<filter id="lift" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="0" flood-color="#5a3417" flood-opacity=".35"/></filter></defs>`;
+s += `<rect width="${W}" height="${H}" fill="#fff8e8"/>`;
+s += `<g clip-path="url(#clip)">`;
+// sky + sun haze
+s += `<rect width="${W}" height="${H}" fill="url(#sky)"/>`;
+s += `<circle cx="${L.carrotTop.x}" cy="${L.carrotTop.y + 60}" r="${W * 0.42}" fill="url(#glow)" opacity=".55"/>`;
+L.clouds.forEach(([x, y]) => s += cloud(x, y, 1));
+// far hills
+const hz = L.horizon;
+s += `<ellipse cx="${W * 0.18}" cy="${hz + 140}" rx="${W * 0.5}" ry="210" fill="#b5e693" stroke="#8fcf6a" stroke-width="3"/>`;
+s += `<ellipse cx="${W * 0.86}" cy="${hz + 150}" rx="${W * 0.5}" ry="200" fill="#b5e693" stroke="#8fcf6a" stroke-width="3"/>`;
+// trees on the far hills
+L.trees.forEach(([id, x, y, k]) => s += use(id, x - 60 * k, y - 150 * k, 120 * k, 152 * k));
+// middle hill
+s += `<ellipse cx="${W * 0.5}" cy="${hz + 330}" rx="${W * 0.85}" ry="290" fill="#9bdc78" stroke="#7cc45a" stroke-width="3"/>`;
+// fence and picnic cloth
+const [fx, fy, fk] = L.fence;
+s += use('fence', fx, fy - 64 * fk, 150 * fk, 66 * fk);
+const [cx, cy] = L.cloth;
+s += `<path d="M${cx} ${cy}L${cx + 170} ${cy - 14}L${cx + 230} ${cy + 46}L${cx + 40} ${cy + 66}Z" fill="url(#check)" stroke="#5a3417" stroke-width="3" stroke-linejoin="round"/>`;
+// sunflowers
+L.suns.forEach(([x, y, k]) => s += use('sunflower', x - 30 * k, y - 120 * k, 60 * k, 122 * k));
+// near ground
+s += `<ellipse cx="${W * 0.5}" cy="${H + 300}" rx="${W * 0.95}" ry="${H - L.planter.bottom + 360}" fill="#6cc04a" stroke="#4fa23a" stroke-width="4"/>`;
+// grass tufts
+for (let i = 0; i < 14; i++) {
+  const gx = (i + 0.5) * W / 14 + (i % 2 ? 18 : -12), gy = L.planter.bottom + 40 + (i % 3) * 30;
+  s += `<path d="M${gx - 10} ${gy}Q${gx - 8} ${gy - 16} ${gx - 3} ${gy - 20}Q${gx - 1} ${gy - 8} ${gx} ${gy}Q${gx + 3} ${gy - 14} ${gx + 10} ${gy - 18}Q${gx + 7} ${gy - 6} ${gx + 8} ${gy}Z" fill="#4fa23a"/>`;
+}
+L.bushes.forEach(([x, y, k]) => s += use('bush', x - 60 * k, y - 44 * k, 120 * k, 46 * k));
+L.daisies.forEach(([x, y]) => s += use('daisy', x - 15, y - 15, 30, 30));
+
+// title sign (posts, board, plank lines, nails, clover ends)
+const sg = L.sign, sx = sg.x - sg.w / 2, sy = sg.y - sg.h / 2;
+s += `<g filter="url(#lift)">`;
+s += `<rect x="${sx + 80}" y="${sy + sg.h - 20}" width="26" height="80" rx="6" fill="#c98f4c" stroke="#5a3417" stroke-width="4"/>`;
+s += `<rect x="${sx + sg.w - 106}" y="${sy + sg.h - 20}" width="26" height="80" rx="6" fill="#c98f4c" stroke="#5a3417" stroke-width="4"/>`;
+s += `<rect x="${sx}" y="${sy}" width="${sg.w}" height="${sg.h}" rx="34" fill="url(#wood)" stroke="#5a3417" stroke-width="7"/>`;
+s += `</g>`;
+s += `<path d="M${sx + 30} ${sy + sg.h * 0.5}H${sx + sg.w - 30}" stroke="#c98f4c" stroke-width="4" stroke-linecap="round" opacity=".7"/>`;
+s += `<path d="M${sx + 24} ${sy + 16}H${sx + sg.w - 24}" stroke="#f6d49a" stroke-width="6" stroke-linecap="round" opacity=".8"/>`;
+[[sx + 26, sy + 26], [sx + sg.w - 26, sy + 26], [sx + 26, sy + sg.h - 26], [sx + sg.w - 26, sy + sg.h - 26]].forEach(([x, y]) => s += `<circle cx="${x}" cy="${y}" r="6" fill="#8a5a2e" stroke="#5a3417" stroke-width="2"/>`);
+s += use('clover-leaf', sx - 34, sg.y + 6 - 34, 68, 68, `transform="rotate(-14 ${sx} ${sg.y + 6})"`);
+s += use('clover-leaf', sx + sg.w - 34, sg.y + 6 - 34, 68, 68, `transform="rotate(14 ${sx + sg.w} ${sg.y + 6})"`);
+// title text
+const t1y = sy + sg.h * 0.29, t2y = sy + sg.h * 0.7;
+s += `<text class="t" x="${sg.x}" y="${t1y + 5}" font-size="${L.t1}" font-weight="700" fill="#5a3417" stroke="#5a3417" stroke-width="24">Clover's</text>`;
+s += `<text class="t" x="${sg.x}" y="${t1y}" font-size="${L.t1}" font-weight="700" fill="#6cc94a" stroke="#fff" stroke-width="12">Clover's</text>`;
+s += `<text class="t" x="${sg.x}" y="${t2y + 6}" font-size="${L.t2}" font-weight="700" fill="#5a3417" stroke="#5a3417" stroke-width="18">Crate Rain</text>`;
+s += `<text class="t" x="${sg.x}" y="${t2y}" font-size="${L.t2}" font-weight="700" fill="#fff8e8" stroke="#5a3417" stroke-width="12">Crate Rain</text>`;
+
+// glowing Golden Carrot above the sign
+const ct = L.carrotTop;
+s += `<circle cx="${ct.x}" cy="${ct.y}" r="${ct.s * 0.95}" fill="url(#glow)"/>`;
+s += use('gcarrot', ct.x - ct.s / 2, ct.y - ct.s / 2, ct.s, ct.s, `transform="rotate(-14 ${ct.x} ${ct.y})"`);
+s += sparkAt(ct.x - ct.s * 0.85, ct.y - 8, 30) + sparkAt(ct.x + ct.s * 0.8, ct.y - 26, 38) + sparkAt(ct.x + ct.s * 0.62, ct.y + 30, 22);
+
+// pill 1 (cream)
+s += `<g id="pill1"></g>`;
+
+// planter + stack
+const pl = L.planter, pk = pl.h / 166, pw = 164 * pk;
+s += `<g filter="url(#soft)">${use('planter', pl.x - pw / 2, pl.bottom - 166 * pk, pw, pl.h)}</g>`;
+// glowing Golden Carrot above the top crate (top crate top is y=102 in planter space)
+const topY = pl.bottom - (224 - 102) * pk - 8;
+const gs = 38 * pk * 1.25, gcy = topY - gs * 0.55;
+s += `<circle cx="${pl.x}" cy="${gcy}" r="${gs * 1.05}" fill="url(#glow)"/>`;
+s += use('gcarrot', pl.x - gs / 2, gcy - gs / 2, gs, gs, `transform="rotate(10 ${pl.x} ${gcy})"`);
+s += sparkAt(pl.x - gs * 0.75, gcy - gs * 0.25, 26) + sparkAt(pl.x + gs * 0.72, gcy - gs * 0.4, 32) + sparkAt(pl.x + gs * 0.6, gcy + gs * 0.35, 18);
+
+// characters
+s += charAt('clover', [-26, -64, 52, 67], L.clover);
+s += charAt('bramble', [-28, -60, 66, 63], L.bramble);
+// happy motion marks
+const mark = (x, y, a) => `<g transform="translate(${x} ${y}) rotate(${a})" stroke="#ffb31a" stroke-width="7" stroke-linecap="round"><path d="M0 0V-26"/><path d="M-18 6L-30 -12"/><path d="M18 6L30 -12"/></g>`;
+const cl = L.clover, br = L.bramble;
+s += mark(cl.x - cl.h * 0.36, cl.bottom - cl.h * 0.6, -34);
+s += mark(br.x + br.h * 0.46, br.bottom - br.h * 0.74, 34);
+
+// loose crates in the bottom corners
+L.crates.forEach(([x, y, k, a, id]) => s += `<g filter="url(#soft)">${use(id, x - k / 2, y - k / 2, k, k, `transform="rotate(${a} ${x} ${y})"`)}</g>`);
+
+// pills 2 and 3
+s += `<g id="pill2"></g><g id="pill3"></g>`;
+s += `</g>`;
+// dark brown border
+s += `<rect x="${L.frame}" y="${L.frame}" width="${W - 2 * L.frame}" height="${H - 2 * L.frame}" rx="${L.r}" fill="none" stroke="#5a3417" stroke-width="${L.border}"/>`;
+
+const root = document.getElementById('poster');
+root.setAttribute('viewBox', `0 0 ${W} ${H}`);
+root.innerHTML = s;
+
+function pill(id, p, text, kind) {
+  const g = document.getElementById(id);
+  const t = document.createElementNS(svgNS, 'text');
+  t.setAttribute('class', 't'); t.setAttribute('x', p.x); t.setAttribute('y', p.y + 1);
+  t.setAttribute('font-size', p.fs); t.setAttribute('font-weight', kind === 'gold' ? 700 : 600);
+  t.setAttribute('fill', '#5a3417'); t.textContent = text;
+  g.appendChild(t);
+  const tw = t.getComputedTextLength();
+  const icon = kind === 'plain' ? 0 : p.h * 0.62;
+  const pad = p.h * 0.55;
+  const w = tw + 2 * pad + (icon ? 2 * (icon + 10) : 0);
+  const fill = kind === 'gold' ? 'url(#goldpill)' : '#fff8e8';
+  const edge = kind === 'gold' ? '#b8540c' : '#c98f4c';
+  const back = `<rect x="${p.x - w / 2}" y="${p.y - p.h / 2}" width="${w}" height="${p.h}" rx="${p.h / 2}" fill="${fill}" stroke="${edge}" stroke-width="5" filter="url(#lift)"/>` +
+    `<rect x="${p.x - w / 2 + 10}" y="${p.y - p.h / 2 + 8}" width="${w - 20}" height="${p.h * 0.22}" rx="${p.h * 0.11}" fill="#fff" opacity=".35"/>`;
+  let deco = '';
+  if (kind === 'gold') {
+    const ix = w / 2 - pad * 0.6 - icon / 2;
+    deco = sparkAt(p.x - ix, p.y, icon) + sparkAt(p.x + ix, p.y, icon);
+  } else if (kind === 'leaf') {
+    const ix = w / 2 - pad * 0.6 - icon / 2;
+    deco = use('clover-leaf', p.x - ix - icon / 2, p.y - icon / 2, icon, icon) + use('clover-leaf', p.x + ix - icon / 2, p.y - icon / 2, icon, icon);
+  }
+  g.insertAdjacentHTML('afterbegin', back + deco);
+  return w;
+}
+
+document.fonts.ready.then(() => {
+  pill('pill1', L.pill1, 'Lure. Dodge. Match. Become the rival.', 'plain');
+  const w2 = pill('pill2', L.pill2, '45 seconds. One Golden Carrot.', 'gold');
+  const w3 = pill('pill3', L.pill3, 'A new rival every day.', 'leaf');
+  if (L.row) {
+    const x0 = W / 2 - (w2 + L.row + w3) / 2;
+    document.getElementById('pill2').setAttribute('transform', `translate(${x0 + w2 / 2} 0)`);
+    document.getElementById('pill3').setAttribute('transform', `translate(${x0 + w2 + L.row + w3 / 2} 0)`);
+  }
+  document.body.dataset.ready = '1';
+});
+</script>
+</body></html>
