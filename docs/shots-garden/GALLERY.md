@@ -6,13 +6,24 @@ real run could reach. Nothing here was deleted; stale files stay in the folder f
 
 ## Approved for the submission gallery (best 6, in order)
 
-1. `copy-start-user-390x844.png`: start sheet, Day 2 Lazy Mole Day, u/sproutqueen holds the Golden Carrot: 612.
-2. `cue-2-390x844.png`: a first run, the crate locks on Clover, "Locked. Hop away!" beside the column.
-3. `pop-chain-390x844.png`: a chain pop mid-run (bigger pop burst).
-4. `pop-sundown-390x844.png`: Sundown x1.5, a pop with the gold Sundown burst.
-5. `result-win-390x844.png`: You took the Golden Carrot! 1,338 vs u/sproutqueen's 612.
-6. `feed-400x320.png`: the feed card. Caveat: its day line reads "Day 1: Mole Day" (the feed card
-   takes the day from the browser clock, which was still Dec 8 UTC when it was shot).
+Re-shot on Dec 9, 2026 after the review fixes (live lead line and combo, clover crate on r3, Time's up,
+"2 days" streak tile). One rival everywhere: u/sproutqueen holds the Golden Carrot with today's house
+run, 1,130 (her score shows from 3.5 s). r3 day 20796 = Dec 9, Day 2: Lazy Mole Day. Made with
+`firstrun.mjs gallery` (shots 1 to 5) and `DAY=20796 feed.mjs` (shot 6). Each was opened and checked:
+no number contradicts another, the HUD says u/sproutqueen as the sheet does, only the three r3 crate
+kinds (blueberries, turnip, four-leaf clover) show.
+
+1. `gallery-1-start-390x844.png`: start sheet, Day 2 Lazy Mole Day, u/sproutqueen holds the Golden Carrot: 1,130.
+2. `gallery-2-cue-390x844.png`: a first run, 36.7 s left, Clover 364 vs u/sproutqueen 290, "2 acorns 2.7s" chip
+   and the first-run line "Pop now to crack acorns!".
+3. `gallery-3-chain-390x844.png`: a 2 chain pop, Clover 469 vs u/sproutqueen 290.
+4. `gallery-4-sundown-390x844.png`: Sundown x1.5, a pop with the gold burst, 4.5 s left, 839 vs 1130.
+5. `gallery-5-result-390x844.png`: You took the Golden Carrot! 1,327 vs u/sproutqueen's 1,130, streak tile "2 days".
+6. `feed-400x320.png`: the feed card, Day 2: Lazy Mole Day, u/sproutqueen holds the Golden Carrot: 1,130.
+
+Replaced (kept for history, do not use): `copy-start-user-390x844.png`, `cue-2-390x844.png`,
+`pop-chain-390x844.png` (Clover 290 vs Bramble 0 under "You lead by 30"), `pop-sundown-390x844.png`,
+`result-win-390x844.png` (all before the fixes; carrot crates, a rival at 0 or a HUD that says Bramble).
 
 Also current (re-shot on the r3 day; those after `cue-1..5-*.png` were not opened in this pass):
 `start-sheet-390x844.png`, `copy-start-house-390x844.png`, `full-320x568-*.png`, `cue-1..5-*.png`,

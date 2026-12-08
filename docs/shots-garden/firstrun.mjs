@@ -1,5 +1,7 @@
 // First-run QA: the first-run cue sequence, the loss card's first line, Bramble's held acorn, and
 // one whole first run at 320x568 with sound muted. dist/client, /api/* stubbed, r3 day (Dec 9).
+// gallery: the six submission shots (gallery-*.png), one fresh-device run against u/sproutqueen
+// holding the Golden Carrot with today's house run, 1,130 (her score shows from 3.5 s).
 // Usage (repo root, after npm run build):
 //   npx rolldown src/rabbit/bot.ts --format iife --name __rbot --file <tmp>/bot.iife.js
 //   BOT=<tmp>/bot.iife.js node --experimental-strip-types docs/shots-garden/firstrun.mjs [fox|cues|loss|full ...]
@@ -25,7 +27,7 @@ await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=metal'] });
 
 /** `store`: localStorage set before the page loads (null: a fresh device, the first run). */
-const open = async (w, h, { store = null, opponent = house, muted = false, submit = null, submitDelay = 0 } = {}) => {
+const open = async (w, h, { store = null, opponent = house, muted = false, submit = null, submitDelay = 0, rival = null } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
   await ctx.addInitScript({ content: `${BOT}\nwindow.__rbot = __rbot;` });
   if (store || muted) {
@@ -45,9 +47,9 @@ const open = async (w, h, { store = null, opponent = house, muted = false, submi
     const url = new URL(route.request().url());
     const body = route.request().postData() ? JSON.parse(route.request().postData()) : null;
     let res;
-    if (url.pathname === '/api/today') res = { type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed: `day-${DAY}`, rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'crate_rain_dev', subscribed: false, yesterday: null };
+    if (url.pathname === '/api/today') res = { type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed: `day-${DAY}`, rulesVer: rules.ver, ...(rival ? { champion: { username: rival, score: opponent.final.score, ver: 2, timeline: opponent }, championAvatar: null, house: null } : { champion: null, house }), playsLeft: 3, username: 'tester', dayNumber: 2, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'crate_rain_dev', subscribed: false, yesterday: null };
     else if (url.pathname === '/api/log') res = { type: 'log', day: '', log: [], leaderboard: [], hall: [] };
-    else if (url.pathname === '/api/run/start') res = { type: 'runStart', runId: 'r1', opponent, opponentName: 'House Champion', ver: 0, playsLeft: 2 };
+    else if (url.pathname === '/api/run/start') res = { type: 'runStart', runId: 'r1', opponent, opponentName: rival ? `u/${rival}` : 'House Champion', ver: 0, playsLeft: 2 };
     else if (url.pathname === '/api/run/submit' && submit) {
       await new Promise((r) => setTimeout(r, submitDelay));
       res = submit(body.timeline.final.score);
@@ -68,12 +70,12 @@ const open = async (w, h, { store = null, opponent = house, muted = false, submi
  * never hops. Records every first-run cue (text, run time, its box and the lane's box) and whether a
  * cue ever covered the column in use or two showed at once.
  */
-const drive = (page, mode) => page.evaluate((mode) => {
+const drive = (page, mode, seed = 'firstrun') => page.evaluate(([mode, seed]) => {
   const { createBot, botAct, PERSONAS } = window.__rbot;
   const duel = window.__duel;
   const root = document.querySelector('.garden-view');
   const canvas = root.querySelector('canvas');
-  const bot = createBot(PERSONAS[mode] ?? PERSONAS.sharp, 'firstrun');
+  const bot = createBot(PERSONAS[mode] ?? PERSONAS.sharp, seed);
   const log = { cues: [], overLane: [], twoAtOnce: 0, hopCallouts: 0 };
   window.__log = log;
   let id = 1;
@@ -117,7 +119,7 @@ const drive = (page, mode) => page.evaluate((mode) => {
     };
     loop();
   });
-}, mode);
+}, [mode, seed]);
 
 const text = (page, id) => page.evaluate((i) => { const e = document.getElementById(i); return e && !e.classList.contains('hidden') ? e.textContent.trim() : null; }, id);
 const cardHeight = (page) => page.evaluate(() => Math.round(document.querySelector('#result .card').scrollHeight));
@@ -291,6 +293,52 @@ try {
         await page.screenshot({ path: `${OUT}loss-${name}-${w}x${h}.png` });
         await ctx.close();
       }
+    }
+  }
+  if (only.has('gallery')) {
+    // Shots only when both scores are above 0 (the rival's first chain is at 3.5 s).
+    const queen = house;
+    const q = queen.final.score;
+    const answer = (s) => (s > q
+      ? { type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 2, playersToday: 4 }
+      : { type: 'submit', result: 'defended', beatOpponent: false, yourScore: s, throneScore: q, rank: 2, champion: { username: 'sproutqueen', score: q, ver: 2 }, playsLeft: 2, streak: 2, bestStreak: 2, playersToday: 4 });
+    const both = 'window.__duel.ghostScore > 0 && window.__duel.s.score > 0';
+    const shotWhen = (page, cond, name) => page.waitForFunction(cond, null, { timeout: 50000, polling: 'raf' }).then(() => page.waitForTimeout(250)).then(() => page.screenshot({ path: `${OUT}${name}-390x844.png` })).then(() => true).catch(() => false);
+    results.gallery = {};
+    {
+      // A fresh device: the start sheet, then a first-run cue.
+      const { ctx, page } = await open(390, 844, { rival: 'sproutqueen', opponent: queen, submit: answer });
+      await page.waitForTimeout(2000);
+      await page.screenshot({ path: `${OUT}gallery-1-start-390x844.png` });
+      await page.click('#start-btn');
+      await page.waitForFunction(() => window.__duel?.mode === 'playing', null, { timeout: 15000 });
+      drive(page, 'sharp').catch(() => {});
+      results.gallery.cue = await shotWhen(page, `window.__duel.ghostScore > 0 && [...document.querySelectorAll('.garden-view .first-cue p')].some((p) => p.textContent.startsWith('Pop now'))`, 'gallery-2-cue');
+      await ctx.close();
+    }
+    // A later run (no cues): a chain pop, a Sundown pop and the result card; again until a win (3 tries).
+    for (let k = 0; k < 3 && !results.gallery.win; k++) {
+      const { ctx, page } = await open(390, 844, { store: { 'crate-rain-hinted': '1' }, rival: 'sproutqueen', opponent: queen, submit: answer });
+      await page.click('#start-btn');
+      await page.waitForFunction(() => window.__duel?.mode === 'playing', null, { timeout: 15000 });
+      await page.evaluate(() => {
+        const duel = window.__duel;
+        window.__pops = [];
+        const orig = duel.onPopVisual.bind(duel);
+        duel.onPopVisual = (info, n) => { window.__pops.push({ t: duel.s.t, step: info.step, at: performance.now() }); orig(info, n); };
+      });
+      const play = drive(page, 'sharp', 'qa-fullrun');
+      await page.waitForFunction(() => window.__duel.s.t > 5000, null, { timeout: 15000, polling: 'raf' });
+      results.gallery.chain = await shotWhen(page, `${both} && window.__pops.some((p) => p.step >= 2 && performance.now() - p.at < 40)`, 'gallery-3-chain');
+      results.gallery.sundown = await shotWhen(page, `${both} && window.__pops.some((p) => p.t >= 35000 && performance.now() - p.at < 40)`, 'gallery-4-sundown');
+      await play;
+      await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
+      await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(1300);
+      await page.screenshot({ path: `${OUT}gallery-5-result-390x844.png` });
+      results.gallery.card = { try: k + 1, title: await text(page, 'result-title'), margin: await text(page, 'result-margin') };
+      results.gallery.win = results.gallery.card.title?.startsWith('You took') ?? false;
+      await ctx.close();
     }
   }
   if (want('full')) {
