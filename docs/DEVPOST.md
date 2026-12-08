@@ -85,7 +85,7 @@ Devvit Web, Hono, Redis (Devvit), three.js, Web Audio API, TypeScript, Vite.
 
 - App listing: https://developers.reddit.com/apps/crate-rain
 - Demo post in r/crate_rain_dev: TBD (paste the link of the Day post)
-- Video: TBD (paste the YouTube Unlisted URL)
+- Video: TBD (paste the YouTube URL)
 - Repository: https://github.com/eunbie07/clovers-crate-rain
 
 ## Known limits
