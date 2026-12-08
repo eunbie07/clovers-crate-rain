@@ -25,7 +25,7 @@ Crates differ in shape as well as color, so you can play without telling the col
 
 ## The daily part
 
-- A scheduled job makes a new post at 00:05 UTC. Mods can also do it by hand from the subreddit menu ("Create today's post").
+- A scheduled job makes a new post at 00:05 UTC. Mods can also do it by hand from the subreddit menu ("Create today's post"). If the scheduled post fails, the game retries it later that day, at most once per 10 minutes, and never posts a second one for the same day.
 - Everyone gets the same seed, so the opening planter and the crate sequence are identical for every player that day. Rising rows come from the same seed but adapt to your stack (a new row never makes a ready match), so they differ once planters differ.
 - One twist per day, on a 5-day cycle:
 
@@ -33,7 +33,7 @@ Crates differ in shape as well as color, so you can play without telling the col
   |---|---|
   | Sunny Day | Plain rules |
   | Mole Day | A row rises every 6 s instead of 7 |
-  | Three Veg Day | 3 kinds of crate instead of 4 |
+  | Three Kinds Day | 3 kinds of crate instead of 4 |
   | Acorn Season | Each throw has one extra acorn |
   | Messy Shed | You start with 4 rows instead of 3 |
 
@@ -41,11 +41,10 @@ Crates differ in shape as well as color, so you can play without telling the col
 - 3 ranked runs per day. Offline practice is unlimited and records nothing.
 - Every day opens with **Bramble the fox** holding the Golden Carrot. Bramble is a bot run, so the first player always has someone to beat.
 - Golden Carrot changes go into the Carrot Log, shown with the day's top 10 on the result card.
-- A stickied Garden Gossip comment sits on each game post. The app replies there when the Golden Carrot changes hands (the first 5 changes of a day, then at most one an hour), when the day's run count reaches 5, 10, 25, 50, 100, 250, 500 or 1000, and when the day closes (Top Hopper, top 3, run count). The close job runs at 02:05 UTC. The new day's Garden Gossip comment, posted at 00:05 UTC, can carry a recap of the day before, marked as not final.
-- After a run, **Share to Garden Gossip** posts a one-line result as a reply from your account. It only posts when you press it. The line changes with the result: took the Golden Carrot, snatched it by a narrow margin, fell short, held on, or came back from behind (at Sundown, or at the 30 s mark on r2 days). The server works out the comeback from the stored timelines, not from the client. A met daily goal and a streak of 2+ days are appended.
-- The result card tells you which run of the day yours was and how far the next milestone is.
+- A stickied Garden Gossip comment sits on each game post. The app replies there when the Golden Carrot changes hands (the first 5 changes of a day, then at most one an hour), when the day's run count reaches 5, 10, 25, 50, 100, 250, 500 or 1000, and when the day closes (Top Hopper, top 3, run count). The close job runs at 02:05 UTC. If the comment could not be made when the post went up, the next announcement creates it. The new day's Garden Gossip comment, posted at 00:05 UTC, can carry a recap of the day before, marked as not final.
+- After a run, **Post to comments** posts a one-line result under Garden Gossip as a reply from your account. It only posts when you press it. The server writes the line from what it recorded for that run (score, day and how it went against the rival), not from the client.
 - The Hall of Hoppers keeps each finished day's Top Hopper permanently. The result card shows the latest 14.
-- The current Top Hopper gets a flair, and it moves when the Golden Carrot does.
+- Today's Top Hopper gets the flair "Top Hopper". It moves when the Golden Carrot does, comes off when a new day starts with Bramble holding it, and a late run on yesterday's board never moves it. The app only removes a flair it set and that still reads "Top Hopper".
 - Streaks count consecutive UTC days, with garden ranks at 3 (Sprout), 7 (Gardener) and 14 (Harvest Keeper) days. Your best streak is kept.
 - Players who haven't joined the subreddit see a join button on the result card.
 
@@ -84,7 +83,7 @@ npm run login          # one-time devvit login
 npm run dev            # devvit playtest on the dev subreddit
 npm run build          # vite build
 npm run test:types     # tsc --build
-npm run test:unit      # node test runner on src/**/*.test.ts (124 tests)
+npm run test:unit      # node test runner on src/**/*.test.ts
 npx devvit upload      # upload a new app version
 ```
 

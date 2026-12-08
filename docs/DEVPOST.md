@@ -16,14 +16,14 @@ You are Clover, a rabbit standing on a stack of crates in a garden planter. In y
 
 - You race a real person's recorded run. Each day starts with a bot run held by Bramble, so the first player has someone to beat.
 - A stickied Garden Gossip comment sits on each post. The app replies when the Golden Carrot changes hands (first 5 a day, then at most one an hour), when the day's run count hits 5, 10, 25, 50, 100, 250, 500 or 1000, and at day close (02:05 UTC).
-- Share to Garden Gossip posts a one-line result from your account, only on press.
-- The current holder gets the flair "Top Hopper".
+- Post to comments puts a one-line result under Garden Gossip from your account, only on press. The server writes the line from what it recorded.
+- Today's holder gets the flair "Top Hopper". It comes off when a new day starts.
 - Streaks count UTC days: Sprout at 3, Gardener at 7, Harvest Keeper at 14.
 
 ## Daily content
 
 - A new post at 00:05 UTC, with one seed for everyone.
-- A twist on a 5-day cycle: Sunny Day, Mole Day, Three Veg Day, Acorn Season, Messy Shed.
+- A twist on a 5-day cycle: Sunny Day, Mole Day, Three Kinds Day, Acorn Season, Messy Shed.
 - A small optional goal, 3 ranked runs a day, and a Hall of Hoppers for each day's Top Hopper.
 
 ## How it was built
