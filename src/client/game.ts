@@ -344,7 +344,8 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
     renderEarned(p, s.result !== 'took_throne');
   }
   const out = s.playsLeft <= 0;
-  setText('result-server', out ? null : `${holder} holds the throne`);
+  // After taking it the sub line already says you hold it; naming yourself again only confuses.
+  setText('result-server', out || s.result === 'took_throne' ? null : `${holder} holds the throne`);
   if (out) showTomorrow(day, holder, s.throneScore, s.result === 'took_throne');
 };
 
@@ -503,8 +504,6 @@ const boot = async (): Promise<void> => {
     againBtn.classList.toggle('btn-alt', sharePrimary);
     if (sharePrimary) againBtn.before(shareBtn);
     else el('result-actions').prepend(shareBtn);
-    // Discussing rides under sharing as a text link.
-    shareBtn.after(discussBtn);
     joinBtn.classList.toggle(
       'hidden',
       !canAct || subscribed || today.subreddit === null
