@@ -1,0 +1,31 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ],
+    "outDir": "../dist/types/client-test",
+    "tsBuildInfoFile": "../dist/types/client-test/tsconfig.tsbuildinfo",
+    "rootDir": "../src/client",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": [
+    "../src/client/**/*.test.ts",
+    "../src/client/run.ts",
+    "../src/client/quality.ts",
+    "../src/client/viewmode.ts",
+    "../src/client/playview.ts",
+    "../src/client/data.ts",
+    "../src/client/twists.ts"
+  ],
+  "exclude": [],
+  "references": [
+    {
+      "path": "./tsconfig.shared.json"
+    }
+  ]
+}

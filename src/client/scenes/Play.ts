@@ -13,7 +13,7 @@ import {
   type GameEvent,
   type GameState,
 } from '../../shared/engine/game';
-import type { Timeline, TimelineEvent } from '../../shared/engine/timeline';
+import type { TimelineEvent } from '../../shared/engine/timeline';
 import { attackStonesFor, comboMultHundredths, inLastStand, type Rules } from '../../shared/engine/rules';
 import { TWIST_INFO, type Today } from '../data';
 import { isMuted, readStore, setMuted, sfx, writeStore } from '../audio';
@@ -266,32 +266,8 @@ const reducedMotion = (): boolean => window.matchMedia?.('(prefers-reduced-motio
 type Cell = { img: Phaser.GameObjects.Image; v: number };
 type Ev<K extends GameEvent['type']> = Extract<GameEvent, { type: K }>;
 
-export type RunResult = {
-  score: number;
-  maxChain: number;
-  stonesBlocked: number;
-  /** A column reached the danger zone (top two rows) during the run. */
-  dangerHit: boolean;
-  /** Best combo multiplier used by a pop, in hundredths (130 = ×1.30). */
-  bestCombo: number;
-  ghostScore: number;
-  ghostName: string;
-  win: boolean;
-  ko: boolean;
-  /** KO only: game time (ms) and 0-based column that overflowed. */
-  koT: number | null;
-  koCol: number | null;
-  /** Game ms the run first went ahead of the rival (null if it never led). */
-  firstLeadT: number | null;
-  /** Game ms the final lead began (null unless ahead when the clock stopped). */
-  leadFromT: number | null;
-  /** Total game ms spent ahead of the rival. */
-  leadMs: number;
-  timeline: Timeline;
-};
-
-/** Optional RUN_START payload: the ghost assigned by the server for this run. */
-export type RunOpponent = { ghost: Timeline; ghostName: string };
+import type { RunOpponent, RunResult } from '../run.ts';
+export type { RunOpponent, RunResult } from '../run.ts';
 
 export const RUN_START = 'start-run';
 export const RUN_END = 'run-end';
