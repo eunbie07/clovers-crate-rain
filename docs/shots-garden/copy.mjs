@@ -115,9 +115,18 @@ try {
         const canvas = root.querySelector('canvas');
         const bot = createBot(PERSONAS.sharp, 'copy');
         window.__seen = [];
+        window.__lead = [];
         new MutationObserver(() => {
           for (const c of document.querySelectorAll('#callouts .callout')) if (!window.__seen.includes(c.textContent)) window.__seen.push(c.textContent);
         }).observe(document.getElementById('callouts'), { childList: true, subtree: true, characterData: true });
+        // Bramble's lead lines (fox tag with class "say"), with the run time they showed.
+        const tag = document.getElementById('fox-tag');
+        new MutationObserver(() => {
+          if (tag.classList.contains('say') && !tag.hidden) {
+            const t = `${((duel.run?.t ?? 0) / 1000).toFixed(1)}s ${tag.firstElementChild.textContent}`;
+            if (window.__lead.at(-1) !== t) window.__lead.push(t);
+          }
+        }).observe(tag, { attributes: true, childList: true, subtree: true, characterData: true });
         let id = 1;
         const loop = () => {
           const run = duel.run;
@@ -137,6 +146,7 @@ try {
       });
       const shotWhen = (fn, name, timeout) => page.waitForFunction(fn, null, { timeout, polling: 'raf' }).then(() => shot(page, name).then(() => true)).catch(() => false);
       const passShot = w === 390 ? await shotWhen(() => [...document.querySelectorAll('#callouts .callout')].some((c) => c.textContent.startsWith('Passed')), `copy-pass-${w}x${h}`, 46000) : false;
+      const leadShot = await shotWhen(() => { const g = document.getElementById('fox-tag'); return g.classList.contains('say') && !g.hidden; }, `copy-lead-${w}x${h}`, 40000);
       await page.waitForFunction(() => (window.__duel.run?.t ?? 0) > 22000 || window.__duel.mode === 'ended', null, { timeout: 46000, polling: 'raf' });
       await shot(page, `crate-play-${w}x${h}`, { x: 0, y: h * 0.45, width: w, height: h * 0.55 });
       const bar = await page.locator('#bottom').boundingBox();
@@ -145,7 +155,7 @@ try {
       await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(1300);
       await shot(page, `copy-result-${w === 390 ? 'win' : 'loss'}-${w}x${h}`);
-      results[`run-${w}`] = { passShot, callouts: await page.evaluate(() => window.__seen), next: await text(page, 'result-next'), title: await text(page, 'result-title'), margin: await text(page, 'result-margin'), cut: await overflow(page, '#result .btn, #result-next') };
+      results[`run-${w}`] = { passShot, leadShot, lead: await page.evaluate(() => window.__lead), callouts: await page.evaluate(() => window.__seen), next: await text(page, 'result-next'), title: await text(page, 'result-title'), margin: await text(page, 'result-margin'), cut: await overflow(page, '#result .btn, #result-next') };
       await ctx.close();
     }
   }
