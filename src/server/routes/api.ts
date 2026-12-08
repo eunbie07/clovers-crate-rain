@@ -195,6 +195,26 @@ const threadUrlFor = async (threadId: string | null): Promise<string | null> => 
 };
 
 /**
+ * Garden Gossip comment for day `d`, creating it when missing: on the day's daily post when that
+ * post exists (a failed creation at post time is retried here), else on this post (older posts
+ * predate the sticky thread). One creator per minute (lock), so racing requests never post twice.
+ */
+const ensureThread = async (d: Day): Promise<string | null> => {
+  const existing = await getThreadId(d);
+  if (existing) return existing;
+  const dailyId = await redis.get(keys.dailyPost(d.str));
+  if (isT3(dailyId)) {
+    const daily = await redis.get(keys.postThread(dailyId));
+    if (daily) return daily;
+  }
+  const postId = isT3(dailyId) ? dailyId : context.postId;
+  if (!isT3(postId)) return null;
+  const lock = `${keys.postThread(postId)}:lock`;
+  if (!(await redis.set(lock, '1', { nx: true, expiration: new Date(Date.now() + 60_000) }))) return null;
+  return createSiegeLog(postId, postId === dailyId ? d.index : null);
+};
+
+/**
  * Best effort app reply under the day's Siege Log (falls back to this post's) when the throne
  * changes hands. First DETHRONE_FREE_PER_DAY per day individually, then at most one per hour
  * (slot claimed atomically with SET NX). Never throws.
@@ -204,7 +224,7 @@ const announceDethrone = async (
   text: string
 ): Promise<void> => {
   try {
-    const threadId = await getThreadId(d);
+    const threadId = await ensureThread(d);
     if (!isT1(threadId)) return;
     const key = keys.dethrone(d.str);
     const n = await redis.hIncrBy(key, 'n', 1);
@@ -227,7 +247,7 @@ const announceDethrone = async (
  */
 const announceMilestone = async (d: Day, n: number, text: string): Promise<void> => {
   try {
-    const threadId = await getThreadId(d);
+    const threadId = await ensureThread(d);
     if (!isT1(threadId)) return;
     if (!(await claimMilestone(redis, keys.milestones(d.str), n, DAY_TTL_S))) return;
     await reddit.submitComment({ id: threadId, text, runAs: 'APP' });
@@ -694,18 +714,6 @@ api.get('/log', async (c) => {
     return fail(c, 500, 'bad_request', 'Could not load the log');
   }
 });
-
-/** Siege Log for this post, creating it on first use (older posts predate the sticky thread). */
-const ensureThread = async (d: Day): Promise<string | null> => {
-  const existing = await getThreadId(d);
-  if (existing) return existing;
-  const postId = context.postId;
-  if (!isT3(postId)) return null;
-  const lock = `${keys.postThread(postId)}:lock`;
-  if ((await redis.hSetNX(lock, 'by', 'share')) !== 1) return null;
-  await redis.expire(lock, 60);
-  return createSiegeLog(postId, null);
-};
 
 // "Share to the Siege Log": explicit button click only. Posts as the user, as a reply to the one
 // stickied app comment, with the server-recorded result of one of the user's own runs. Once per run.
