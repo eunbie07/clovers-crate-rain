@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOUSE_NAME } from './api.ts';
+import { HOUSE_LABEL, HOUSE_NAME } from './api.ts';
 import { RULES_VERSION, RULES_VERSION_R3, rulesForTwist } from './engine/rules.ts';
 import type { Timeline } from './engine/timeline.ts';
 import { TWIST_INFO } from './twists.ts';
@@ -123,12 +123,29 @@ void test('shareText: score, day and outcome in one line that asks for a reply',
 
 void test('shareText is spoiler-free plain text: no emoji, no em dash, no username mention', () => {
   const all = (['took_throne', 'defended', 'lost'] as const).map((result) =>
-    shareText({ dayIndex: D, endT: 30_000, score: 1200, result, opponent: { name: 'Bob', score: 900 }, goalMet: true, streak: 14 })
+    shareText({ dayIndex: D, endT: 30_000, score: 1200, result, opponent: { name: 'u/Bob', score: 900 }, goalMet: true, streak: 14 })
   );
   for (const t of all) {
     assert.equal(emojiCount(t), 0);
-    assert.doesNotMatch(t, /—|u\/|Bob/);
+    assert.doesNotMatch(t, /—|u\//);
   }
+  // Only taking the Golden Carrot names who held it (plainly, as dethrone replies do).
+  assert.match(all[0]!, /from Bob by 300\./);
+  assert.doesNotMatch(all[1]! + all[2]!, /Bob/);
+});
+
+void test('shareText names the player you took the Golden Carrot from (same words client and server)', () => {
+  const base = { dayIndex: D, endT: 45_000, score: 2123, result: 'took_throne' as const };
+  const server = shareText({ ...base, opponent: { name: 'sproutqueen', score: 1958 } });
+  assert.equal(server, "2,123 on Day 12: took the Golden Carrot from sproutqueen by 165. Who's next?");
+  assert.equal(shareText({ ...base, opponent: { name: 'u/sproutqueen', score: 1958 } }), server);
+  assert.equal(
+    shareText({ ...base, streak: 4, opponent: { name: 'sproutqueen', score: 1958 } }),
+    "2,123 on Day 12: took the Golden Carrot from sproutqueen by 165. Streak 4. Who's next?"
+  );
+  // The fox is never named, on either side.
+  assert.equal(shareText({ ...base, opponent: { name: HOUSE_NAME, score: 1958 } }), "2,123 on Day 12: took the Golden Carrot. Who's next?");
+  assert.equal(shareText({ ...base, opponent: { name: HOUSE_LABEL, score: 1958 } }), "2,123 on Day 12: took the Golden Carrot. Who's next?");
 });
 
 void test('shareText spends no words on the goal', () => {
@@ -138,7 +155,7 @@ void test('shareText spends no words on the goal', () => {
 });
 
 void test('shareText streak: only from 3 days (the first rank)', () => {
-  const base = { dayIndex: D, endT: 45_000, score: 2123, result: 'took_throne' as const, opponent: { name: 'Alice', score: 1980 } };
+  const base = { dayIndex: D, endT: 45_000, score: 2123, result: 'took_throne' as const, opponent: { name: HOUSE_NAME, score: 1980 } };
   assert.equal(shareText({ ...base, streak: 0 }), "2,123 on Day 12: took the Golden Carrot. Who's next?");
   assert.equal(shareText({ ...base, streak: 2 }), "2,123 on Day 12: took the Golden Carrot. Who's next?");
   assert.equal(shareText({ ...base, streak: 4, goalMet: true }), "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?");
@@ -252,17 +269,20 @@ void test('isClose: within 50 points or 3% of the rival score, whichever is larg
   assert.equal(isClose(-61, 2000), false);
 });
 
-void test('shareText close win: snatched the Golden Carrot by N (boundary included)', () => {
+void test('shareText close win over the fox: snatched the Golden Carrot by N (boundary included)', () => {
   const base = { dayIndex: D, endT: 45_000, result: 'took_throne' as const };
+  const H = HOUSE_NAME;
   assert.equal(
-    shareText({ ...base, score: 1112, opponent: { name: 'Alice', score: 1100 } }),
+    shareText({ ...base, score: 1112, opponent: { name: H, score: 1100 } }),
     "1,112 on Day 12: snatched the Golden Carrot by 12. Who's next?"
   );
-  assert.match(shareText({ ...base, score: 150, opponent: { name: 'A', score: 100 } }), /snatched the Golden Carrot by 50\./);
-  assert.match(shareText({ ...base, score: 151, opponent: { name: 'A', score: 100 } }), /: took the Golden Carrot\./);
-  assert.match(shareText({ ...base, score: 2060, opponent: { name: 'A', score: 2000 } }), /snatched the Golden Carrot by 60\./);
-  assert.match(shareText({ ...base, score: 2061, opponent: { name: 'A', score: 2000 } }), /: took the Golden Carrot\./);
-  assert.match(shareText({ ...base, score: 41_200, opponent: { name: 'A', score: 40_000 } }), /snatched the Golden Carrot by 1,200\./);
+  assert.match(shareText({ ...base, score: 150, opponent: { name: H, score: 100 } }), /snatched the Golden Carrot by 50\./);
+  assert.match(shareText({ ...base, score: 151, opponent: { name: H, score: 100 } }), /: took the Golden Carrot\./);
+  assert.match(shareText({ ...base, score: 2060, opponent: { name: H, score: 2000 } }), /snatched the Golden Carrot by 60\./);
+  assert.match(shareText({ ...base, score: 2061, opponent: { name: H, score: 2000 } }), /: took the Golden Carrot\./);
+  assert.match(shareText({ ...base, score: 41_200, opponent: { name: H, score: 40_000 } }), /snatched the Golden Carrot by 1,200\./);
+  // Over a real holder the margin always shows, with the name.
+  assert.match(shareText({ ...base, score: 2061, opponent: { name: 'A', score: 2000 } }), /: took the Golden Carrot from A by 61\./);
 });
 
 void test('shareText close loss: N short of the Golden Carrot, only for a held Golden Carrot you lost to', () => {
@@ -322,11 +342,11 @@ void test('comebackOf: behind at the Last Stand start (r3), else at 30 s, and wo
 void test('shareText comeback: only on a won duel, in the outcome, still one line', () => {
   const base = { dayIndex: D, endT: 45_000, streak: 4, goalMet: true };
   assert.equal(
-    shareText({ ...base, score: 1112, result: 'took_throne', opponent: { name: 'A', score: 1100 }, comeback: 'last_stand' }),
+    shareText({ ...base, score: 1112, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1100 }, comeback: 'last_stand' }),
     "1,112 on Day 12: snatched the Golden Carrot by 12 at Sundown. Streak 4. Who's next?"
   );
   assert.equal(
-    shareText({ ...base, streak: 0, goalMet: false, score: 2000, result: 'took_throne', opponent: { name: 'A', score: 1000 }, comeback: 'checkpoint' }),
+    shareText({ ...base, streak: 0, goalMet: false, score: 2000, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1000 }, comeback: 'checkpoint' }),
     "2,000 on Day 12: took the Golden Carrot from behind. Who's next?"
   );
   assert.match(
@@ -341,8 +361,9 @@ void test('shareText comeback: only on a won duel, in the outcome, still one lin
     );
   }
   for (const c of ['last_stand', 'checkpoint'] as const) {
-    const t = shareText({ ...base, score: 1112, result: 'took_throne', opponent: { name: 'Bob', score: 1100 }, comeback: c });
-    assert.doesNotMatch(t, /—|\n|u\/|Bob/);
+    const t = shareText({ ...base, score: 1112, result: 'took_throne', opponent: { name: 'u/Bob', score: 1100 }, comeback: c });
+    assert.match(t, /from Bob by 12 /);
+    assert.doesNotMatch(t, /—|\n|u\//);
     assert.equal(emojiCount(t), 0);
   }
 });

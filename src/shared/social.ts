@@ -90,10 +90,20 @@ export const isClose = (margin: number, rivalScore: number): boolean => {
   return m <= 50 || m * 100 <= rivalScore * 3;
 };
 
+/**
+ * The real player a run was against, as dethrone replies write names: plain, no "u/" (no mention
+ * notification). Null for the House (the fox). The client passes "u/name" or the House label.
+ */
+const rivalPlayer = (name: string): string | null =>
+  name === HOUSE_NAME || name === HOUSE_LABEL ? null : name.replace(/^u\//, '');
+
 const outcome = (o: ShareInput): string => {
   const d = o.score - o.opponent.score;
-  if (o.result === 'took_throne')
+  if (o.result === 'took_throne') {
+    const who = rivalPlayer(o.opponent.name);
+    if (who !== null && d > 0) return `took the Golden Carrot from ${who} by ${fmt(d)}`;
     return d > 0 && isClose(d, o.opponent.score) ? `snatched the Golden Carrot by ${fmt(d)}` : 'took the Golden Carrot';
+  }
   if (o.result === 'lost') return `planter overflowed at ${Math.round(o.endT / 1000)}s`;
   // Held: either the ghost won, or we beat it but the Golden Carrot had already moved higher.
   if (d > 0) return 'won my duel, but the Golden Carrot moved on';
@@ -140,7 +150,8 @@ const streakPart = (n: number | undefined): string => (n === undefined || n < 3 
 
 /**
  * Spoiler-free one line a player posts to Garden Gossip (wins and losses), ending in a question
- * others can answer: "2,123 on Day 3: took the Golden Carrot. Streak 4. Who's next?"
+ * others can answer: "2,123 on Day 3: took the Golden Carrot from Alice by 165. Streak 4. Who's next?"
+ * (a real holder is named plainly, as in dethrone replies; the fox is not named).
  * (`goalMet` stays on the input for older callers; the line no longer spends words on it.)
  */
 export const shareText = (o: ShareInput): string =>
