@@ -39,7 +39,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=me
 const today = (over = {}) => ({
   type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed,
   rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: dayNumber(DAY), total: 12, streak: 2, bestStreak: 4,
-  threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null, ...over,
+  threadId: null, threadUrl: null, subreddit: 'crate_rain_dev', subscribed: false, yesterday: null, ...over,
 });
 const api = ({ todayOver = {}, opponent = house, opponentName = 'House Champion', submit }) => (path, body) => {
   if (path === '/api/today') return today(todayOver);

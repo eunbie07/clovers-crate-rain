@@ -52,7 +52,7 @@ const open = async (w, h, d) => {
     if (route.request().method() === 'POST') posts.push({ path: url.pathname, body });
     let res;
     if (url.pathname === '/api/today') {
-      res = { type: 'today', houseScore: d.house.final.score, day: new Date(d.day * 86_400_000).toISOString().slice(0, 10), dayIndex: d.day, twist: d.twist, seed: d.seed, rulesVer: d.rules.ver, champion: null, house: d.house, playsLeft: 3, username: 'tester', dayNumber: d.day - R2_DAY + 2, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null };
+      res = { type: 'today', houseScore: d.house.final.score, day: new Date(d.day * 86_400_000).toISOString().slice(0, 10), dayIndex: d.day, twist: d.twist, seed: d.seed, rulesVer: d.rules.ver, champion: null, house: d.house, playsLeft: 3, username: 'tester', dayNumber: d.day - R2_DAY + 2, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'crate_rain_dev', subscribed: false, yesterday: null };
     } else if (url.pathname === '/api/log') res = { type: 'log', day: '', log: [], leaderboard: [], hall: [] };
     else if (url.pathname === '/api/run/start') res = { type: 'runStart', runId: `r${posts.length}`, opponent: d.house, opponentName: 'House Champion', ver: 0, playsLeft: 2 };
     else if (url.pathname === '/api/run/submit') {

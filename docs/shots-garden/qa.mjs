@@ -28,7 +28,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=me
 const todayBody = (over = {}) => ({
   type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed,
   rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 1, bestStreak: 2,
-  threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null, ...over,
+  threadId: null, threadUrl: null, subreddit: 'crate_rain_dev', subscribed: false, yesterday: null, ...over,
 });
 
 /** A page with console error capture; `api` decides the /api/* stubs (null = offline). */

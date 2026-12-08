@@ -36,7 +36,7 @@ const open = async (w, h, touch = false) => {
   await page.route('**/api/**', async (route) => {
     const url = new URL(route.request().url());
     let res;
-    if (url.pathname === '/api/today') res = { type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed: `day-${DAY}`, rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null };
+    if (url.pathname === '/api/today') res = { type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed: `day-${DAY}`, rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'crate_rain_dev', subscribed: false, yesterday: null };
     else if (url.pathname === '/api/log') res = { type: 'log', day: '', log: [], leaderboard: [], hall: [] };
     else if (url.pathname === '/api/run/start') res = { type: 'runStart', runId: 'r1', opponent: house, opponentName: 'House Champion', ver: 0, playsLeft: 2 };
     else if (url.pathname === '/api/run/submit') res = { type: 'submit', result: 'defended', beatOpponent: false, yourScore: 0, throneScore: house.final.score, rank: 3, champion: { username: 'House Champion', score: house.final.score, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 2, playersToday: 4, siegeNumber: 13 };

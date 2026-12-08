@@ -31,7 +31,7 @@ const todayBody = (d, { champ = null, playsLeft = 3 } = {}) => ({
   type: 'today', houseScore: d.house.final.score, day: new Date(d.day * 86_400_000).toISOString().slice(0, 10), dayIndex: d.day, twist: d.twist, seed: d.seed,
   rulesVer: d.rules.ver, champion: champ ? { username: champ, score: 812, ver: 2, timeline: { ...d.house, final: { ...d.house.final, score: 812 } } } : null, championAvatar: null,
   house: champ ? null : d.house, playsLeft, username: 'tester', dayNumber: d.day - DAY + 3, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null,
-  subreddit: 'CratesRain', subscribed: false, yesterday: null,
+  subreddit: 'crate_rain_dev', subscribed: false, yesterday: null,
 });
 
 const open = async (w, h, handler) => {

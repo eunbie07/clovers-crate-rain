@@ -4,7 +4,7 @@ A 45-second daily duel that lives inside a Reddit post. You are Clover the rabbi
 
 If you beat the Top Hopper's score in 45 seconds, you hold the Golden Carrot and your run becomes the one the next person has to beat.
 
-I built it on Devvit Web for the Reddit Game of the Day Hackathon. It is a separate entry from Throne of Chains and reuses that project's server and deterministic engine; what is new is the input model (you are the piece) and the 3D view. The game is 3D (Three.js) and needs WebGL. There is no 2D fallback: without WebGL it shows a card saying so. Day numbers count from Dec 7, 2026 (Day 1, the day the engine shipped), and the in-app footer says launched Dec 8, 2026. It runs on my test subreddit (under 200 members) and isn't published.
+I built it on Devvit Web for the Reddit Game of the Day Hackathon. It is a separate entry from Throne of Chains and reuses that project's server and deterministic engine; what is new is the input model (you are the piece) and the 3D view. The game is 3D (Three.js) and needs WebGL. There is no 2D fallback: without WebGL it shows a card saying so. Day 1 is Dec 8, 2026 (UTC), the launch day, and Dec 9 is Day 2 (the rules and seeds count from Dec 7, which also shows as Day 1). It runs on my test subreddit, r/crate_rain_dev (under 200 members), and isn't published.
 
 ## How to play
 
