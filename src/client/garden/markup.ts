@@ -56,7 +56,7 @@ export const GARDEN_MARKUP = `
       <div>Combo <b id="combo" class="num">x1.00</b></div>
       <div>Bonks <b id="smashed" class="num">0</b></div>
     </div>
-    <button id="mute" class="icon-btn" type="button" aria-label="Toggle sound">Sound</button>
+    <button id="mute" class="icon-btn" type="button" aria-pressed="true">Sound on</button>
   </footer>
 </div>
 <section id="card-start" class="card" aria-labelledby="start-title">

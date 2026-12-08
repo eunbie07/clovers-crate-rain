@@ -82,4 +82,7 @@ Local edits inside copied files (beyond the import rewrite):
   lib/world.ts PORTRAIT_34_GARDEN_POINTS top 13.95 -> 14.6 (a little sky for the arcs; taps shrink 1-2 px at most).
   lib/world.ts RABBIT_POINTS crest fit points 14.55 -> 14.0 (the badge never reaches 14.55; the wide planter grows).
   garden.css   wide (docked) HUD: panels 230 -> 290 px, no text under 14 px, bigger scores and queue.
+  hud.ts       setMuted: the button reads "Sound on" / "Sound off" with aria-pressed (was "Sound" / "Muted").
+  markup.ts    #mute starts as "Sound on", aria-pressed="true" (no aria-label: the text says it).
+  garden.css   .icon-btn white-space: nowrap.
 New files (not upstream): day.ts, host.css, UPSTREAM.

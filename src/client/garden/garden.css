@@ -249,6 +249,7 @@
   border: 3px solid var(--g-ink);
   border-radius: 999px;
   padding: 6px 10px;
+  white-space: nowrap;
   cursor: pointer;
 }
 .game-garden .icon-btn.off {

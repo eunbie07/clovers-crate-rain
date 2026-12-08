@@ -477,8 +477,10 @@ export class Hud {
   }
 
   setMuted(m: boolean): void {
+    // A toggle that says its state: "Sound on" pressed, "Sound off" not (aria-pressed for screen readers).
     this.mute.classList.toggle('off', m);
-    this.mute.textContent = m ? 'Muted' : 'Sound';
+    this.mute.textContent = m ? 'Sound off' : 'Sound on';
+    this.mute.setAttribute('aria-pressed', String(!m));
   }
 
   showStart(on: boolean): void {
