@@ -586,6 +586,38 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
 
   // ------------------------------------------------------------------ loop
 
+  /**
+   * Slow-frame guard (hot or slow phones): a moving average of frame time during a run; above
+   * SLOW_FRAME_MS for SLOW_HOLD_MS, the pixel ratio drops one step (never below 1, at most twice a
+   * session, never raised again). Game timing and tap mapping do not depend on the pixel ratio.
+   */
+  const SLOW_FRAME_MS = 24;
+  const SLOW_HOLD_MS = 2000;
+  let frameAvg = 16.7;
+  let slowSince = -1;
+  let dprSteps = 0;
+  root.dataset.pixelRatio = String(world.renderer.getPixelRatio());
+  const watchFrames = (t: number, ms: number): void => {
+    if (!live() || duel.paused || dprSteps >= 2) {
+      slowSince = -1;
+      return;
+    }
+    frameAvg += (Math.min(ms, 250) - frameAvg) * 0.1;
+    if (frameAvg <= SLOW_FRAME_MS) slowSince = -1;
+    else if (slowSince < 0) slowSince = t;
+    else if (t - slowSince >= SLOW_HOLD_MS) {
+      const pr = world.renderer.getPixelRatio();
+      dprSteps = pr > 1 ? dprSteps + 1 : 2;
+      if (pr > 1) {
+        world.renderer.setPixelRatio(Math.max(1, pr - 0.5));
+        root.dataset.pixelRatio = String(world.renderer.getPixelRatio());
+        layout();
+      }
+      slowSince = -1;
+      frameAvg = 16.7;
+    }
+  };
+
   let last = performance.now();
   const frame = (): void => {
     if (destroyed || failed) return;
@@ -597,6 +629,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
         raf = requestAnimationFrame(frame);
         return;
       }
+      watchFrames(t, t - last);
       const dt = Math.min(0.1, (t - last) / 1000);
       last = t;
       if (contextLost) {
