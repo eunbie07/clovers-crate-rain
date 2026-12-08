@@ -224,7 +224,6 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   el('r-ghost-name').title = r.ghostName;
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
-  el('r-blocked').textContent = String(r.stonesBlocked);
   // Always the same three tiles (best chain, rank, streak); a dash until the server fills one in.
   // The daily goal only when achieved, as one short line under the supporting line.
   setText('result-goal', goalOk ? `Goal done: ${goal.text}` : null);
