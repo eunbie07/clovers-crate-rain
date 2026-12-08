@@ -1,4 +1,4 @@
-// Hall of Kings: one permanent entry per finished day (pure, no Devvit imports, unit-tested).
+// Hall of Hoppers: one permanent entry per finished day (pure, no Devvit imports, unit-tested).
 
 import type { Timeline } from '../../shared/engine/timeline.ts';
 import { HOUSE_NAME, type HallEntry } from '../../shared/api.ts';

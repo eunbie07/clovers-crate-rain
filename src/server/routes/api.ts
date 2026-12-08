@@ -159,7 +159,7 @@ const getTotal = async (d: Day): Promise<number> =>
   Number((await redis.get(keys.total(d.str))) ?? 0) || 0;
 
 /**
- * Siege Log comment for day `d`: the daily post's thread (where dethrone and finale replies go), so
+ * Garden Gossip comment for day `d`: the daily post's thread (where dethrone and finale replies go), so
  * Share, Discuss and the announcements share one conversation; this post's own thread as fallback.
  */
 const getThreadId = async (d: Day): Promise<string | null> => {
@@ -170,7 +170,7 @@ const getThreadId = async (d: Day): Promise<string | null> => {
 };
 
 /**
- * Web link to the Siege Log comment. Built from ids when the thread belongs to this post;
+ * Web link to the Garden Gossip comment. Built from ids when the thread belongs to this post;
  * otherwise (daily post's thread) read the comment's permalink. Best effort: null on failure.
  */
 const threadUrlFor = async (threadId: string | null): Promise<string | null> => {
@@ -215,7 +215,7 @@ const ensureThread = async (d: Day): Promise<string | null> => {
 };
 
 /**
- * Best effort app reply under the day's Siege Log (falls back to this post's) when the throne
+ * Best effort app reply under the day's Garden Gossip (falls back to this post's) when the throne
  * changes hands. First DETHRONE_FREE_PER_DAY per day individually, then at most one per hour
  * (slot claimed atomically with SET NX). Never throws.
  */
@@ -242,7 +242,7 @@ const announceDethrone = async (
 };
 
 /**
- * Best effort app reply under the day's Siege Log when the day's siege count reaches milestone `n`.
+ * Best effort app reply under the day's Garden Gossip when the day's siege count reaches milestone `n`.
  * Claimed with HSETNX per (day, milestone) before posting, so it goes out at most once. Never throws.
  */
 const announceMilestone = async (d: Day, n: number, text: string): Promise<void> => {
@@ -601,7 +601,7 @@ api.post('/run/submit', async (c) => {
     // The day's siege count after this run: the value incrBy returned (remembered on the run for a retry).
     let siegeNumber: number | undefined = Number(runHash.siege) || undefined;
     try {
-      // Remembered on the run so "Share to the Siege Log" can only post what the server recorded.
+      // Remembered on the run so "Post to comments" can only post what the server recorded.
       await redis.hSet(keys.run(runId), {
         score: String(score),
         maxChain: String(maxChain),
@@ -679,7 +679,7 @@ api.post('/run/submit', async (c) => {
   }
 });
 
-/** Hall of Kings, newest first. Backfills the newest finished day if the day-close job missed it.
+/** Hall of Hoppers, newest first. Backfills the newest finished day if the day-close job missed it.
  * Best effort: a hall failure never fails the log. */
 const getHall = async (now: number) => {
   try {
@@ -717,7 +717,7 @@ api.get('/log', async (c) => {
   }
 });
 
-// "Share to the Siege Log": explicit button click only. Posts as the user, as a reply to the one
+// "Post to comments": explicit button click only. Posts as the user, as a reply to the one
 // stickied app comment, with the server-recorded result of one of the user's own runs. Once per run.
 api.post('/share', async (c) => {
   const username = await reddit.getCurrentUsername();

@@ -12,7 +12,7 @@ import { setChampionFlair, syncChampionFlair } from './flair';
 const THREAD_TTL_S = 30 * 86_400;
 
 /**
- * Posts the app's "Siege Log" prompt comment on a game post and stickies it. Players' score
+ * Posts the app's "Garden Gossip" prompt comment on a game post and stickies it. Players' score
  * replies go under this one comment (Devvit score-comment guidance). Best effort: returns null
  * on failure so post creation and the game never depend on it.
  */
@@ -70,8 +70,8 @@ export const readDaySummary = async (dayIndex: number): Promise<DaySummary | nul
 };
 
 /**
- * Hall of Kings: writes the finished day's final champion once, permanently (HSETNX, no TTL).
- * Old Garran's days are kept (`house: true`) when somebody besieged him; a day nobody played,
+ * Hall of Hoppers: writes the finished day's final champion once, permanently (HSETNX, no TTL).
+ * The house rival's days are kept (`house: true`) when somebody played; a day nobody played,
  * or whose keys have expired, writes nothing. Returns whether an entry was written now.
  */
 export const recordHall = async (dayIndex: number): Promise<boolean> => {
@@ -104,7 +104,7 @@ export const createPost = async () => {
 const DAILY_POST_TTL_MS = 7 * 86_400_000;
 
 /**
- * Daily post: the title names today's twist; the sticky Siege Log opens with a twist discussion
+ * Daily post: the title names today's twist; the sticky Garden Gossip opens with a twist discussion
  * prompt and where yesterday's throne stands (not final until the day-close at 02:05 UTC). Once per
  * day: the day's post key is claimed with SET NX, so the cron and the mod menu never both post.
  * `created: false` returns the existing post id (null while another request is still creating it).
@@ -193,7 +193,7 @@ const CLOSED_TTL_MS = 7 * 86_400_000;
 
 /**
  * Day finale (scheduler, 02:05 UTC for the previous day, after its 2 h submission window): one app
- * reply under that day's Siege Log with the final champion, top 3 and siege count. Once per day
+ * reply under that day's Garden Gossip with the final champion, top 3 and siege count. Once per day
  * (the closed key); skipped when there is no thread or nobody played.
  */
 export const postDayClose = async (dayIndex: number): Promise<string | null> => {

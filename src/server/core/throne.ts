@@ -25,17 +25,17 @@ export const keys = {
   run: (id: string) => `run:${id}`,
   /** Sieges finished today (all players). */
   total: (d: string) => `day:${d}:total`,
-  /** Stickied Siege Log comment of the daily post. */
+  /** Stickied Garden Gossip comment of the daily post. */
   dayThread: (d: string) => `day:${d}:thread`,
-  /** Stickied Siege Log comment of any game post (score replies go here). */
+  /** Stickied Garden Gossip comment of any game post (score replies go here). */
   postThread: (postId: string) => `post:${postId}:thread`,
   /** Dethrone-reply throttle: hash { n: throne changes today, last: ms of last reply }. */
   dethrone: (d: string) => `day:${d}:dethrone`,
   /** Hourly dethrone-reply slot (SET NX with a 1h expiry). */
   dethroneSlot: (d: string) => `day:${d}:dethrone:slot`,
-  /** Siege Log milestone replies claimed today: hash milestone -> ms (HSETNX, once each). */
+  /** Garden Gossip milestone replies claimed today: hash milestone -> ms (HSETNX, once each). */
   milestones: (d: string) => `day:${d}:milestones`,
-  /** Cached permalink of a Siege Log comment. */
+  /** Cached permalink of a Garden Gossip comment. */
   threadUrl: (commentId: string) => `thread:${commentId}:url`,
   /** Set once the day-close finale reply has been posted. */
   closed: (d: string) => `day:${d}:closed`,
@@ -44,7 +44,7 @@ export const keys = {
   /** /run/start idempotency: the start response for a client nonce (short-lived). */
   startNonce: (user: string, nonce: string) => `start:${user}:${nonce}`,
   streak: (user: string) => `user:${user}:streak`,
-  /** Hall of Kings: hash day string -> HallEntry JSON. Permanent (no TTL). */
+  /** Hall of Hoppers: hash day string -> HallEntry JSON. Permanent (no TTL). */
   hall: 'hall',
   subscribed: (user: string) => `user:${user}:sub`,
   /** Username currently wearing the app-set champion flair. */
