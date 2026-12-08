@@ -107,7 +107,10 @@ export const rulesForTwist = (id: TwistId, version: RulesVersion = RULES_VERSION
  */
 export const TWIST_LAUNCH_DAY_INDEX = Math.floor(Date.UTC(2026, 11, 7) / 86_400_000);
 
-/** First UTC day on r3 rules (2026-12-09). Earlier days (Day 1 and Day 2) stay on r2 forever. */
+/**
+ * First UTC day on r3 rules (2026-12-09, displayed as Day 2). The two days before it (2026-12-07, the
+ * anchor, and 2026-12-08, displayed as Day 1; dayNumber clamps the anchor to 1 too) stay on r2 forever.
+ */
 export const R3_START_DAY_INDEX = TWIST_LAUNCH_DAY_INDEX + 2;
 
 export const rulesVersionForDay = (dayIndex: number): RulesVersion =>
