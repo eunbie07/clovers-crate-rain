@@ -400,13 +400,17 @@ export class Duel {
     switch (e.type) {
       case 'hop':
         sfx.hop();
+        this.onTeach?.('hop');
         break;
       case 'crestLock':
         sfx.lock();
         this.lockV = now;
         this.locks++;
         // Teach by doing: the first few times a crate locks onto him, one word says what to do.
-        if (this.locks <= 3 && this.run && e.col === rabbitCol(this.run)) this.hud.callout('Hop!', '', PRIO.danger);
+        if (this.run && e.col === rabbitCol(this.run)) {
+          if (this.onTeach) this.onTeach('lock');
+          else if (this.locks <= 3) this.hud.callout('Hop!', '', PRIO.danger);
+        }
         this.wall.flashLane(e.col);
         break;
       case 'crestLand':
@@ -439,13 +443,14 @@ export class Duel {
         this.fx.dust(this.tmp, 0xfff4dc, 4, 0.22, 0.5, 0.32, 0.25, 0.85);
         this.fx.chunks(this.tmp, 0xffd23a, 7, 2.6, 0.09, 2);
         this.hud.say('BONK!', 'rival', PRIO.bonk);
+        this.onTeach?.('bonk');
         break;
       case 'nearMiss':
         this.closeCalls++;
         this.dbg.closeV = now;
         this.rabbit.close(now);
         sfx.close();
-        this.hud.say('Close!', 'good', PRIO.chain);
+        this.hud.say('Nice dodge!', 'good', PRIO.chain);
         // A whoosh of dust where he just was.
         this.tmp.set(cellX(e.col), this.wall.surfaceY(e.col) + 0.35, RABBIT_Z + 0.3);
         this.fx.dust(this.tmp, 0xe8dcc0, 6, 0.35, 0.9, 0.5, 0.6, 0.6);
@@ -662,6 +667,7 @@ export class Duel {
     this.siege.answer(info.x, info.y, this.vclock, info.step);
     sfx.shoot();
     if (this.run) this.rabbit.cheer(this.vclock, info.step);
+    if (this.run) this.onTeach?.('pop');
     if (info.step >= 2) {
       this.dbg.chainStep = info.step;
       this.dbg.chainV = this.vclock;
@@ -704,6 +710,12 @@ export class Duel {
 
   /** Set by the host: called once, instead of the garden's own result card, when a run is over. */
   onFinish: (() => void) | null = null;
+
+  /**
+   * Set by the host on the player's first run only: Clover hopped, a crate locked on him, he popped,
+   * he got bonked. Its first-run cues then replace the "Hop!" callouts.
+   */
+  onTeach: ((k: 'hop' | 'lock' | 'pop' | 'bonk') => void) | null = null;
 
   /** Rebuilds for another day (only between runs). */
   setToday(today: Today): void {

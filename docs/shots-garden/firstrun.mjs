@@ -1,0 +1,245 @@
+// First-run QA: the first-run cue sequence, the loss card's first line, Bramble's held acorn, and
+// one whole first run at 320x568 with sound muted. dist/client, /api/* stubbed, r3 day (Dec 9).
+// Usage (repo root, after npm run build):
+//   npx rolldown src/rabbit/bot.ts --format iife --name __rbot --file <tmp>/bot.iife.js
+//   BOT=<tmp>/bot.iife.js node --experimental-strip-types docs/shots-garden/firstrun.mjs [fox|cues|loss|full ...]
+import { chromium } from '/Users/a311/Documents/ChatGPT/dev/node_modules/playwright/index.mjs';
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { twistForDay } from '../../src/shared/engine/rules.ts';
+import { generateHouseTimeline } from '../../src/shared/gen/bot.ts';
+
+const OUT = new URL('.', import.meta.url).pathname;
+const PORT = 8796;
+const BOT = readFileSync(process.env.BOT, 'utf8');
+const only = new Set(process.argv.slice(2));
+const want = (k) => only.size === 0 || only.has(k);
+const DAY = Math.floor(Date.UTC(2026, 11, 9) / 86_400_000);
+const { id: twist, rules } = twistForDay(DAY);
+const house = generateHouseTimeline(rules, `day-${DAY}`);
+const strong = { ...house, final: { ...house.final, score: 9_999 } };
+const errors = [];
+const results = {};
+const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', 'dist/client'], { stdio: 'ignore' });
+await new Promise((r) => setTimeout(r, 800));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=metal'] });
+
+/** `store`: localStorage set before the page loads (null: a fresh device, the first run). */
+const open = async (w, h, { store = null, opponent = house, muted = false } = {}) => {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+  await ctx.addInitScript({ content: `${BOT}\nwindow.__rbot = __rbot;` });
+  if (store || muted) {
+    const entries = { ...(store ?? {}), ...(muted ? { 'toc-muted': '1' } : {}) };
+    await ctx.addInitScript({ content: `for (const [k, v] of Object.entries(${JSON.stringify(entries)})) localStorage.setItem(k, v);` });
+  }
+  await ctx.route('**/gardenview.js', async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace(/(\w+)\.onFinish=(\w+);/, '$1.onFinish=$2;window.__duel=$1;');
+    await route.fulfill({ response: res, body });
+  });
+  const page = await ctx.newPage();
+  const tag = `${w}x${h}`;
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${tag}] ${m.text()}`); });
+  page.on('pageerror', (e) => errors.push(`[${tag}] pageerror ${e.message}`));
+  await page.route('**/api/**', async (route) => {
+    const url = new URL(route.request().url());
+    const body = route.request().postData() ? JSON.parse(route.request().postData()) : null;
+    let res;
+    if (url.pathname === '/api/today') res = { type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed: `day-${DAY}`, rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null };
+    else if (url.pathname === '/api/log') res = { type: 'log', day: '', log: [], leaderboard: [], hall: [] };
+    else if (url.pathname === '/api/run/start') res = { type: 'runStart', runId: 'r1', opponent, opponentName: 'House Champion', ver: 0, playsLeft: 2 };
+    else if (url.pathname === '/api/run/submit') {
+      const s = body.timeline.final.score;
+      res = { type: 'submit', result: 'defended', beatOpponent: false, yourScore: s, throneScore: opponent.final.score, rank: 3, champion: { username: 'House Champion', score: opponent.final.score, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 2, playersToday: 4, siegeNumber: 13 };
+    } else return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(res) });
+  });
+  await page.goto(`http://localhost:${PORT}/game.html`);
+  await page.locator('#start-btn:enabled').waitFor({ timeout: 20000 });
+  await page.waitForTimeout(600);
+  return { ctx, page };
+};
+
+/**
+ * In the page: `bot` hops with the scripted player ('novice' persona: a slow first-timer), 'still'
+ * never hops. Records every first-run cue (text, run time, its box and the lane's box) and whether a
+ * cue ever covered the column in use or two showed at once.
+ */
+const drive = (page, mode) => page.evaluate((mode) => {
+  const { createBot, botAct, PERSONAS } = window.__rbot;
+  const duel = window.__duel;
+  const root = document.querySelector('.garden-view');
+  const canvas = root.querySelector('canvas');
+  const bot = createBot(PERSONAS[mode] ?? PERSONAS.sharp, 'firstrun');
+  const log = { cues: [], overLane: [], twoAtOnce: 0, hopCallouts: 0 };
+  window.__log = log;
+  let id = 1;
+  const tap = (col) => {
+    const r = root.getBoundingClientRect();
+    const o = { clientX: r.left + Number(root.dataset.cols.split(',')[col]), clientY: r.top + r.height * 0.55, pointerId: id++, bubbles: true, isPrimary: true, pointerType: 'mouse' };
+    canvas.dispatchEvent(new PointerEvent('pointerdown', o));
+    canvas.dispatchEvent(new PointerEvent('pointerup', o));
+  };
+  return new Promise((resolve) => {
+    const loop = () => {
+      const run = duel.run;
+      if (duel.mode === 'playing' && run && !duel.paused) {
+        if (mode !== 'still') {
+          const shadow = { ...run, rabbit: { ...run.rabbit } };
+          botAct(bot, shadow);
+          if (shadow.rabbit.goal !== run.rabbit.goal) tap(shadow.rabbit.goal);
+        }
+        // Frames with a "Hop!" callout on screen.
+        if ([...document.querySelectorAll('#callouts .callout')].some((c) => c.textContent === 'Hop!' && c.offsetParent !== null)) log.hopCallouts++;
+        const shown = [...root.querySelectorAll('.first-hint')];
+        if (shown.length > 1) log.twoAtOnce++;
+        for (const el of shown) {
+          const p = el.querySelector('p');
+          const text = p.textContent;
+          if (log.cues.at(-1)?.text !== text) log.cues.push({ text, t: Math.round(run.t) });
+          if (!el.classList.contains('first-cue')) continue;
+          // The lane: the falling crate's column, else Clover's, from the column centres on the face.
+          const xs = root.dataset.cols.split(',').map(Number);
+          const lane = run.crest.falling ? run.crest.col : Math.round(run.rabbit.x);
+          const half = (xs[5] - xs[0]) / 10;
+          const rr = root.getBoundingClientRect();
+          const b = p.getBoundingClientRect();
+          const l = rr.left + xs[lane] - half;
+          const r = rr.left + xs[lane] + half;
+          if (b.right > l + 1 && b.left < r - 1) log.overLane.push({ text, t: Math.round(run.t), lane, cue: [Math.round(b.left), Math.round(b.right)], laneX: [Math.round(l), Math.round(r)] });
+        }
+      }
+      if (duel.mode === 'ended') return resolve(log);
+      requestAnimationFrame(loop);
+    };
+    loop();
+  });
+}, mode);
+
+const text = (page, id) => page.evaluate((i) => { const e = document.getElementById(i); return e && !e.classList.contains('hidden') ? e.textContent.trim() : null; }, id);
+const cardHeight = (page) => page.evaluate(() => Math.round(document.querySelector('#result .card').scrollHeight));
+
+try {
+  if (want('fox')) {
+    // Bramble posed through the whole wind-up and throw (arm angle COCKED -2.5 .. SWING_END 0.5, the
+    // acorn forced visible), a crop of him per angle; plus where the acorn starts its flight.
+    for (const [w, h] of [[390, 844], [320, 568]]) {
+      const { ctx, page } = await open(w, h, { store: { 'crate-rain-hinted': '1' } });
+      await page.click('#start-btn');
+      await page.waitForFunction(() => window.__duel?.mode === 'playing', null, { timeout: 15000 });
+      await page.waitForTimeout(400);
+      const box = await page.evaluate(() => {
+        const s = window.__duel.siege;
+        const root = document.querySelector('.garden-view');
+        const v = s.headTop(s.v.clone()).project(s.camera ?? window.__cam);
+        return { x: ((v.x + 1) / 2) * root.clientWidth, y: ((1 - v.y) / 2) * root.clientHeight };
+      }).catch(() => null);
+      const clip = box ? { x: Math.max(0, Math.min(w - 120, box.x - 70)), y: Math.max(0, box.y - 20), width: 120, height: 150 } : { x: w - 120, y: h * 0.17, width: 120, height: 150 };
+      const shots = [];
+      for (const a of [-2.5, -2.0, -1.5, -0.9, -0.3, 0.15, 0.5]) {
+        await page.evaluate((a) => {
+          const s = window.__duel.siege;
+          const set = Object.getPrototypeOf(s).setArm;
+          s.setArm = () => set.call(s, a);
+          Object.defineProperty(s.sling, 'visible', { configurable: true, get: () => true, set: () => {} });
+        }, a);
+        await page.waitForTimeout(150);
+        shots.push(await page.screenshot({ clip }));
+      }
+      const sheet = `${process.env.TMP ?? OUT}fox-pose-${w}x${h}`;
+      for (let i = 0; i < shots.length; i++) (await import('node:fs')).writeFileSync(`${sheet}-${i}.png`, shots[i]);
+      results[`fox-${w}`] = { clip, frames: shots.length };
+      await ctx.close();
+    }
+  }
+  if (want('cues')) {
+    // A fresh device: the first run's cues with a slow first-timer, and with one who never hops (bonk).
+    for (const [w, h, mode] of [[390, 844, 'novice'], [320, 568, 'still']]) {
+      const { ctx, page } = await open(w, h);
+      await page.click('#start-btn');
+      const play = drive(page, mode);
+      const seen = new Set();
+      const snap = async () => {
+        for (let k = 0; k < 400; k++) {
+          const cur = await page.evaluate(() => [...document.querySelectorAll('.garden-view .first-hint p')].map((p) => p.textContent)[0] ?? null).catch(() => null);
+          if (cur && !seen.has(cur)) {
+            seen.add(cur);
+            await page.waitForTimeout(250);
+            await page.screenshot({ path: `${OUT}cue-${seen.size}-${w}x${h}.png` });
+          }
+          if (await page.evaluate(() => window.__duel.mode === 'ended')) return;
+          await page.waitForTimeout(60);
+        }
+      };
+      await snap();
+      results[`cues-${mode}-${w}`] = await play;
+      await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
+      await ctx.close();
+    }
+    // The next run on the same device shows none (and keeps the "Hop!" callouts).
+    const { ctx, page } = await open(390, 844, { store: { 'crate-rain-hinted': '1' } });
+    await page.click('#start-btn');
+    results['cues-second-run'] = await drive(page, 'novice');
+    await ctx.close();
+  }
+  if (want('loss')) {
+    // Loss card lines from this device's past scores (the rival scores 9,999, so every run loses).
+    const cases = [
+      ['first', null],
+      ['newbest', { best: 10, day: DAY - 1, dayBest: 10, last: 10 }],
+      ['today', { best: 99_999, day: DAY, dayBest: 10, last: 10 }],
+      ['gain', { best: 99_999, day: DAY, dayBest: 99_999, last: 10 }],
+      ['none', { best: 99_999, day: DAY, dayBest: 99_999, last: 99_999 }],
+    ];
+    for (const [name, rec] of cases) {
+      for (const [w, h] of [[390, 844], [320, 568]]) {
+        const store = { 'crate-rain-hinted': '1', ...(rec ? { 'crate-rain-runs': JSON.stringify(rec) } : {}) };
+        const { ctx, page } = await open(w, h, { store, opponent: strong });
+        await page.click('#start-btn');
+        await drive(page, 'novice');
+        await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
+        await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+        await page.waitForTimeout(1300);
+        const margin = await page.evaluate(() => { const e = document.getElementById('result-margin'); return { lines: Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight)) }; });
+        results[`loss-${name}-${w}`] = { title: await text(page, 'result-title'), margin: await text(page, 'result-margin'), marginLines: margin.lines, goal: await text(page, 'result-goal'), card: await cardHeight(page), stored: await page.evaluate(() => localStorage.getItem('crate-rain-runs')) };
+        await page.screenshot({ path: `${OUT}loss-${name}-${w}x${h}.png` });
+        await ctx.close();
+      }
+    }
+  }
+  if (want('full')) {
+    // One whole first run at 320x568, sound muted, a slow first-timer: shots along the way.
+    const { ctx, page } = await open(320, 568, { muted: true });
+    await page.screenshot({ path: `${OUT}full-320x568-0-start.png` });
+    await page.click('#start-btn');
+    const play = drive(page, 'novice');
+    for (const [t, n] of [[800, '1-hint'], [12000, '2-early'], [30000, '3-mid'], [38000, '4-sundown']]) {
+      await page.waitForFunction((t) => (window.__duel.run?.t ?? 0) > t || window.__duel.mode === 'ended', t, { timeout: 50000, polling: 'raf' });
+      await page.screenshot({ path: `${OUT}full-320x568-${n}.png` });
+    }
+    results.full = await play;
+    await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
+    await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: `${OUT}full-320x568-5-result.png` });
+    // Clipped or overlapping: any visible text box in the card wider than its box, or past the viewport.
+    results.fullCard = await page.evaluate(() => {
+      const bad = [];
+      for (const e of document.querySelectorAll('#result .card *')) {
+        if (e.offsetParent === null || !e.textContent.trim() || e.children.length > 0) continue;
+        const r = e.getBoundingClientRect();
+        if (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible') bad.push(`cut ${e.id || e.className}`);
+        if (r.left < -1 || r.right > innerWidth + 1) bad.push(`off ${e.id || e.className}`);
+      }
+      return { bad, title: document.getElementById('result-title').textContent, margin: document.getElementById('result-margin').textContent };
+    });
+    await ctx.close();
+  }
+} catch (err) {
+  errors.push(`script: ${err.stack ?? err}`);
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(JSON.stringify(results, null, 1));
+console.log('errors', errors);

@@ -38,8 +38,19 @@ const HINT_KEY = 'crate-rain-hinted';
 const HINT_MS = 3000;
 /** Shown this page load (storage may be unavailable: then at most once per load). */
 let hintShown = false;
-/** How long the first-acorn line stays (ms; first run only, see showAcornCue). */
-const ACORN_CUE_MS = 2500;
+/** First-run cues after the opening hint (see teach): how long each stays, and how long before a calmer one may replace it (ms). */
+const CUE_MS = 2000;
+const CUE_MIN_MS = 1200;
+type CueKind = 'follow' | 'lock' | 'pop' | 'acorns' | 'bonk';
+const CUE_TEXT: Record<CueKind, string> = {
+  follow: 'Crates follow you',
+  lock: 'Locked. Hop away!',
+  pop: 'Match 3. Nice!',
+  acorns: 'Match beside acorns to break them',
+  bonk: 'Hop when it locks',
+};
+/** About what is happening right now: these replace any cue on screen; the others wait for a calm slot. */
+const CUE_URGENT: ReadonlySet<CueKind> = new Set(['lock', 'bonk']);
 /** Frame spacing when no real run is live (~30 fps; a little under 33.3 ms so 60 Hz keeps every other frame). */
 const IDLE_FRAME_MS = 1000 / 30 - 4;
 
@@ -186,6 +197,9 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   const finish = (): void => {
     if (reported) return;
     reported = true;
+    teaching = false;
+    duel.onTeach = null;
+    clearCue();
     const s = duel.s;
     const st = duel.stats;
     const timeline = getTimeline(s);
@@ -285,31 +299,67 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   };
 
   /**
-   * First run only: the first time acorns land on the planter, one short line says how they go
-   * (a pop next to an acorn breaks it, shared/engine/board.ts resolveStep). Never takes input.
+   * First run only, after the opening hint: one short line at the moment each thing first happens
+   * (the crate follows him, locks on him, a pop, acorns land, a bonk), each once, one at a time,
+   * for CUE_MS. It sits beside the column in use, never over it, and never takes input.
    */
-  let acornCuePending = false;
-  let acornCueTimer = 0;
-  let acornCue: HTMLElement | null = null;
-  const placeAcornCue = (): void => {
-    if (acornCue) acornCue.style.top = `${Math.round(faceY(ROWS * 0.45))}px`;
+  let teaching = false;
+  const cueDone = new Set<CueKind>();
+  let cueEl: HTMLElement | null = null;
+  let cueAt = 0;
+  let cueTimer = 0;
+  /** The column in use: the falling crate's, else Clover's. */
+  const laneCol = (): number => {
+    const run = duel.run;
+    return run ? (run.crest.falling ? run.crest.col : rabbitCol(run)) : 0;
   };
-  const showAcornCue = (): void => {
-    acornCuePending = false;
+  const placeCue = (): void => {
+    const p = cueEl?.firstElementChild;
+    if (!cueEl || !(p instanceof HTMLElement)) return;
+    cueEl.style.top = `${Math.round(faceY(ROWS * 0.6))}px`;
+    const xs = (root.dataset.cols ?? '').split(',').map(Number);
+    const first = xs[0] ?? 0;
+    const half = ((xs[COLS - 1] ?? w) - first) / (COLS - 1) / 2;
+    const lane = laneCol();
+    const x = xs[lane] ?? w / 2;
+    // The side of the planter away from the lane (with the scenery past its edge).
+    const [a, b] = lane >= COLS / 2 ? [8, x - half - 6] : [x + half + 6, w - 8];
+    p.style.left = `${Math.round((a + b) / 2)}px`;
+    p.style.maxWidth = `${Math.max(60, Math.round(b - a))}px`;
+  };
+  const clearCue = (): void => {
+    window.clearTimeout(cueTimer);
+    cueEl?.remove();
+    cueEl = null;
+    window.clearTimeout(hintTimer);
+    hint?.remove();
+    hint = null;
+  };
+  const teach = (k: CueKind): void => {
+    if (!teaching || cueDone.has(k) || !live()) return;
+    // "Crates follow you" explains the next crate, once the first one has locked and dropped.
+    if (k === 'follow' && (!cueDone.has('lock') || duel.run?.crest.falling !== false)) return;
+    const now = performance.now();
+    if ((cueEl || hint) && !CUE_URGENT.has(k) && now - cueAt < CUE_MIN_MS) return;
+    clearCue();
+    cueDone.add(k);
     const el = document.createElement('div');
-    el.className = 'first-hint acorn-cue';
+    el.className = 'first-hint first-cue';
     el.setAttribute('aria-hidden', 'true');
     const text = document.createElement('p');
-    text.textContent = 'Match beside acorns to break them';
+    text.textContent = CUE_TEXT[k];
     el.append(text);
     root.append(el);
-    acornCue = el;
-    placeAcornCue();
-    acornCueTimer = window.setTimeout(() => {
+    cueEl = el;
+    cueAt = now;
+    placeCue();
+    cueTimer = window.setTimeout(() => {
       el.remove();
-      if (acornCue === el) acornCue = null;
-    }, ACORN_CUE_MS);
+      if (cueEl === el) cueEl = null;
+    }, CUE_MS);
   };
+  duel.onTeach = null;
+  const onTeach = (k: 'hop' | 'lock' | 'pop' | 'bonk'): void => teach(k === 'hop' ? 'follow' : k);
 
   const layout = (): void => {
     const cw = root.clientWidth;
@@ -344,7 +394,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       return Math.round(((arcProbe.x + 1) / 2) * w);
     }).join(',');
     placeHint();
-    placeAcornCue();
+    placeCue();
   };
   layout();
 
@@ -543,7 +593,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       const step = duel.paused ? 0 : dt;
       duel.update(step);
       if (live() && maxHeight(duel.s.board) >= duel.s.rules.rows - 2) dangerHit = true;
-      if (acornCuePending && live() && duel.stats.taken > 0) showAcornCue();
+      if (teaching && live() && duel.stats.taken > 0) teach('acorns');
+      if (cueEl) placeCue();
       if (live() && !sundownSent && !duel.s.over && inLastStand(duel.s.rules, duel.s.t)) {
         sundownSent = true;
         host.onSundown?.();
@@ -595,7 +646,10 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       lossPaused = contextLost;
       duel.setPaused(lossPaused);
       layout();
-      acornCuePending = showFirstHint();
+      teaching = showFirstHint();
+      cueAt = performance.now();
+      cueDone.clear();
+      duel.onTeach = teaching ? onTeach : null;
       canvas.focus({ preventScroll: true });
     },
     pauseRun: () => {
@@ -639,7 +693,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       cancelAnimationFrame(raf);
       window.clearTimeout(lostTimer);
       window.clearTimeout(hintTimer);
-      window.clearTimeout(acornCueTimer);
+      window.clearTimeout(cueTimer);
       // Each step on its own: a frame may already have thrown, and one failure must not leave
       // listeners live or the WebGL context leaked. clearAttract() only drops the flag (no rebuild).
       const steps: (() => void)[] = [

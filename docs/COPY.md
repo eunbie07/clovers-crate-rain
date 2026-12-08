@@ -84,8 +84,12 @@ most on the narrowest screens), Now, Next, Best chain (was Best), Combo, Hits (w
 Sundown x1.5. Combo reads x1.3 (was x1.30). Sound is a corner icon button (aria-label "Sound",
 aria-pressed; was the text "Sound on" in the bottom bar). Twist tag under the clock is the twist name.
 First run on a device only: "Tap a column to hop" with a marker over each column, fading out
-within 3 s (never blocks taps). In that first run, the first time acorns land: "Match beside acorns
-to break them" for 2.5 s (a pop next to an acorn breaks it; never blocks taps). Wide screens: a panel
+within 3 s (never blocks taps). Then, in that first run, one line at the moment each thing first
+happens, each once, 2 s, one at a time, beside the column in use (never over it, never blocks taps):
+the first crate locking on Clover "Locked. Hop away!", a later hop with the next crate following him
+"Crates follow you", the first pop "Match 3. Nice!", the first acorns landing "Match beside acorns to
+break them", the first bonk "Hop when it locks". Lock and bonk replace a line on screen; the others
+wait. In the first run these replace the "Hop!" callouts (later runs keep "Hop!" on the first 3 locks). Wide screens: a panel
 right of the planter shows Today / <twist> / <rule> and To beat / <rival> / <score>, and with a mouse
 "Arrow keys or click".
 
@@ -93,7 +97,8 @@ right of the planter shows Today / <twist> / <rule> and To beat / <rival> / <sco
 |---|---|---|
 | First lead over a rival who has scored | You lead! | Passed u/name! (or Passed Bramble!), small, the whole name (shrunk to fit), and the tug bar flashes |
 | Later lead changes | You lead! / <name> leads | (no callout) Bramble's tag, a bold cream chip, says You lead by 40 / Leads by 165, at most every 3 s |
-| Last 10 s within 10% of the rival | (none) | Close! (once a run; never over Sundown; yellow only when not behind) |
+| Last 10 s within 10% of the rival | (none) | Close race! (was Close!, also the near-miss word; once a run; never over Sundown; yellow only when not behind) |
+| Near miss (a crate or acorn just missed Clover, bubble at his head) | Close! | Nice dodge! |
 | Bramble's wind-up tag | chain x4 / 4 acorns | chain x4 / 4 acorns at you |
 
 Not changed (duel.ts belongs to the characters pass; only the lead line was touched): Go!, Hop!,
@@ -106,6 +111,7 @@ Row full!, Combo x1.3 (was x1.30), Popped 3!, 2 acorns in, Planter full!, 3 chai
 | Item | Before | After |
 |---|---|---|
 | Title | You took the Golden Carrot! / u/X held on / Planter overflowed | (same) |
+| Margin, loss (no Golden Carrot) | Lost by 40. | Leads with the first true one of: New best! / Best today! / +120 from last run. / 4 chain! (3 or more) / Lasted all 45s., then Lost by 40. (or Tied.). From this device's past scores (localStorage crate-rain-runs) and the run; none true: unchanged. After an overflow: the brag, then Column 3 filled at 36.2s. (the title says the loss). Wins unchanged. |
 | Margin, KO | Column 3 filled up at 36.2s. | Column 3 filled at 36.2s. |
 | Took it | Everyone today now races your run. | Everyone now races your run. |
 | Won duel, carrot moved | Won your duel, but u/X took it first with 1,234. | Won, but u/X got 1,234 first. |

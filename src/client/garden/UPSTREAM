@@ -197,3 +197,9 @@ Submission polish, 0.0.4 (not upstream):
 Pop frequency, r3 rules (not upstream):
   markup.ts    GARDEN_TWISTS calm is 'Lazy Mole Day' / 'The soil rises every 9 seconds.' (r3 has three
                crate kinds every day, so calm now means slower soil; same text as TWIST_INFO).
+Beginner pass (not upstream):
+  duel.ts      onTeach(k) host hook ('hop' | 'lock' | 'pop' | 'bonk'); while it is set (the player's
+               first run) a lock on Clover calls it instead of the "Hop!" callout. Near-miss bubble
+               "Nice dodge!" (was "Close!").
+  hud.ts       the last-10-s close score callout is "Close race!" (was "Close!").
+  host.css     .acorn-cue replaced by .first-cue (2 s; text may wrap, balanced, beside the lane).

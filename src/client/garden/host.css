@@ -73,8 +73,17 @@
   white-space: nowrap;
 }
 /* First run, first acorns in: the same chip, a little shorter. */
-.garden-view .acorn-cue {
-  animation-duration: 2.5s;
+.garden-view .first-cue {
+  animation-duration: 2s;
+}
+/* Beside the column in use (gardenview.ts placeCue sets left and max-width): may wrap. */
+.garden-view .first-cue p {
+  width: max-content;
+  white-space: normal;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.15;
+  text-wrap: balance;
 }
 .garden-view .first-hint-col {
   position: absolute;
