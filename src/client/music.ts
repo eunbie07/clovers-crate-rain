@@ -38,6 +38,8 @@ export const RUN_SECONDS = 45;
 export const PHASE_B_AT = 15;
 export const PHASE_C_AT = 30;
 export const RISER_AT = 40;
+/** syncRun() leaves the run clock alone while it is within this of the game's (seconds). */
+export const RESYNC_S = 0.15;
 /** setMusicIntensity() at or above this pushes the arrangement one phase early. */
 export const INTENSITY_PUSH = 0.5;
 /** G major pitch classes (G A B C D E F#). */
@@ -368,6 +370,8 @@ export class MusicEngine {
   scheduled = 0;
   /** Voices cut early because the pool was full (should stay 0). */
   stolen = 0;
+  /** Times syncRun() moved the run clock (tests and diagnostics). */
+  resyncs = 0;
   private runActive = false;
   private runElapsed = 0;
   /** Audio time the run clock last (re)started; -1 while it is not running. */
@@ -415,6 +419,21 @@ export class MusicEngine {
   /** 0..1 hint from the host (e.g. the stack nearing the top): at INTENSITY_PUSH or more the build moves one phase early. */
   setIntensity(x: number): void {
     this.intensity = Math.min(1, Math.max(0, Number.isFinite(x) ? x : 0));
+  }
+
+  /**
+   * The game's own run clock (seconds, pauses excluded), from the view about once a second. The
+   * game clock steps by render frames clamped to 0.1 s, so on a slow device it falls behind audio
+   * time: past RESYNC_S of drift the run clock jumps to the game's, and the phase changes and the
+   * riser start follow it. Phases never step back; a riser already scheduled is never scheduled again.
+   */
+  syncRun(gameSec: number): void {
+    const c = this.deps.context();
+    if (!c || !isRunScene(this.scene) || this.runSince < 0 || this.clockPending || !Number.isFinite(gameSec)) return;
+    const drift = this.elapsed(c.currentTime) - gameSec;
+    if (Math.abs(drift) < RESYNC_S) return;
+    this.runElapsed -= drift;
+    this.resyncs++;
   }
 
   /** Run clock in seconds at audio time `t` (paused time excluded). */
@@ -979,6 +998,11 @@ export const setMusicScene = (scene: MusicScene): void => {
     window.addEventListener('keydown', onGesture, true);
   }
   ensureTimer();
+};
+
+/** The game's run clock in seconds (pauses excluded): the run build follows it when they drift apart. */
+export const syncMusicClock = (gameSec: number): void => {
+  engine.syncRun(gameSec);
 };
 
 /** Immediate teardown: nothing left scheduled or connected. */

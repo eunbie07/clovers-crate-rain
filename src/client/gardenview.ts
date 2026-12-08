@@ -17,6 +17,7 @@ import type { Today as HostToday } from './data';
 import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview';
 import { pixelRatioFor } from './quality';
 import { readStore, writeStore } from './audio';
+import { syncMusicClock } from './music';
 import type { RunOpponent, RunResult } from './run';
 import { isMuted, setMuted, suspendAudio, unlockAudio } from './garden/audio';
 import { Duel } from './garden/duel';
@@ -189,6 +190,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   let dangerHit = false;
   /** Game ms with a column in the danger zone (r3 goal). */
   let dangerMs = 0;
+  /** Frame time (ms) the music last got the game clock. */
+  let musicSyncT = 0;
   let failed = false;
   let destroyed = false;
   let readySent = false;
@@ -605,6 +608,10 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       if (live() && maxHeight(duel.s.board) >= duel.s.rules.rows - 2) {
         dangerHit = true;
         dangerMs += step * 1000;
+      }
+      if (live() && step > 0 && t - musicSyncT >= 1000) {
+        musicSyncT = t;
+        syncMusicClock(duel.s.t / 1000);
       }
       if (teaching && live() && duel.stats.taken > 0) teach('acorns');
       if (cueEl) placeCue();

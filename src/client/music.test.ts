@@ -20,6 +20,7 @@ import {
   PHASE_C_AT,
   PULSE,
   PULSE_BARS,
+  RESYNC_S,
   RESULT_CHORD,
   RESULT_HOLD,
   RUN_BPM,
@@ -567,4 +568,95 @@ void test('stopMusic leaves nothing scheduled or connected', () => {
   assert.equal(ctx.sources.length, n);
   assert.equal(engine.scene, 'off');
   assert.equal(engine.phase, 0);
+});
+
+// --- Game clock re-sync ------------------------------------------------------------------------
+
+/**
+ * A game clock beside the audio one: it advances 25 ms per tick except while `frozen` (a slow
+ * frame or hitch), and is sent to syncRun() once a second, as the garden view does.
+ */
+const gameClock = (s: ReturnType<typeof setup>) => {
+  const g = { t: 0, frozen: 0, live: true, ticks: 0 };
+  const each = () => {
+    if (!g.live) return;
+    if (g.frozen > 0) g.frozen -= 0.025;
+    else g.t += 0.025;
+    if (++g.ticks % 40 === 0) s.engine.syncRun(g.t);
+  };
+  return { g, each };
+};
+
+void test('re-sync: no drift changes nothing (same phases, same riser)', () => {
+  const plain = setup();
+  const p0 = startRun(plain);
+  plain.run(RUN_SECONDS + 1);
+  const s = setup();
+  const t0 = startRun(s);
+  const { each } = gameClock(s);
+  s.run(RUN_SECONDS + 1, each);
+  assert.equal(s.engine.resyncs, 0);
+  for (let i = 0; i < 3; i++) assert.ok(near((s.engine.phaseTimes[i] ?? NaN) - t0, (plain.engine.phaseTimes[i] ?? NaN) - p0));
+  const r = s.ctx.bufs.filter((b) => b.loop);
+  assert.equal(r.length, 1);
+  assert.ok(near((r[0]?.startAt ?? 0) - t0, 40, 1e-6));
+});
+
+void test('re-sync: 2 s of game-clock lag moves phases B, C and the riser 2 s later; the riser is scheduled once', () => {
+  const s = setup();
+  const t0 = startRun(s);
+  const { g, each } = gameClock(s);
+  s.run(5, each);
+  g.frozen = 2;
+  s.run(RUN_SECONDS - 5 + 3, () => {
+    each();
+    // More lag while the riser sounds: it is not scheduled again.
+    if (near(s.ctx.currentTime - t0, 44, 0.0125)) g.frozen = 0.5;
+  });
+  assert.ok(s.engine.resyncs >= 2);
+  const bar = RUN_STEP * STEPS_PER_BAR;
+  const b = (s.engine.phaseTimes[1] ?? NaN) - t0;
+  const c = (s.engine.phaseTimes[2] ?? NaN) - t0;
+  assert.ok(b >= PHASE_B_AT + 2 - RESYNC_S && b < PHASE_B_AT + 2 + bar + 1, `phase B at ${b}`);
+  assert.ok(c >= PHASE_C_AT + 2 - RESYNC_S && c < PHASE_C_AT + 2 + bar + 1, `phase C at ${c}`);
+  const r = s.ctx.bufs.filter((x) => x.loop);
+  assert.equal(r.length, 1, 'one riser');
+  const start = (r[0]?.startAt ?? 0) - t0;
+  assert.ok(start >= 42 - RESYNC_S - 0.05 && start <= 42 + 1.05, `riser at ${start}`);
+});
+
+void test('re-sync: a pause (game and music both stopped) needs no correction', () => {
+  const s = setup();
+  const t0 = startRun(s);
+  const { g, each } = gameClock(s);
+  s.run(10, each);
+  s.engine.setScene('off');
+  g.live = false;
+  s.run(5);
+  s.engine.setScene('run');
+  g.live = true;
+  s.run(30, each);
+  assert.equal(s.engine.resyncs, 0);
+  const c = (s.engine.phaseTimes[2] ?? NaN) - t0 - 5;
+  assert.ok(c >= PHASE_C_AT && c < PHASE_C_AT + 2.1, `phase C at run clock ${c}`);
+});
+
+void test('re-sync: a restart begins from the new run clock (the old lag does not carry over)', () => {
+  const s = setup();
+  startRun(s);
+  const first = gameClock(s);
+  s.run(3, first.each);
+  first.g.frozen = 2;
+  s.run(10, first.each);
+  assert.ok(s.engine.resyncs >= 1);
+  s.engine.setScene('result');
+  s.run(1);
+  const before = s.engine.resyncs;
+  s.engine.setScene('run');
+  const t1 = s.ctx.currentTime;
+  const second = gameClock(s);
+  s.run(20, second.each);
+  assert.equal(s.engine.resyncs, before);
+  const b = (s.engine.phaseTimes[1] ?? NaN) - t1;
+  assert.ok(b >= PHASE_B_AT && b < PHASE_B_AT + 2.1, `phase B at ${b}`);
 });
