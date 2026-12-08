@@ -101,7 +101,8 @@ export const rulesForTwist = (id: TwistId, version: RulesVersion = RULES_VERSION
 });
 
 /**
- * UTC day index of launch (Day 1, 2026-12-07). Must equal LAUNCH_DAY_INDEX in shared/social.ts
+ * UTC day index of the rules anchor (2026-12-07; players see 2026-12-08 as Day 1, see dayNumber in
+ * shared/social.ts). Must equal LAUNCH_DAY_INDEX in shared/social.ts
  * (asserted in engine.test.ts); kept here so the engine stays dependency-free.
  */
 export const TWIST_LAUNCH_DAY_INDEX = Math.floor(Date.UTC(2026, 11, 7) / 86_400_000);

@@ -18,6 +18,7 @@ import {
   DETHRONE_FREE_PER_DAY,
   DETHRONE_THROTTLE_MS,
   LAUNCH_DAY_INDEX,
+  DISPLAY_DAY_ONE_INDEX,
   MAX_TITLE,
   agoText,
   dailyTitle,
@@ -41,9 +42,13 @@ import {
   streakTitle,
 } from './social.ts';
 
-const D = LAUNCH_DAY_INDEX + 11; // Day 12
+const D = DISPLAY_DAY_ONE_INDEX + 11; // Day 12
 
-void test('dayNumber counts from launch day = 1 and never goes below 1', () => {
+void test('dayNumber shows 2026-12-08 UTC as Day 1 and never goes below 1', () => {
+  const dec8 = Math.floor(Date.UTC(2026, 11, 8) / 86_400_000);
+  assert.equal(DISPLAY_DAY_ONE_INDEX, dec8);
+  assert.equal(dayNumber(dec8), 1);
+  assert.equal(dayNumber(dec8 + 1), 2);
   assert.equal(dayNumber(LAUNCH_DAY_INDEX), 1);
   assert.equal(dayNumber(D), 12);
   assert.equal(dayNumber(LAUNCH_DAY_INDEX - 5), 1);

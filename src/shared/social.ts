@@ -7,10 +7,14 @@ import type { Timeline } from './engine/timeline.ts';
 
 const DAY_MS = 86_400_000;
 
-/** UTC day index of launch day = "Day 1". */
+/** UTC day index of the rules/seed anchor (2026-12-07). Seeds, rules, goals and keys count from here. */
 export const LAUNCH_DAY_INDEX = Math.floor(Date.UTC(2026, 11, 7) / DAY_MS);
 
-export const dayNumber = (dayIndex: number): number => Math.max(1, dayIndex - LAUNCH_DAY_INDEX + 1);
+/** The first day players see as "Day 1" (2026-12-08 UTC, the app's first public day). Display only. */
+export const DISPLAY_DAY_ONE_INDEX = LAUNCH_DAY_INDEX + 1;
+
+/** The day number shown to players (post titles, cards, comments, share line). Never used for logic. */
+export const dayNumber = (dayIndex: number): number => Math.max(1, dayIndex - DISPLAY_DAY_ONE_INDEX + 1);
 
 /** Days-in-a-row played. `last` is the UTC day index of the most recent counted play. */
 export type Streak = { last: number; count: number; best: number };
