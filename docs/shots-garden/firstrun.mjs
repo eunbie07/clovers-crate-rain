@@ -96,7 +96,8 @@ const drive = (page, mode, seed = 'firstrun') => page.evaluate(([mode, seed]) =>
         }
         // Frames with a "Hop!" callout on screen.
         if ([...document.querySelectorAll('#callouts .callout')].some((c) => c.textContent === 'Hop!' && c.offsetParent !== null)) log.hopCallouts++;
-        const shown = [...root.querySelectorAll('.first-hint')];
+        // Text cues only: the opening hint loses its line (keeps its column markers) when a cue shows.
+        const shown = [...root.querySelectorAll('.first-hint')].filter((el) => el.querySelector('p'));
         if (shown.length > 1) log.twoAtOnce++;
         for (const el of shown) {
           const p = el.querySelector('p');
