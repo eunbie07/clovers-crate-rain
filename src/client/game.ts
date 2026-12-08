@@ -1,4 +1,3 @@
-import * as Phaser from 'phaser';
 import {
   canRunAsUser,
   exitExpandedMode,
@@ -18,14 +17,10 @@ import {
   type Today,
 } from './data';
 import { unlockAudio } from './audio';
-import {
-  Play,
-  RUN_END,
-  RUN_START,
-  SCENE_READY,
-  type RunOpponent,
-  type RunResult,
-} from './scenes/Play';
+import type { RunOpponent, RunResult } from './run.ts';
+import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview.ts';
+import { createView2D } from './view2d.ts';
+import { VIEW_FALLBACK_KEY, chooseView, debugFlag, readSession, writeSession } from './viewmode.ts';
 import {
   CREATOR,
   HOUSE_LABEL,
@@ -385,19 +380,6 @@ const showStartInfo = (today: Today): void => {
   el('credit').textContent = `by u/${CREATOR} · launched Dec 7, 2026`;
 };
 
-/**
- * Canvas size in device pixels matching the container's aspect, so the scene can lay itself
- * out edge to edge instead of letterboxing a fixed 9:16 world.
- */
-const canvasSize = (): { width: number; height: number } => {
-  const box = el('game-container');
-  const w = Math.max(1, box.clientWidth || window.innerWidth);
-  const h = Math.max(1, box.clientHeight || window.innerHeight);
-  let k = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1));
-  k = Math.min(k, 2600 / Math.max(w, h));
-  return { width: Math.round(w * k), height: Math.round(h * k) };
-};
-
 /** Load the bundled faces before Phaser draws its first text; on timeout continue with the fallback. */
 const loadFonts = async (): Promise<void> => {
   const loads = Promise.all([
@@ -413,22 +395,27 @@ const loadFonts = async (): Promise<void> => {
   }
 };
 
+/** WebGL at all (the 3D view needs it); the probe context is released right away. */
+const hasWebGL = (): boolean => {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') ?? c.getContext('webgl');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return gl !== null;
+  } catch {
+    return false;
+  }
+};
+
 const boot = async (): Promise<void> => {
   let today = (await Promise.all([loadToday(), loadFonts()]))[0];
   /** Today's house ghost score, when the house still held the throne at load. */
   let todayHouse: number | null = null;
 
-  const size = canvasSize();
-  const game = new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: 'game-container',
-    backgroundColor: '#3c352f',
-    width: size.width,
-    height: size.height,
-    scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    input: { activePointers: 2 },
-    scene: [],
-  });
+  /** The play surface (3D by default, the Phaser scene as fallback); null while the 3D view loads. */
+  let view: PlayView | null = null;
+  /** A run the 3D view could not finish: restarted (same opponent) once the 2D view is ready. */
+  let handover: RunOpponent | null = null;
 
   const startBtn = button('start-btn');
   const againBtn = button('again-btn');
@@ -572,7 +559,7 @@ const boot = async (): Promise<void> => {
     if (!ranked()) {
       // Offline, or logged out: unranked practice on the loaded board and ghost.
       el(overlay).classList.add('hidden');
-      game.events.emit(RUN_START);
+      view?.startRun();
       return;
     }
     busy = true;
@@ -613,7 +600,7 @@ const boot = async (): Promise<void> => {
     };
     el(overlay).classList.add('hidden');
     btn.disabled = false;
-    game.events.emit(RUN_START, opp);
+    view?.startRun(opp);
   };
 
   const onRunEnd = async (result: RunResult): Promise<void> => {
@@ -671,10 +658,6 @@ const boot = async (): Promise<void> => {
 
   // ---------------------------------------------------------------- auto-pause
 
-  const playScene = (): Play | null => {
-    const scene = game.scene.getScene('Play');
-    return scene instanceof Play ? scene : null;
-  };
   let pauseState: 'none' | 'paused' | 'counting' = 'none';
   /** Auto-pauses used this run; after MAX_AUTO_PAUSES, hiding the tab no longer stops the clock. */
   const MAX_AUTO_PAUSES = 3;
@@ -684,8 +667,9 @@ const boot = async (): Promise<void> => {
   /** Freezes the clock and hides the board behind an opaque card (no-op outside a live run). */
   const pause = (): void => {
     if (pauseState === 'none') {
-      if (autoPauses >= MAX_AUTO_PAUSES || !playScene()?.pauseRun()) return;
+      if (autoPauses >= MAX_AUTO_PAUSES || !view?.pauseRun()) return;
       autoPauses++;
+      el('pause-title').textContent = 'Paused';
       setText(
         'pause-sub',
         `The clock is stopped. Auto-pause ${autoPauses} of ${MAX_AUTO_PAUSES} this run${autoPauses === MAX_AUTO_PAUSES ? '. That was the last one' : ''}.`
@@ -717,7 +701,7 @@ const boot = async (): Promise<void> => {
       pauseState = 'none';
       pauseEl.classList.add('hidden');
       pauseEl.classList.remove('counting');
-      playScene()?.resumeRun();
+      view?.resumeRun();
     }, 700);
   };
 
@@ -782,7 +766,7 @@ const boot = async (): Promise<void> => {
     today = next;
     ready = false;
     applyToday();
-    playScene()?.scene.restart(today);
+    view?.restart(today);
   };
 
   /**
@@ -802,15 +786,87 @@ const boot = async (): Promise<void> => {
     el('start').classList.remove('hidden');
     applyToday();
     setText('start-msg', NEW_DAY_MSG);
-    playScene()?.scene.restart(today);
+    view?.restart(today);
   };
 
-  // Also fires after a scene restart (relayout / reconnect).
-  game.events.on(SCENE_READY, () => {
-    ready = true;
+  /**
+   * A run handed over from a failed 3D view: it restarts from 0 s in 2D (same opponent, a fresh engine,
+   * so the timeline stays clean) behind the pause card, and the clock starts on "Tap to resume".
+   */
+  const startHandover = (opp: RunOpponent): void => {
+    if (!view) return;
+    view.startRun(opp);
+    if (!view.pauseRun()) return;
+    window.clearInterval(countTimer);
+    countTimer = undefined;
+    pauseState = 'paused';
+    el('pause-title').textContent = 'Switched to 2D';
+    setText('pause-sub', 'The 3D view stopped working, so this siege restarts from the beginning in 2D.');
+    pauseEl.classList.remove('counting', 'hidden');
+    if (!document.hidden) resumeBtn.focus();
+  };
+
+  const debug = debugFlag(window.location.search);
+  /** Debug only: `?debug=1&fail3d=webgl|import|context` forces a 3D failure path. */
+  const forcedFail = debug ? new URLSearchParams(window.location.search).get('fail3d') : null;
+
+  const host: PlayHost = {
+    onReady: () => {
+      ready = true;
+      updateStart();
+      const opp = handover;
+      handover = null;
+      if (opp) startHandover(opp);
+    },
+    onRunEnd: (result) => void onRunEnd(result),
+    onBlur: () => pause(),
+    onFail: (reason, run) => fallBack(reason, run),
+  };
+
+  const container = el('game-container');
+  const use2D = (): void => {
+    view = createView2D(container, today, host);
+    el('app').dataset.view = '2d';
+  };
+
+  /** Drops the 3D view for this session and continues in 2D (restarting a live run there). */
+  const fallBack = (reason: FailReason, run: RunOpponent | null): void => {
+    console.warn(`3D view unavailable (${reason}); using the 2D view.`);
+    writeSession(VIEW_FALLBACK_KEY, reason);
+    const old = view;
+    view = null;
+    try {
+      old?.destroy();
+    } catch (err) {
+      console.warn('3D view teardown:', err);
+    }
+    container.replaceChildren();
+    ready = false;
     updateStart();
-  });
-  game.events.on(RUN_END, (result: RunResult) => void onRunEnd(result));
+    handover = run;
+    use2D();
+  };
+
+  const load3D = async (): Promise<void> => {
+    let factory: PlayViewFactory;
+    try {
+      if (forcedFail === 'import') throw new Error('forced import failure (debug)');
+      factory = (await import('./three/view3d.ts')).createView3D;
+    } catch (err) {
+      console.warn('3D view failed to load:', err);
+      fallBack('import-failed', null);
+      return;
+    }
+    try {
+      if (forcedFail === 'context') throw new Error('forced context failure (debug)');
+      view = factory(container, today, host);
+      el('app').dataset.view = '3d';
+    } catch (err) {
+      console.warn('3D view could not start:', err);
+      fallBack('context-failed', null);
+    }
+  };
+
   retryBtn.addEventListener('click', () => void submitPending());
   discussBtn.addEventListener('click', onDiscuss);
   retryConnBtn.addEventListener('click', () => void onRetryConnection());
@@ -818,7 +874,6 @@ const boot = async (): Promise<void> => {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
   });
-  game.events.on(Phaser.Core.Events.BLUR, pause);
   startBtn.addEventListener('click', () => void run('start'));
   againBtn.addEventListener('click', () => void run('result'));
   shareBtn.addEventListener('click', (e) => void onShare(e));
@@ -850,16 +905,22 @@ const boot = async (): Promise<void> => {
   }
   applyToday();
 
-  game.scene.add('Play', Play, true, today);
+  const choice = chooseView({
+    search: window.location.search,
+    fallback: readSession(VIEW_FALLBACK_KEY),
+    webgl: forcedFail !== 'webgl' && hasWebGL(),
+  });
+  if (choice.view === '3d') void load3D();
+  else {
+    if (choice.reason === 'no-webgl') writeSession(VIEW_FALLBACK_KEY, 'no-webgl');
+    use2D();
+  }
 
   // Rotation / window resize / Reddit expanded-mode changes: re-lay out once the size settles.
   let resizeTimer: number | undefined;
   window.addEventListener('resize', () => {
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => {
-      const next = canvasSize();
-      playScene()?.relayout(next.width, next.height);
-    }, 200);
+    resizeTimer = window.setTimeout(() => view?.relayout(), 200);
   });
 };
 
