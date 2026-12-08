@@ -45,7 +45,7 @@ Made for the Reddit Game of the Day Hackathon 2026.
 Play: <DEMO POST URL in r/crate_rain_dev>
 App: https://developers.reddit.com/apps/crate-rain
 Repository: https://github.com/eunbie07/throne-of-chains/tree/garden
-All 3D models, characters and music are generated in code. No external assets.
+All 3D models, characters, textures, music and sound effects are generated in code. The only bundled third-party asset is the open-licensed Fredoka UI font.
 ```
 
 Replace `<DEMO POST URL ...>` with the Day post link before publishing.
