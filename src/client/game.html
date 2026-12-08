@@ -57,9 +57,11 @@
         <div class="card sheet-card" id="start-card">
           <div class="sheet-head">
             <p class="day-chip"><span><span id="start-day">Today</span>: <span id="twist-chip">Sunny Day</span></span></p>
+            <p class="day-rule" id="twist-rule"></p>
             <h1 id="start-title">Clover's Crate Rain</h1>
-            <p class="beat" id="start-beat"><img class="beat-avatar hidden" id="s-champ-avatar" alt="" /><span class="beat-initial hidden" id="s-champ-initial" aria-hidden="true"></span><b id="s-champ">Bramble</b> holds the Golden Carrot: <b id="s-champ-score">0</b><span class="beat-tail hidden" id="s-champ-tail">Be the first to take it.</span></p>
+            <p class="beat" id="start-beat"><span class="beat-who"><img class="beat-avatar hidden" id="s-champ-avatar" alt="" /><span class="beat-initial hidden" id="s-champ-initial" aria-hidden="true"></span><b id="s-champ">Bramble</b></span> <span class="beat-what">holds the Golden Carrot: <b id="s-champ-score">0</b></span></p>
           </div>
+          <p class="controls">Tap to hop. Crates drop where you are. Match 3.</p>
           <p class="msg hidden" id="start-msg" role="status"></p>
           <button id="start-btn" class="btn" disabled>Start hopping</button>
           <p class="status-row" id="start-status">
@@ -80,13 +82,12 @@
             </div>
             <button class="pill" type="button" aria-expanded="false" aria-controls="pane-today">Today's goal</button>
             <div class="pane hidden" id="pane-today" role="region" aria-label="Today">
-              <p class="pane-twist"><strong id="twist-name">Sunny Day</strong> <span id="twist-blurb"></span></p>
               <p class="goal" id="start-goal"></p>
               <p class="pane-note hidden" id="start-from"></p>
               <p class="pane-note hidden" id="start-yesterday"></p>
             </div>
-            <button class="pill hidden" id="start-log" type="button" aria-expanded="false" aria-controls="pane-log">Carrot Log</button>
-            <div class="pane hidden" id="pane-log" role="region" aria-label="Carrot Log">
+            <button class="pill hidden" id="start-log" type="button" aria-expanded="false" aria-controls="pane-log">Scores</button>
+            <div class="pane hidden" id="pane-log" role="region" aria-label="Scores">
               <div id="start-board" class="board"></div>
             </div>
           </div>
@@ -97,6 +98,19 @@
       <section id="result" class="overlay hidden">
         <div class="card">
           <ul class="earned hidden" id="result-earned"></ul>
+          <svg class="gold-carrot hidden" id="result-carrot" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+            <defs>
+              <linearGradient id="gc-body" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#fff1a0" />
+                <stop offset="0.45" stop-color="#ffc928" />
+                <stop offset="1" stop-color="#d98a0b" />
+              </linearGradient>
+            </defs>
+            <path d="M30 20Q22 8 15 9Q19 18 28 23Z M34 20Q38 6 46 5Q45 16 36 22Z M32 19Q30 6 33 2Q38 9 36 20Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="2.5" stroke-linejoin="round" />
+            <path d="M20 26Q32 15 45 25Q47 30 44 36L30 61Q28 63 26 60L18 35Q16 30 20 26Z" fill="url(#gc-body)" stroke="#5a3417" stroke-width="3.5" stroke-linejoin="round" />
+            <path d="M24 34L30 36M27 44L32 45M29 52L33 52" stroke="#b86e08" stroke-width="2.5" stroke-linecap="round" />
+            <path d="M24 29Q28 25 33 25" fill="none" stroke="#fffbe0" stroke-width="3" stroke-linecap="round" opacity="0.85" />
+          </svg>
           <h1 id="result-title">You took the Golden Carrot!</h1>
           <p class="sub hidden" id="result-sub"></p>
           <div class="versus">
@@ -146,7 +160,8 @@
           <button id="again-btn" class="btn">Play again</button>
           <p class="next-siege hidden" id="next-siege" role="timer"></p>
           <div class="actions" id="result-actions">
-            <button id="share-btn" class="btn btn-alt hidden" type="button">Share to Gossip</button>
+            <button id="share-btn" class="btn btn-alt hidden" type="button">Post to comments</button>
+            <p class="share-preview hidden" id="share-preview"></p>
             <div class="links">
               <button id="join-btn" class="btn-link hidden" type="button">Join r/sub</button>
               <button id="discuss-btn" class="btn-link hidden" type="button">Garden Gossip</button>
@@ -156,8 +171,8 @@
           <p class="next-line hidden" id="result-next" role="timer"></p>
           <p class="msg hidden" id="result-msg"></p>
           <div class="pills" role="group" aria-label="More">
-            <button class="pill hidden" id="result-log-pill" type="button" aria-expanded="false" aria-controls="result-log">Carrot Log</button>
-            <div class="pane hidden" id="result-log" role="region" aria-label="Carrot Log, top 10 and Hall of Hoppers">
+            <button class="pill hidden" id="result-log-pill" type="button" aria-expanded="false" aria-controls="result-log">Scores</button>
+            <div class="pane hidden" id="result-log" role="region" aria-label="Scores">
               <div id="result-board" class="board"></div>
             </div>
             <button class="pill" type="button" aria-expanded="false" aria-controls="result-howto">How to play</button>

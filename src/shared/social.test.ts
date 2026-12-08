@@ -144,16 +144,13 @@ void test('shareText streak: only from 3 days (the first rank)', () => {
   assert.equal(shareText({ ...base, streak: 4, goalMet: true }), "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?");
 });
 
-void test('streakNudge: progress when the next rank is 1-2 days away, else a reminder, none without a streak', () => {
+void test('streakNudge: a plain streak line from 2 days on, none without a streak', () => {
   assert.equal(streakNudge(0), null);
   assert.equal(streakNudge(1), null);
-  assert.equal(streakNudge(2), 'Day 2 of 3 to Sprout');
-  assert.equal(streakNudge(3), 'Come back tomorrow to keep your streak');
-  assert.equal(streakNudge(5), 'Day 5 of 7 to Gardener');
-  assert.equal(streakNudge(6), 'Day 6 of 7 to Gardener');
-  assert.equal(streakNudge(9), 'Come back tomorrow to keep your streak');
-  assert.equal(streakNudge(13), 'Day 13 of 14 to Harvest Keeper');
-  assert.equal(streakNudge(30), 'Come back tomorrow to keep your streak');
+  assert.equal(streakNudge(2), 'Streak 2. Play tomorrow to keep it.');
+  assert.equal(streakNudge(3), 'Streak 3. Play tomorrow to keep it.');
+  assert.equal(streakNudge(13), 'Streak 13. Play tomorrow to keep it.');
+  assert.equal(streakNudge(30), 'Streak 30. Play tomorrow to keep it.');
 });
 
 void test('streakTitle: 3 Sprout, 7 Gardener, 14 Harvest Keeper', () => {

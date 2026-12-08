@@ -16,6 +16,8 @@ const today = Math.floor(Date.now() / 86_400_000);
 if (twistEl) {
   const info = TWIST_INFO[twistForDay(today).id];
   twistEl.textContent = `Day ${dayNumber(today)}: ${info.name}`;
+  const ruleEl = document.getElementById('rule');
+  if (ruleEl) ruleEl.textContent = info.blurb;
 }
 
 /**

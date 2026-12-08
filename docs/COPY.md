@@ -15,7 +15,7 @@ Word counts are per screen, counting every visible string (names and numbers cou
 |---|---|---|
 | Headline, before data | Someone holds the Golden Carrot. Beat their score in 45 seconds. | Take the Golden Carrot in 45 seconds. |
 | Headline, live | u/X holds the Golden Carrot with 850. Beat it in 45 seconds. | u/X holds the Golden Carrot: 850 |
-| Twist line | Day 3: Mole Day | (same) |
+| Twist line | Day 3: Mole Day | (same), with today's rule as one plain line under it (the twist blurb, e.g. The soil rises every 6 seconds.) |
 | Button, out of runs | See today's Golden Carrot | See the Golden Carrot |
 | Words on card (live) | 20 | 14 |
 
@@ -23,10 +23,11 @@ Word counts are per screen, counting every visible string (names and numbers cou
 
 | Item | Before | After |
 |---|---|---|
-| Day chip | Day 3: Sunny Day | (same) |
+| Day chip | Day 3: Sunny Day | (same), with today's rule as one plain line under it (the twist blurb) |
+| Control line (new, always visible, above Start) | (none: inside How to play) | Tap to hop. Crates drop where you are. Match 3. |
 | Title | Clover's Crate Rain | (same) |
-| Holder line, fox | Beat Bramble the fox's 850 in 45 seconds | Bramble holds the Golden Carrot: 850 / Be the first to take it. |
-| Holder line, player | Beat u/X's 850 in 45 seconds | [Snoovatar or initial] u/X holds the Golden Carrot: 850 |
+| Holder line, fox | Beat Bramble the fox's 850 in 45 seconds | Bramble holds the Golden Carrot: 850 ("Be the first to take it." removed for the rule and control lines) |
+| Holder line, player | Beat u/X's 850 in 45 seconds | [Snoovatar or initial] u/X holds the Golden Carrot: 850 (name and "holds the Golden Carrot: 850" are each kept whole: a wrap only falls between them) |
 | Button | Start hopping (3 left) | (same: runs left) |
 | Streak | Your streak Day 2 (best 4) | Streak 2 (best 4) |
 | Runs today | 12 runs today | (same) |
@@ -59,7 +60,7 @@ there is one): 3 to 4.
 
 | Before | After |
 |---|---|
-| Mole Day: A mole pushes the soil up every 6 seconds. | Mole Day: The soil rises every 6 seconds. |
+| Mole Day: A mole pushes the soil up every 6 seconds. | (removed: the rule now shows under the day chip) |
 | Today's goal: Make a 3 chain | Goal: Make a 3 chain |
 | u/X took the Golden Carrot from u/Y. | u/X took it from u/Y. |
 | Yesterday: u/X held the Golden Carrot with 1,234 | Yesterday: u/X, 1,234 |
@@ -70,24 +71,29 @@ there is one): 3 to 4.
 | Id | Before | After |
 |---|---|---|
 | classic | Sunny Day: Plain rules, no extras. The cleanest scores. | Sunny Day: Plain rules. Cleanest scores. |
-| rush | Mole Day: A mole pushes the soil up every 6 seconds. | Mole Day: The soil rises every 6 seconds. |
+| rush | Mole Day: A mole pushes the soil up every 6 seconds. | (removed: the rule now shows under the day chip) |
 | calm | Three Veg Day: Only three kinds of veg, so matches come easier. | Three Kinds Day: Three crate kinds: easier matches. |
 | heavy | Acorn Season: Each throw has one more acorn in it. | Acorn Season: One more acorn per throw. |
 | deepStart | Messy Shed: The planter starts four rows full. | (same, 6 words) |
 
 ## In play (HUD)
 
-Labels already one word each: Clover / Bramble (or u/name), Now, Next, Best, Combo, Bonks,
-Sundown x1.5, Sound on. Twist tag under the clock is the twist name.
+Labels one word each: Clover / Bramble (or u/name), Now, Next, Best, Combo, Hits (was Bonks),
+Sundown x1.5. Combo reads x1.3 (was x1.30). Sound is a corner icon button (aria-label "Sound",
+aria-pressed; was the text "Sound on" in the bottom bar). Twist tag under the clock is the twist name.
+First run on a device only: "Tap a column to hop" with a marker over each column, fading out
+within 3 s (never blocks taps). Wide screens: a panel right of the planter shows Today / <twist> /
+<rule> and To beat / <rival> / <score>.
 
 | Callout | Before | After |
 |---|---|---|
-| First lead over a rival who has scored | You lead! | Passed u/name! (or Passed Bramble!) and the tug bar flashes |
-| Later leads | You lead! | (same) |
-| Last 10 s within 10% of the rival | (none) | Close! (once a run) |
+| First lead over a rival who has scored | You lead! | Passed u/name! (or Passed Bramble!), small, and the tug bar flashes |
+| Later lead changes | You lead! / <name> leads | (no callout) Bramble's tag says You lead by 40 / Leads by 165, at most every 3 s |
+| Last 10 s within 10% of the rival | (none) | Close! (once a run; never over Sundown; yellow only when not behind) |
+| Bramble's wind-up tag | chain x4 / 4 acorns | chain x4 / 4 acorns at you |
 
 Not changed (duel.ts belongs to the characters pass; only the lead line was touched): Go!, Hop!,
-Row full!, Combo x1.30, Popped 3!, 2 acorns in, Planter full!, 3 chain!, You win!, Sundown!,
+Row full!, Combo x1.3 (was x1.30), Popped 3!, 2 acorns in, Planter full!, 3 chain!, You win!, Sundown!,
 <name> leads, Sundown x1.5, and the chips "<name> winds up" / "Acorns soon". "2 acorns in" and
 "<name> winds up" are 3 words.
 
@@ -104,11 +110,14 @@ Row full!, Combo x1.30, Popped 3!, 2 acorns in, Planter full!, 3 chain!, You win
 | Sending | Sending your run to the garden... | Sending... |
 | Conflict | Still recording your run. Tap Retry in a moment. | Still saving. Retry in a moment. |
 | Retry button | Couldn't reach the garden. Retry | Not sent. Retry |
-| Share button | Share to Garden Gossip / Shared to Garden Gossip | Share to Gossip / Shared |
-| Share refused | Sharing needs permission to comment as you. | Sharing needs comment permission. |
+| Share button | Share to Garden Gossip / Shared to Garden Gossip | Post to comments / Posted (it posts a comment as you in Garden Gossip) |
+| Comment preview (new, under the post button) | (none) | "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?" (the exact text, shared/social.ts shareText) |
+| Golden Carrot graphic (new) | (none) | a gold carrot over the title when you take it (one pop; still with reduced motion) |
+| Rank note under #N | top N% | of 12 under 50 players and always under #1; top N% only from 50 players and rank 2 down |
+| Share refused | Sharing needs permission to comment as you. | Posting needs comment permission. |
 | Discuss link | Discuss in Garden Gossip | Garden Gossip |
 | Last run, block | That's your 3 runs for today. / Tomorrow: Mole Day in 5:12:33 / You hold the Golden Carrot (1,234). | All 3 runs used today. / Tomorrow: Mole Day in 5:12:33 / You hold the Golden Carrot: 1,234 |
-| NEW line under the buttons, every result | (only on the last run, as the countdown) | Tomorrow: Mole Day, or the streak nudge: Day 2 of 3 to Sprout / Come back tomorrow to keep your streak (last run: the nudge only, the countdown stays above) |
+| NEW line under the buttons, every result | (only on the last run, as the countdown) | Tomorrow: Mole Day, or the streak nudge: Streak 2. Play tomorrow to keep it. (was Day 2 of 3 to Sprout: the ranks only name the streak, nothing unlocks) (last run: the nudge only, the countdown stays above) |
 | Words, win with runs left (outside tiles) | 27 | 21 (including the new tomorrow line) |
 | Words, last run (outside tiles) | 33 | 27 |
 
@@ -128,7 +137,10 @@ Row full!, Combo x1.30, Popped 3!, 2 acorns in, Planter full!, 3 chain!, You win
 | The graphics stopped responding. | The graphics stopped. |
 | Words: up to 26 | up to 13 |
 
-## Side board and Carrot Log
+## Side board and Scores (was Carrot Log)
+
+Pill "Carrot Log" is "Scores" (it opens today's holders, today's best and, on the result card,
+the Hall of Hoppers); its first heading "Carrot Log" is "Today's holders".
 
 | Before | After |
 |---|---|

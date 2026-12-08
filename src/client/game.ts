@@ -28,7 +28,8 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { dayNumber, formatCountdown, msUntilNextUtcDay, streakNudge, streakTitle } from '../shared/social';
+import { comebackOf, dayNumber, formatCountdown, msUntilNextUtcDay, shareText, streakNudge, streakTitle } from '../shared/social';
+import type { Timeline } from '../shared/engine/timeline';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
@@ -96,7 +97,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     box.append(h, list);
   };
   section(
-    'Carrot Log',
+    "Today's holders",
     'ul',
     data.log
       .slice(0, 5)
@@ -112,7 +113,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
   );
   if (empty && box.childElementCount === 0) {
     const h = document.createElement('h2');
-    h.textContent = 'Carrot Log';
+    h.textContent = "Today's holders";
     const p = document.createElement('p');
     p.className = 'empty';
     p.textContent = empty;
@@ -170,6 +171,19 @@ const marginLine = (r: RunResult): string | null => {
   return [ko, margin].filter((x) => x !== null).join(' ') || null;
 };
 
+/** A percentile only means something in a big pool: below this many players the tile counts them. */
+const PCT_MIN_PLAYERS = 50;
+
+/**
+ * Note under the rank: "of 12" in a small pool (and always for #1, never "top 1%" under "#1"),
+ * "top 8%" once the pool is PCT_MIN_PLAYERS or more; null when the pool size is unknown.
+ */
+const rankNote = (rank: number, players: number): string | null => {
+  if (players < rank || players <= 0) return null;
+  if (rank === 1 || players < PCT_MIN_PLAYERS) return `of ${num(players)}`;
+  return `top ${Math.max(1, Math.ceil((rank / players) * 100))}%`;
+};
+
 /** Tomorrow's twist name for the last-run countdown line. */
 let tomorrowName = '';
 
@@ -200,6 +214,8 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     : r.win
       ? 'You took the Golden Carrot!'
       : `${titleName(r.ghostName)} held on`;
+  showCell('result-carrot', !r.ko && r.win);
+  setText('share-preview', null);
   setText('result-sub', null);
   setText('result-margin', marginLine(r));
   target = r.win ? null : r.ghostScore;
@@ -250,6 +266,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   const holder = displayName(s.champion.username);
   target = s.result === 'took_throne' ? null : s.throneScore;
   nudge = streakNudge(s.streak);
+  showCell('result-carrot', s.result === 'took_throne');
   if (s.result === 'took_throne') {
     el('result-title').textContent = 'You took the Golden Carrot!';
     // The throne holder's run is the ghost every later siege today races (run/start).
@@ -263,9 +280,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   // Rank only from the server's reply, and only a real place (an older or partial reply omits it).
   const rank = typeof s.rank === 'number' && Number.isSafeInteger(s.rank) && s.rank > 0 ? s.rank : null;
   el('r-rank').textContent = rank === null ? '-' : `#${rank}`;
-  const players = s.playersToday ?? 0;
-  const pct = rank !== null && players > 0 ? Math.max(1, Math.ceil((rank / players) * 100)) : null;
-  setText('r-rank-note', pct !== null ? `top ${pct}%` : null);
+  setText('r-rank-note', rank === null ? null : rankNote(rank, s.playersToday ?? 0));
   showStreak(s.streak, s.bestStreak);
   // Optional field (older servers omit it): only a real positive count gets a line.
   const n = s.siegeNumber;
@@ -297,12 +312,12 @@ const showAvatar = (img: HTMLImageElement, wrap: HTMLElement, url: string | null
 
 const showStartInfo = (today: Today): void => {
   // "u/name holds the Golden Carrot: 850" with their Snoovatar (an initial until it loads, or
-  // when there is none); the fox adds "Be the first to take it."
+  // when there is none). Name and phrase are separate no-wrap pieces, so a line break only falls
+  // between them (never inside "the Golden Carrot").
   const house = today.ghostName === HOUSE_LABEL;
   el('s-champ').textContent = house ? 'Bramble' : today.ghostName;
   el('s-champ').title = today.ghostName;
   el('s-champ-score').textContent = num(today.ghost.final.score);
-  showCell('s-champ-tail', house);
   const initial = el('s-champ-initial');
   initial.textContent = today.ghostName.replace(/^u\//, '').charAt(0).toUpperCase();
   initial.classList.toggle('hidden', house);
@@ -398,7 +413,12 @@ const boot = async (): Promise<void> => {
   let busy = false;
   let runId: string | null = null;
   /** Finished run the server has not confirmed yet; kept so a failed submit can be retried. */
-  let pending: { id: string; result: RunResult } | null = null;
+  let pending: { id: string; result: RunResult; ghost: Timeline | null } | null = null;
+  /** The rival timeline of the ranked run in progress (for the comment preview's comeback words). */
+  let runGhost: Timeline | null = null;
+  const sharePreview = el('share-preview');
+  /** The comment text the post button sends, quoted under it (null hides the line). */
+  const showPreview = (text: string | null): void => setText('share-preview', text === null ? null : `“${text}”`);
   /** Last run the server recorded: the one "Share to Garden Gossip" posts. */
   let sharedRunId: string | null = null;
   let playsLeft = today.playsLeft;
@@ -469,6 +489,9 @@ const boot = async (): Promise<void> => {
     againBtn.classList.toggle('btn-alt', sharePrimary);
     if (sharePrimary) againBtn.before(shareBtn);
     else el('result-actions').prepend(shareBtn);
+    shareBtn.after(sharePreview);
+    if (shareBtn.classList.contains('hidden')) sharePreview.classList.add('hidden');
+    else sharePreview.classList.toggle('hidden', !sharePreview.textContent);
     // Only after a win or the last run (never between the buttons and the pills on a loss).
     joinBtn.classList.toggle('hidden', !canAct || subscribed || today.subreddit === null || !(target === null || lastRun));
     if (today.subreddit)
@@ -493,22 +516,24 @@ const boot = async (): Promise<void> => {
     const allowed = await canRunAsUser(e).catch(() => true);
     if (!allowed) {
       shareBtn.disabled = false;
-      setText('result-msg', 'Sharing needs comment permission.');
+      setText('result-msg', 'Posting needs comment permission.');
       return;
     }
     shareBtn.textContent = 'Posting…';
     const r = await shareRun(id);
     if (r.ok && r.data.type === 'share') {
-      shareBtn.textContent = 'Shared';
-      showToast('Posted to Garden Gossip');
+      shareBtn.textContent = 'Posted';
+      // The posted text, when the reply carries it (else the preview already matches it).
+      if (typeof r.data.text === 'string' && r.data.text) showPreview(r.data.text);
+      showToast('Posted to comments');
       updateSocial();
       return;
     }
     if (r.ok || r.error?.code !== 'conflict') shareBtn.disabled = false;
-    shareBtn.textContent = 'Share to Gossip';
+    shareBtn.textContent = 'Post to comments';
     setText(
       'result-msg',
-      r.ok ? 'Could not share.' : (r.error?.message ?? 'Could not share.')
+      r.ok ? 'Could not post.' : (r.error?.message ?? 'Could not post.')
     );
   };
 
@@ -569,6 +594,7 @@ const boot = async (): Promise<void> => {
       return;
     }
     runId = r.data.runId;
+    runGhost = r.data.opponent;
     playsLeft = r.data.playsLeft;
     sharedRunId = null;
     const opp: RunOpponent = {
@@ -592,14 +618,14 @@ const boot = async (): Promise<void> => {
     music('result');
     showLocalResult(result, todayHouse, dailyGoal(today.day));
     shareBtn.disabled = false;
-    shareBtn.textContent = 'Share to Gossip';
+    shareBtn.textContent = 'Post to comments';
     updateSocial();
     if (!ranked() || !runId) {
       if (today.online) setText('result-server', 'Unranked run.');
       updateAgain();
       return;
     }
-    pending = { id: runId, result };
+    pending = { id: runId, result, ghost: runGhost };
     runId = null;
     await submitPending();
   };
@@ -619,6 +645,19 @@ const boot = async (): Promise<void> => {
       playsLeft = r.data.playsLeft;
       sharedRunId = p.id;
       showServerResult(r.data, today.day);
+      // The same words the server posts (shared/social.ts shareText, from the recorded result); the
+      // server's own text replaces it once posted.
+      showPreview(
+        shareText({
+          dayIndex: today.day,
+          score: p.result.score,
+          result: r.data.result,
+          opponent: { name: p.result.ghostName, score: p.result.ghostScore },
+          endT: p.result.timeline.final.endT,
+          streak: r.data.streak,
+          comeback: p.ghost ? comebackOf(p.result.timeline, p.ghost, today.rules) : null,
+        })
+      );
       setText('result-msg', null);
       updateSocial();
       void showBoard('result-board', 'result-log-pill');
@@ -695,9 +734,8 @@ const boot = async (): Promise<void> => {
   /** Fills the start card from `today` (first load, and again after a successful reconnect). */
   const applyToday = (): void => {
     const info = TWIST_INFO[today.twistId];
-    el('twist-name').textContent = `${info.name}:`;
-    el('twist-blurb').textContent = info.blurb;
     el('twist-chip').textContent = info.name;
+    el('twist-rule').textContent = info.blurb;
     el('start-day').textContent = `Day ${today.dayNumber}`;
     showStartInfo(today);
     todayHouse = today.houseScore;

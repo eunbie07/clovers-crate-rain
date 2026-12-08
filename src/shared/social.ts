@@ -147,16 +147,10 @@ export const shareText = (o: ShareInput): string =>
   `${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}: ${outcome(o)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}.${streakPart(o.streak)} ${o.result === 'took_throne' ? "Who's next?" : 'Can you take it?'}`;
 
 /**
- * Result-card nudge to come back (one line): progress to the next streak rank when it is at most 2
- * days away ("Day 2 of 3 to Sprout"), otherwise a plain reminder; null with no streak to keep.
+ * Result-card nudge to come back (one plain line): "Streak 2. Play tomorrow to keep it."; null with
+ * no streak to keep. (The ranks only name the streak, so the line does not promise an unlock.)
  */
-export const streakNudge = (n: number): string | null => {
-  if (n < 2) return null;
-  const next = [3, 7, 14].find((r) => r > n);
-  const title = next === undefined ? null : streakTitle(next);
-  if (next !== undefined && title !== null && next - n <= 2) return `Day ${n} of ${next} to ${title}`;
-  return 'Come back tomorrow to keep your streak';
-};
+export const streakNudge = (n: number): string | null => (n < 2 ? null : `Streak ${n}. Play tomorrow to keep it.`);
 
 /** Day run totals Garden Gossip marks with an app reply (and the result card counts toward). */
 export const MILESTONES = [5, 10, 25, 50, 100, 250, 500, 1000] as const;

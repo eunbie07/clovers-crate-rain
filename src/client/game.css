@@ -880,6 +880,54 @@ details.log .howto {
   margin-bottom: 6px;
 }
 
+/* The Golden Carrot over the title when you take it: one pop as the card shows (still when the
+   player prefers reduced motion). Hidden with display: none, so each showing replays the pop. */
+.gold-carrot {
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: -4px auto 0;
+  filter: drop-shadow(0 3px 0 rgba(90, 52, 23, 0.25));
+  animation: carrot-pop 0.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.gold-carrot.hidden {
+  display: none;
+}
+
+@keyframes carrot-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-25deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(-12deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gold-carrot {
+    animation: none;
+    transform: rotate(-12deg);
+  }
+}
+
+/* The exact comment the post button sends, quoted under it (one line where it fits). */
+.share-preview {
+  margin: 4px 0 4px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.3;
+  text-align: center;
+  color: var(--g-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.share-preview.hidden {
+  display: none;
+}
+
 #result .sub {
   margin-bottom: 8px;
   font-size: 15px;
@@ -1349,6 +1397,9 @@ details.log .howto {
   .beat {
     font-size: 15px;
   }
+  .controls {
+    font-size: 12px;
+  }
   .pills {
     gap: 4px;
   }
@@ -1459,7 +1510,7 @@ details.log .howto {
 /* Start sheet holder line: avatar (or an initial), name kept to one line, score. */
 #s-champ {
   display: inline-block;
-  max-width: 11em;
+  max-width: 14em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1483,14 +1534,38 @@ details.log .howto {
   vertical-align: -3px;
 }
 
-.beat-initial.hidden,
-.beat-tail.hidden {
+.beat-initial.hidden {
   display: none;
 }
 
-.beat-tail {
-  display: block;
-  font-size: 14px;
+/* Name (with avatar) and "holds the Golden Carrot: 850" each stay whole: a wrap only falls between them. */
+.beat-who,
+.beat-what {
+  display: inline-block;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+/* Today's rule under the day chip, and the one control line above Start: always visible, one line each. */
+.day-rule {
+  margin: 1px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--g-leaf-dark);
+}
+
+.day-rule:empty {
+  display: none;
+}
+
+.controls {
+  margin: 6px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  color: var(--g-ink-soft);
 }
 
 /* Result card: one line under the buttons (tomorrow's twist, or the streak nudge). */
