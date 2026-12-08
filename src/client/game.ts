@@ -1034,6 +1034,18 @@ const boot = async (): Promise<void> => {
   }
   applyToday();
 
+  // Which cards are up, mirrored as classes on #app so the CSS needs no :has() (iOS 15, Chrome < 105).
+  const app = el('app');
+  const resultCard = el('result');
+  const mirrorCards = (): void => {
+    app.classList.toggle('result-up', !resultCard.classList.contains('hidden'));
+    app.classList.toggle('start-up', !startEl.classList.contains('hidden'));
+    app.classList.toggle('pane-up', startEl.classList.contains('pane-open'));
+  };
+  const cardWatch = new MutationObserver(mirrorCards);
+  for (const card of [startEl, resultCard]) cardWatch.observe(card, { attributes: true, attributeFilter: ['class'] });
+  mirrorCards();
+
   void loadView();
 
   // Rotation / window resize / Reddit expanded-mode changes: re-lay out once the size settles.

@@ -775,7 +775,7 @@ details.log .howto {
   }
   /* Garden view: during a run the log would cover the HUD column beside the planter, so it only
      shows with the start or result card. */
-  #app[data-view='garden']:has(#result.hidden) #side {
+  #app[data-view='garden']:not(.result-up) #side {
     display: none;
   }
   /* Start / result cards sit over the board so the Golden Carrot log stays readable beside them
@@ -1001,8 +1001,9 @@ details.log .howto {
 }
 
 /* ---------------------------------------------------------------- result card over the HUD
-   The in-play HUD bars sit behind the result card: hide them so no corners poke out around it. */
-#app:has(#result:not(.hidden)) .garden-view #hud {
+   The in-play HUD bars sit behind the result card: hide them so no corners poke out around it.
+   (#app.result-up / .start-up / .pane-up are set by game.ts: no :has(), so iOS 15 and Chrome < 105 match.) */
+#app.result-up .garden-view #hud {
   opacity: 0;
   visibility: hidden;
 }
@@ -1065,7 +1066,7 @@ details.log .howto {
   overscroll-behavior: contain;
 }
 
-.sheet-panes:not(:has(> .pane:not(.hidden))) {
+#app:not(.pane-up) .sheet-panes {
   display: none;
 }
 
@@ -1386,7 +1387,7 @@ details.log .howto {
     justify-content: flex-end;
     padding: 16px 20px;
   }
-  #app:has(#start:not(.hidden)) #game-container {
+  #app.start-up #game-container {
     --panel: clamp(330px, 30cqw, 390px);
     width: calc(100% + var(--panel));
     margin-left: calc(-1 * var(--panel));
