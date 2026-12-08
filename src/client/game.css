@@ -207,7 +207,7 @@ body {
 /* Result: your score vs the champion you fought (yours is the headline number). */
 .versus {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: center;
   gap: 12px;
   margin: 6px 0 10px;
@@ -228,7 +228,7 @@ body {
   white-space: nowrap;
 }
 
-/* "Your rival: Old Garran" under their score: who you raced, distinct from today's holder. */
+/* One score row: both labels and numbers on the same lines; the rival's name under their number. */
 .versus .foe .who {
   max-width: 100%;
   font-size: 13px;
@@ -248,13 +248,13 @@ body {
 
 .versus .foe strong {
   font-family: var(--g-font);
-  font-size: 20px;
-  line-height: 1.3;
+  font-size: 34px;
+  line-height: 1.05;
   color: var(--g-carrot-dark);
 }
 
 .versus .vs {
-  padding-bottom: 6px;
+  align-self: center;
   font-style: normal;
   color: var(--g-ink-soft);
 }

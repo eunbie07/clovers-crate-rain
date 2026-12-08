@@ -113,7 +113,7 @@
             <div class="foe">
               <span class="label">Their score</span>
               <strong id="r-ghost">0</strong>
-              <span class="who" id="r-ghost-name">Your rival</span>
+              <span class="who" id="r-ghost-name"></span>
             </div>
           </div>
           <p class="margin hidden" id="result-margin"></p>
@@ -152,28 +152,30 @@
           <p class="next-siege hidden" id="next-siege" role="timer"></p>
           <div class="actions" id="result-actions">
             <button id="share-btn" class="btn btn-alt hidden" type="button">Share to Garden Gossip</button>
-            <button id="join-btn" class="btn btn-alt hidden" type="button">Join r/sub</button>
             <div class="links">
+              <button id="join-btn" class="btn-link hidden" type="button">Join r/sub</button>
               <button id="discuss-btn" class="btn-link hidden" type="button">Discuss in Garden Gossip</button>
               <button id="feed-btn-result" class="btn-link hidden" type="button">Back to feed</button>
             </div>
           </div>
           <p class="msg hidden" id="result-msg"></p>
-          <details class="log hidden" id="result-log">
-            <summary>Carrot Log, top 10 &amp; Hall of Hoppers</summary>
-            <div id="result-board" class="board"></div>
-          </details>
-          <details class="log" id="result-howto">
-            <summary>How to play</summary>
-            <ul class="howto">
-              <li>Beat their score in 45 seconds. Tap a column to hop.</li>
-              <li>The next crate hangs above and follows you, then locks onto your column and drops.</li>
-              <li>Hop away: under it you get bonked, stunned and your combo lost.</li>
-              <li>3 matching crates touching pop, and falls can chain.</li>
-              <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
-              <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
-            </ul>
-          </details>
+          <div class="pills" role="group" aria-label="More">
+            <button class="pill hidden" id="result-log-pill" type="button" aria-expanded="false" aria-controls="result-log">Carrot Log</button>
+            <div class="pane hidden" id="result-log" role="region" aria-label="Carrot Log, top 10 and Hall of Hoppers">
+              <div id="result-board" class="board"></div>
+            </div>
+            <button class="pill" type="button" aria-expanded="false" aria-controls="result-howto">How to play</button>
+            <div class="pane hidden" id="result-howto" role="region" aria-label="How to play">
+              <ul class="howto">
+                <li>Beat their score in 45 seconds. Tap a column to hop.</li>
+                <li>The next crate hangs above and follows you, then locks onto your column and drops.</li>
+                <li>Hop away: under it you get bonked, stunned and your combo lost.</li>
+                <li>3 matching crates touching pop, and falls can chain.</li>
+                <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
+                <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
+              </ul>
+            </div>
+          </div>
         </div>
       </section>
 

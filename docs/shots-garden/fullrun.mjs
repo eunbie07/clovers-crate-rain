@@ -189,7 +189,7 @@ try {
     await page.locator('#result:not(.hidden)').waitFor({ timeout: 15000 });
     await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
     await page.waitForTimeout(1200);
-    await page.screenshot({ path: `${OUT}result-loss-390x844.png` });
+    await page.screenshot({ path: `${OUT}result-plainloss-390x844.png` });
     const submits = posts.filter((p) => p.path === '/api/run/submit');
     const tl = submits[0]?.body.timeline;
     const buttons = await page.evaluate(() => [...document.querySelectorAll('#result button, #result a')].filter((b) => b.offsetParent !== null).map((b) => `${b.textContent.trim()}${b.classList.contains('btn-alt') ? ' (alt)' : ''}`));

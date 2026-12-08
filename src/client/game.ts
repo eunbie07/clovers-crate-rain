@@ -166,17 +166,21 @@ type Progress = {
 /** Beat today's House ghost without taking the throne (shown with what the run earned). */
 const beatHouse = (p: Progress): boolean => !p.ko && p.champ !== null && p.houseScore !== null && p.score > p.houseScore;
 
+/** Same player whether or not the name carries its "u/" prefix (the HUD label drops it). */
+const sameName = (a: string, b: string): boolean => a.replace(/^u\//, '') === b.replace(/^u\//, '');
+
 /** The single best progress line for a run (null if none applies). */
 const progressLine = (p: Progress): string | null => {
   if (p.rank !== null && p.players) {
     const pct = Math.max(1, Math.ceil((p.rank / p.players) * 100));
     if (pct <= 50) return `Top ${pct}% today`;
   }
+  // The rival you just faced: the score row and the margin line already say it.
+  const faced = shown !== null && p.champ !== null && sameName(p.champ.name, shown.r.ghostName) && p.champ.score === shown.r.ghostScore;
+  if (faced) return null;
   if (p.champ && p.score === 0) return `Beat ${p.champ.name}'s ${p.champ.score.toLocaleString('en-US')} to take the Golden Carrot`;
   if (p.champ && p.score === p.champ.score) return `Tied ${p.champ.name}. One more point takes it.`;
-  // Behind the rival you just faced: the margin line already says it.
-  const faced = shown !== null && p.champ?.name === shown.r.ghostName && p.champ.score === shown.r.ghostScore;
-  if (p.champ && p.score < p.champ.score && !faced) return `${pts(p.champ.score - p.score)} behind ${p.champ.name}`;
+  if (p.champ && p.score < p.champ.score) return `${pts(p.champ.score - p.score)} behind ${p.champ.name}`;
   return null;
 };
 
@@ -250,8 +254,8 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     bestCombo: r.bestCombo,
   });
   shown = { r, houseScore, goal, goalOk };
-  // "How to play" starts closed on every result (an open list overflowed the card on phones).
-  (el('result-howto') as HTMLDetailsElement).open = false;
+  // Its panes start closed on every result (an open list overflowed the card on phones).
+  openPane(null, 'result');
   el('result-title').textContent = r.ko
     ? 'Planter overflowed'
     : r.win
@@ -266,7 +270,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   setText('result-margin', marginLine(r));
   target = r.win ? null : r.ghostScore;
   el('r-score').textContent = r.score.toLocaleString('en-US');
-  el('r-ghost-name').textContent = `Your rival: ${r.ghostName}`;
+  el('r-ghost-name').textContent = r.ghostName;
   el('r-ghost-name').title = r.ghostName;
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
@@ -291,7 +295,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   renderEarned(p, !r.win);
   setText('result-server', null);
   setText('result-msg', null);
-  el('result-log').classList.add('hidden');
+  el('result-log-pill').classList.add('hidden');
   el('result').classList.remove('hidden');
 };
 
@@ -308,14 +312,13 @@ const showStreak = (streak: number, best: number): void => {
 };
 
 /** After the last ranked siege of the day: tomorrow's twist, when the board turns, and the throne now. */
-const showTomorrow = (day: number, holder: string, score: number, took: boolean): void => {
+const showTomorrow = (day: number, holder: string, score: number, took: boolean, faced: boolean): void => {
   const info = TWIST_INFO[twistForDay(day + 1).id];
   el('t-done').textContent = `That's your ${MAX_PLAYS_PER_DAY} runs for today.`;
   el('t-twist').textContent = `Tomorrow's twist: ${info.name}`;
   el('t-blurb').textContent = info.blurb;
-  el('t-throne').textContent = took
-    ? `You hold the Golden Carrot (${num(score)}).`
-    : `${holder} holds the Golden Carrot (${num(score)}).`;
+  // The rival you just faced is already on the card: no second mention.
+  setText('t-throne', took ? `You hold the Golden Carrot (${num(score)}).` : faced ? null : `${holder} holds the Golden Carrot (${num(score)}).`);
   el('result-tomorrow').classList.remove('hidden');
 };
 
@@ -354,8 +357,10 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   }
   const out = s.playsLeft <= 0;
   // After taking it the sub line already says you hold it; naming yourself again only confuses.
-  setText('result-server', out || s.result === 'took_throne' ? null : `${holder} holds the Golden Carrot`);
-  if (out) showTomorrow(day, holder, s.throneScore, s.result === 'took_throne');
+  // The holder only when it is news: not you (the sub line says so) and not the rival you just faced.
+  const facedHolder = shown !== null && sameName(holder, shown.r.ghostName) && s.throneScore === shown.r.ghostScore;
+  setText('result-server', out || s.result === 'took_throne' || facedHolder ? null : `${holder} holds the Golden Carrot (${num(s.throneScore)})`);
+  if (out) showTomorrow(day, holder, s.throneScore, s.result === 'took_throne', facedHolder);
 };
 
 /**
@@ -396,19 +401,20 @@ const showStartInfo = (today: Today): void => {
 };
 
 /**
- * The start sheet's collapsed rows: pill buttons that each open one pane above the sheet's head
- * (one at a time; all closed by default). The sheet is anchored to the bottom, so a pane grows it
- * upward and scrolls inside it.
+ * Collapsed rows on the start sheet and the result card: pill buttons that each open the pane right
+ * after them (one at a time per card; all closed by default). The start sheet is anchored to the
+ * bottom, so a pane grows it upward and scrolls inside it.
  */
-const pills = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('#start .pill')];
-const openPane = (paneId: string | null): void => {
-  for (const pill of pills()) {
+type PillCard = 'start' | 'result';
+const pills = (card: PillCard): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>(`#${card} .pill`)];
+const openPane = (paneId: string | null, card: PillCard = 'start'): void => {
+  for (const pill of pills(card)) {
     const id = pill.getAttribute('aria-controls');
     const on = id !== null && id === paneId;
     pill.setAttribute('aria-expanded', String(on));
     if (id) el(id).classList.toggle('hidden', !on);
   }
-  el('start').classList.toggle('pane-open', paneId !== null);
+  el(card).classList.toggle('pane-open', paneId !== null);
 };
 
 /** Load the bundled faces before Phaser draws its first text; on timeout continue with the fallback. */
@@ -499,12 +505,8 @@ const boot = async (): Promise<void> => {
     if (!out) {
       window.clearInterval(countdown);
       countdown = undefined;
-      const beat = target === null ? '' : `, beat ${num(target)}`;
-      againBtn.textContent = ranked()
-        ? `Hop again, ${playsLeft} left${beat}`
-        : today.online
-          ? `Play unranked again${beat}`
-          : `Play again${beat}`;
+      // The score to beat is in the score row already.
+      againBtn.textContent = ranked() ? `Hop again, ${playsLeft} left` : today.online ? 'Play unranked again' : 'Play again';
       return;
     }
     const tick = (): void => {
@@ -522,9 +524,10 @@ const boot = async (): Promise<void> => {
   const updateSocial = (): void => {
     const canAct = today.online && today.username !== null;
     shareBtn.classList.toggle('hidden', !canAct || sharedRunId === null);
-    // One clear next step: after a recorded ranked run, sharing it leads; once shared (or when
-    // there is nothing to share) playing again does.
-    const sharePrimary = canAct && sharedRunId !== null && !shareBtn.disabled;
+    // One clear next step: after a loss with runs left, hopping again leads; after a win or the last
+    // run, sharing it does (until it is shared, or when there is nothing to share).
+    const lastRun = ranked() && playsLeft <= 0;
+    const sharePrimary = canAct && sharedRunId !== null && !shareBtn.disabled && (target === null || lastRun);
     shareBtn.classList.toggle('btn-alt', !sharePrimary);
     againBtn.classList.toggle('btn-alt', sharePrimary);
     if (sharePrimary) againBtn.before(shareBtn);
@@ -683,7 +686,7 @@ const boot = async (): Promise<void> => {
       showServerResult(r.data, today.day);
       setText('result-msg', null);
       updateSocial();
-      void showBoard('result-board', 'result-log');
+      void showBoard('result-board', 'result-log-pill');
     } else if (!r.ok && r.error?.code === 'conflict') {
       // An earlier attempt is still being recorded (a finished one replays its result with 200):
       // keep the run so Retry fetches the real outcome.
@@ -999,20 +1002,22 @@ const boot = async (): Promise<void> => {
     if (document.hidden) pause();
   });
   startBtn.addEventListener('click', () => void run('start'));
-  for (const pill of pills())
-    pill.addEventListener('click', () => {
-      const id = pill.getAttribute('aria-controls');
-      openPane(pill.getAttribute('aria-expanded') === 'true' ? null : id);
+  for (const card of ['start', 'result'] as const) {
+    for (const pill of pills(card))
+      pill.addEventListener('click', () => {
+        const id = pill.getAttribute('aria-controls');
+        openPane(pill.getAttribute('aria-expanded') === 'true' ? null : id, card);
+      });
+    // Escape closes the open pane and puts focus back on its pill.
+    el(card).addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const open = pills(card).find((p) => p.getAttribute('aria-expanded') === 'true');
+      if (!open) return;
+      e.preventDefault();
+      openPane(null, card);
+      open.focus();
     });
-  // Escape closes the open pane and puts focus back on its pill.
-  el('start').addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
-    const open = pills().find((p) => p.getAttribute('aria-expanded') === 'true');
-    if (!open) return;
-    e.preventDefault();
-    openPane(null);
-    open.focus();
-  });
+  }
   againBtn.addEventListener('click', () => void run('result'));
   shareBtn.addEventListener('click', (e) => void onShare(e));
   joinBtn.addEventListener('click', () => void onJoin());
