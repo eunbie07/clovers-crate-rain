@@ -70,4 +70,11 @@ const shoot = (which: 'clover' | 'bramble'): void => {
     renderer.render(scene, cam);
   }
 };
-Object.assign(window, { shoot, buildMs: { clover: msClover, bramble: msBramble } });
+// Second instances reuse the cached skins: the difference is the one-off skin build (plus first-use setup).
+t0 = performance.now();
+new Rabbit();
+const msClover2 = performance.now() - t0;
+t0 = performance.now();
+new Fox(new Fx());
+const msBramble2 = performance.now() - t0;
+Object.assign(window, { shoot, buildMs: { clover: msClover, cloverCached: msClover2, bramble: msBramble, brambleCached: msBramble2 } });

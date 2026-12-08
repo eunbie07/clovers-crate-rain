@@ -112,19 +112,16 @@
             </div>
           </div>
           <p class="margin hidden" id="result-margin"></p>
+          <p class="margin goal-done hidden" id="result-goal"></p>
           <p class="progress hidden" id="result-progress"></p>
           <dl class="stats strip">
-            <div class="hidden" id="r-chain-cell">
+            <div id="r-chain-cell">
               <dt>Best chain</dt>
               <dd id="r-chain">0</dd>
             </div>
             <div class="hidden" id="r-blocked-cell">
               <dt>Acorns cracked</dt>
               <dd id="r-blocked">0</dd>
-            </div>
-            <div id="r-goal-cell">
-              <dt>Goal</dt>
-              <dd id="r-goal">-</dd>
             </div>
             <div id="r-rank-cell">
               <dt>Rank today</dt>
@@ -153,10 +150,10 @@
             <div class="links">
               <button id="join-btn" class="btn-link hidden" type="button">Join r/sub</button>
               <button id="discuss-btn" class="btn-link hidden" type="button">Garden Gossip</button>
-          <p class="next-line hidden" id="result-next" role="timer"></p>
               <button id="feed-btn-result" class="btn-link hidden" type="button">Back to feed</button>
             </div>
           </div>
+          <p class="next-line hidden" id="result-next" role="timer"></p>
           <p class="msg hidden" id="result-msg"></p>
           <div class="pills" role="group" aria-label="More">
             <button class="pill hidden" id="result-log-pill" type="button" aria-expanded="false" aria-controls="result-log">Carrot Log</button>

@@ -29,40 +29,6 @@ const CLOVER_FACE: Face = {
 };
 const CLOVER_LINE = 0xc8b2a4;
 
-/** Clover's bib: blue cotton, a dashed cream stitch line round the edge, a cream four-leaf clover (lower half of the canvas). */
-const bibTexture = (): THREE.CanvasTexture => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  if (!g) return t;
-  g.fillStyle = '#6fb0f0';
-  g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = '#fff4dc';
-  g.lineWidth = 3.5;
-  g.setLineDash([7, 5]);
-  g.beginPath();
-  g.arc(64, 64, 52, 0.12, Math.PI - 0.12);
-  g.stroke();
-  g.setLineDash([]);
-  g.fillStyle = '#fff4dc';
-  for (let i = 0; i < 4; i++) {
-    const a = Math.PI / 4 + (i * Math.PI) / 2;
-    g.beginPath();
-    g.arc(64 + Math.cos(a) * 9, 90 + Math.sin(a) * 9, 9, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.lineWidth = 3;
-  g.strokeStyle = '#fff4dc';
-  g.beginPath();
-  g.moveTo(64, 92);
-  g.quadraticCurveTo(66, 104, 72, 110);
-  g.stroke();
-  t.needsUpdate = true;
-  return t;
-};
-
 let cloverSkinCache: Skin | null = null;
 /** Clover's clay skin (root space, built once and shared): body, head, paws, feet, tail, ear roots. */
 const cloverSkin = (white: number, belly: number): Skin => {
@@ -86,7 +52,7 @@ const cloverSkin = (white: number, belly: number): Skin => {
     { c: [0, 0.116, -0.172], r: [0.071, 0.071, 0.068], k: 0.03, paint: white },
     ...[-1, 1].map((s): Blob => ({ c: [s * 0.1, 0.615, -0.015], r: [0.062, 0.05, 0.045], k: 0.04, bone: 1, paint: white })),
   ];
-  cloverSkinCache = buildSkin(blobs, 46, 0.012, 0.02, 0.006);
+  cloverSkinCache = buildSkin(blobs, 42, 0.012, 0.02, 0.006);
   return cloverSkinCache;
 };
 
@@ -303,7 +269,7 @@ export class Rabbit {
 
   /**
    * Mochi Clover: one big round head (face low on it) on a small plump body, long soft ears with
-   * pink inner, tiny paws, a round tail, a blue scarf and bib. Five moving meshes plus the eye states.
+   * pink inner, tiny paws, a round tail; plain clay (no clothes). Five moving meshes plus the eye states.
    */
   private buildMochi(): THREE.Mesh {
     const mat = clay();
@@ -316,22 +282,11 @@ export class Rabbit {
     };
     const WHITE = 0xfbf4ec;
     const BELLY = 0xfffdf8;
-    const BLUE = 0x6fb0f0;
     // Head pivot at the neck line; the face (eyes, nose, mouth) is head-relative.
     this.headPivot.position.set(0, 0.26, 0);
     this.bodyPivot.add(this.headPivot);
     this.root.add(this.bodyPivot);
     const f: Face = { ...CLOVER_FACE, head: { c: [0, CLOVER_FACE.head.c[1] - 0.26, CLOVER_FACE.head.c[2]], r: CLOVER_FACE.head.r } };
-    const scarf = [
-      // Scarf where head meets body, and a little bib under the chin; bow at the back.
-      mochiPart(BLUE, [0, 0.3, 0.0], [1, 1, 0.92], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.17, 0.028, 10, 32)),
-      // Bow at the back: two loops, a knot and two short tails.
-      mochiPart(BLUE, [-0.065, 0.3, -0.18], [0.065, 0.042, 0.03], [0, 0.25, 0.35]),
-      mochiPart(BLUE, [0.065, 0.3, -0.18], [0.065, 0.042, 0.03], [0, -0.25, -0.35]),
-      mochiPart(BLUE, [0, 0.295, -0.19], [0.028, 0.028, 0.026]),
-      mochiPart(BLUE, [-0.03, 0.25, -0.18], [0.02, 0.045, 0.015], [0, 0, -0.35]),
-      mochiPart(BLUE, [0.03, 0.25, -0.18], [0.02, 0.045, 0.015], [0, 0, 0.35]),
-    ];
     let skin: Skin | null = null;
     let wMouth: THREE.Mesh | null = null;
     try {
@@ -342,14 +297,6 @@ export class Rabbit {
     if (skin) {
       // One clay skin (head, body, paws, feet, tail, ear roots), bent by the body and head bones.
       skinMesh(skin, mat, CLOVER_LINE, this.root, this.root, [this.bodyPivot, this.headPivot]);
-      this.bodyPivot.add(mesh(mergeMochi(scarf)));
-      // Bib under the chin: a curved half disc with a stitched edge and a cream four-leaf clover.
-      const bibGeo = new THREE.CircleGeometry(0.09, 28, Math.PI, Math.PI);
-      const bp = bibGeo.attributes.position;
-      if (bp) for (let i = 0; i < bp.count; i++) bp.setZ(i, -2.6 * bp.getX(i) * bp.getX(i));
-      bibGeo.computeVertexNormals();
-      const bib = new THREE.Mesh(mochiPart(0xffffff, [0, 0.285, 0.172], [1, 1, 1], [0.25, 0, 0], bibGeo), faceClay(bibTexture()));
-      this.bodyPivot.add(bib);
       const [nose, ...w] = noseMouth(f);
       if (nose) this.headPivot.add(new THREE.Mesh(nose, mat));
       wMouth = new THREE.Mesh(mergeMochi(w), mat);
@@ -357,7 +304,6 @@ export class Rabbit {
     } else {
       const body = mergeMochi([
         mochiPart(zone(WHITE, BELLY, [0, -0.1, 1], 0.35, 0.8), [0, 0.17, 0], [0.205, 0.175, 0.185]),
-        ...scarf,
         mochiPart(WHITE, [-0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
         mochiPart(WHITE, [0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
         mochiPart(WHITE, [-0.165, 0.04, 0.05], [0.066, 0.044, 0.095]),

@@ -1194,13 +1194,13 @@ const foxSkin = (): Skin => {
       paint: (u, out) => out.copy(ORANGE).lerp(CREAM, ss(0.25, 0.4, u.y + 0.075 * Math.cos(u.x * 10 + u.z * 5))),
     },
   ];
-  foxSkinCache = buildSkin(blobs, 44, 0.03, 0.12, 0.022);
+  foxSkinCache = buildSkin(blobs, 42, 0.03, 0.12, 0.022);
   return foxSkinCache;
 };
 
 /**
- * Mochi Bramble (about 3.6 units tall at scale 1) as one clay skin with a green bandana (cream
- * clover on its point) and a face on top; returns the moving face parts. Falls back to the
+ * Mochi Bramble (about 3.6 units tall at scale 1) as one plain clay skin (pink pads on the hind
+ * feet) with a face on top; returns the moving face parts. Falls back to the
  * stuck-together parts build if the skin cannot be made.
  */
 const buildMochiFox = (g: THREE.Group): FoxFace => {
@@ -1211,7 +1211,6 @@ const buildMochiFox = (g: THREE.Group): FoxFace => {
     console.warn('mochi skin unavailable, using parts', err);
     return buildMochiFoxParts(g);
   }
-  const GREEN = 0x76a346;
   const CREAM = 0xfff1d6;
   const mat = clay();
   const f = BRAMBLE_FACE;
@@ -1222,14 +1221,8 @@ const buildMochiFox = (g: THREE.Group): FoxFace => {
   rootBone.add(tail);
   g.add(rootBone);
   skinMesh(skin, mat, 0xb0521c, g, g, [rootBone, tail]);
-  // Bandana round the neck line, its point on the chest with a cream four-leaf clover.
-  const leaf = (a: number): THREE.BufferGeometry => mochiPart(CREAM, [Math.sin(a) * 0.075, 0.97 + Math.cos(a) * 0.075, 0.9], [0.07, 0.07, 0.025], [-0.3, 0, a]);
-  const bandana = new THREE.Mesh(
+  const pads = new THREE.Mesh(
     mergeMochi([
-      mochiPart(GREEN, [0, 1.13, -0.02], [1, 1, 0.92], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.78, 0.13, 10, 32)),
-      mochiPart(GREEN, [0, 1.0, 0.76], [0.46, 0.36, 0.1], [-0.3, 0, Math.PI], taperBall(0.75)),
-      ...[0, 1, 2, 3].map((i) => leaf(Math.PI / 4 + (i * Math.PI) / 2)),
-      mochiPart(CREAM, [0.035, 0.86, 0.92], [0.016, 0.055, 0.016], [-0.3, 0, 0.5]),
       // Pink pads on the hind feet: a big bean and three toes.
       ...[-1, 1].flatMap((s) => {
         const e = new THREE.Euler(0, s * 0.17, 0);
@@ -1245,9 +1238,7 @@ const buildMochiFox = (g: THREE.Group): FoxFace => {
     ]),
     mat,
   );
-  bandana.castShadow = true;
-  bandana.add(tintOutline(bandana.geometry, 0.02, 0x4a6a2a));
-  g.add(bandana);
+  g.add(pads);
   const [nose] = noseMouth(f);
   const em = eyeMaterial();
   const dyn = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0, visible = true): THREE.Mesh => {
@@ -1298,14 +1289,13 @@ const BRAMBLE_FACE_PARTS: Face = {
 
 /**
  * Mochi Bramble (about 3.6 units tall at scale 1): one big orange head with a cream muzzle mask on a
- * plump body with a cream belly, rounded-triangle ears with dark tips and cream inners, a green
- * bandana, dark front paws and a fat cream-tipped tail. Returns the eyes and brows (dynamic).
+ * plump body with a cream belly, rounded-triangle ears with dark tips and cream inners, dark
+ * front paws and a fat cream-tipped tail. Returns the eyes and brows (dynamic).
  */
 const buildMochiFoxParts = (g: THREE.Group): FoxFace => {
   const ORANGE = 0xf07a2a;
   const CREAM = 0xffe6c4;
   const DARK = 0x7a3e1e;
-  const GREEN = 0x76a346;
   const mat = clay();
   const add = (geo: THREE.BufferGeometry, m: THREE.Material = mat, parent: THREE.Object3D = g): THREE.Mesh => {
     const o = new THREE.Mesh(geo, m);
@@ -1322,9 +1312,6 @@ const buildMochiFoxParts = (g: THREE.Group): FoxFace => {
   add(
     mergeMochi([
       mochiPart(zone(ORANGE, CREAM, [0, -0.15, 1], 0.45, 0.8), [0, 0.78, 0], [0.82, 0.78, 0.76]),
-      // Bandana knotted round the neck line, its point on the chest.
-      mochiPart(GREEN, [0, 1.25, 0.04], [1, 1, 1], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.7, 0.13, 10, 32)),
-      mochiPart(GREEN, [0, 1.08, 0.66], [0.34, 0.3, 0.1], [-0.3, 0, Math.PI], taperBall(0.75)),
       // Stubby paws: dark front paws, cream-padded hind feet; a little top tuft.
       mochiPart(DARK, [-0.3, 0.14, 0.68], [0.2, 0.16, 0.22]),
       mochiPart(DARK, [0.3, 0.14, 0.68], [0.2, 0.16, 0.22]),

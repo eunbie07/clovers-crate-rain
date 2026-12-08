@@ -62,9 +62,17 @@ export const buildSkin = (blobs: Blob[], cells: number, colorSoft: number, boneS
     inv: new THREE.Quaternion().setFromEuler(new THREE.Euler(...(b.rot ?? [0, 0, 0]))).invert(),
     col: new THREE.Color(typeof b.paint === 'number' ? b.paint : 0xffffff),
   }));
+  const R = P.map((b) => Math.max(...b.r));
   const field = (x: number, y: number, z: number): number => {
     let d = Infinity;
-    for (const b of P) {
+    for (let i = 0; i < P.length; i++) {
+      const b = P[i];
+      if (!b) continue;
+      // Exact skip: a blob whose bounding sphere is further than d + k cannot change the smooth min.
+      const dx = x - b.c[0];
+      const dy = y - b.c[1];
+      const dz = z - b.c[2];
+      if (d !== Infinity && Math.sqrt(dx * dx + dy * dy + dz * dz) - (R[i] ?? 0) >= d + b.k) continue;
       const e = dist(b, x, y, z, null);
       d = d === Infinity ? e : smin(d, e, b.k);
     }
@@ -125,19 +133,21 @@ export const buildSkin = (blobs: Blob[], cells: number, colorSoft: number, boneS
   const nv = pos.length / 3;
   if (nv < 4) throw new Error('mochi skin empty');
 
-  // Project each vertex onto the surface (two Newton steps) and take the field gradient as normal.
+  // Project each vertex onto the surface (one Newton step) and take the field gradient as normal.
   const nor = new Float32Array(nv * 3);
   const e = h * 0.25;
   const grad = (x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 =>
     out.set(field(x + e, y, z) - field(x - e, y, z), field(x, y + e, z) - field(x, y - e, z), field(x, y, z + e) - field(x, y, z - e)).divideScalar(2 * e);
+  const grad1 = (x: number, y: number, z: number, f0: number, out: THREE.Vector3): THREE.Vector3 =>
+    out.set(field(x + e, y, z) - f0, field(x, y + e, z) - f0, field(x, y, z + e) - f0).divideScalar(e);
   const g = new THREE.Vector3();
   for (let v = 0; v < nv; v++) {
     let x = pos[v * 3] ?? 0;
     let y = pos[v * 3 + 1] ?? 0;
     let z = pos[v * 3 + 2] ?? 0;
-    for (let s = 0; s < 2; s++) {
+    {
       const d = field(x, y, z);
-      grad(x, y, z, g);
+      grad1(x, y, z, d, g);
       const l2 = Math.max(1e-9, g.lengthSq());
       const step = Math.max(-h, Math.min(h, d / Math.sqrt(l2)));
       g.normalize();

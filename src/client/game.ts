@@ -207,9 +207,9 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
   el('r-blocked').textContent = String(r.stonesBlocked);
-  // Always the same three tiles (goal, rank, streak); a dash until the server fills one in.
-  el('r-goal').textContent = goalOk ? 'done' : 'missed';
-  el('r-goal-cell').classList.toggle('miss', !goalOk);
+  // Always the same three tiles (best chain, rank, streak); a dash until the server fills one in.
+  // The daily goal only when achieved, as one short line under the supporting line.
+  setText('result-goal', goalOk ? `Goal done: ${goal.text}` : null);
   el('r-rank').textContent = '-';
   setText('r-rank-note', null);
   el('r-streak').textContent = '-';
@@ -263,7 +263,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   el('r-rank').textContent = rank === null ? '-' : `#${rank}`;
   const players = s.playersToday ?? 0;
   const pct = rank !== null && players > 0 ? Math.max(1, Math.ceil((rank / players) * 100)) : null;
-  setText('r-rank-note', pct !== null && pct <= 50 ? `top ${pct}%` : null);
+  setText('r-rank-note', pct !== null ? `top ${pct}%` : null);
   showStreak(s.streak, s.bestStreak);
   // Optional field (older servers omit it): only a real positive count gets a line.
   const n = s.siegeNumber;

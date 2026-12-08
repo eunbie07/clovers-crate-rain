@@ -117,6 +117,8 @@ New files (not upstream): day.ts, host.css, UPSTREAM.
                upstream); updateTrebuchet(): mochi tail follow-through, brows on wind-up/gloat, smug
                squint on cheer, blink.
 Mochi pass 2 (not upstream):
+  skin.ts      field: exact bounding-sphere skip in the smooth min; one Newton step. Grids 42 / 42
+               (desktop: about 40 ms Clover, 45-55 ms Bramble, once per page load, cached).
   skin.ts      NEW: one continuous clay skin per character: smooth union (polynomial smooth-min) of
                soft ellipsoids meshed once with surface nets, normals from the field gradient, vertex
                colours and bone weights from the same blobs (soft falloff), one outline hull;
@@ -126,16 +128,16 @@ Mochi pass 2 (not upstream):
                smile with a pink tongue, wider grin, round "o".
   rabbit.ts    bodyPivot/headPivot are THREE.Bone (the skin bends with body and head). Mochi Clover:
                proportions from the user's v07 reference (wider flatter head, stubby arms at the
-               sides, flat feet), skin with soft chin warmth and blush; bib with a stitched edge and a
-               cream four-leaf clover (canvas texture, drawn once), bow at the back; separate ears
+               sides, flat feet), skin with soft chin warmth and blush; no clothes (scarf, bib and bow
+               removed at the user's request); separate ears
                (pink inner) splay outward and droop to the sides (never cross); expressions: open
                smile on any pop (cheer(now, step)), wink on a 3+ chain, "o" at lock-on, determined
                brows in the last ten seconds (RabbitView.final), spiral eyes and a small star ring
                while stunned or knocked out. Parts build kept as the fallback (console.warn once).
   fox.ts       Mochi Bramble: skin with a wide head, cream lower-face mask rising beside the eyes,
                cheek fluff and top tufts, big ears with cream inners and dark tips, dark front paws,
-               cream hind feet with pink pads, fat tail (bone 'tail') with a wavy cream tip; green
-               bandana with a cream clover; cream brow dots, blush strokes, glossy brown eyes, open
+               cream hind feet with pink pads, fat tail (bone 'tail') with a wavy cream tip; no
+               bandana (removed at the user's request, also in the parts fallback); cream brow dots, blush strokes, glossy brown eyes, open
                smile; smug squint + grin when his side scores, shocked eyes + "o" when his acorns are
                popped (smash), brows only while winding up. Turned -0.42 (was -0.75) so both eyes
                read from the game camera; arm at (0.88, 1.05, 0.4). Parts build kept as fallback.

@@ -22,8 +22,8 @@ const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory
 await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=metal'] });
 
-const open = async (w, h) => {
-  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+const open = async (w, h, touch = false) => {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: touch, isMobile: touch });
   await ctx.addInitScript({ content: `${BOT}\nwindow.__rbot = __rbot;` });
   await ctx.route('**/gardenview.js', async (route) => {
     const res = await route.fetch();
@@ -140,6 +140,21 @@ try {
     await drive(page, 'ko');
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${OUT}mochi-game-ko-390x844.png` });
+    await ctx.close();
+  }
+  {
+    // Touch pass: start with a tap, then tap columns 0 and 5 and read where Clover heads.
+    const { ctx, page } = await open(390, 844, true);
+    await page.tap('#start-btn');
+    await page.waitForFunction(() => window.__duel?.mode === 'playing', null, { timeout: 15000 });
+    const goals = [];
+    for (const col of [0, 5]) {
+      const pt = await page.evaluate((c) => { const r = document.querySelector('.garden-view').getBoundingClientRect(); return { x: r.left + Number(document.querySelector('.garden-view').dataset.cols.split(',')[c]), y: r.top + r.height * 0.55 }; }, col);
+      await page.touchscreen.tap(pt.x, pt.y);
+      await page.waitForTimeout(250);
+      goals.push(await page.evaluate(() => window.__duel.run.rabbit.goal));
+    }
+    results.touch = { goals };
     await ctx.close();
   }
 } catch (err) {
