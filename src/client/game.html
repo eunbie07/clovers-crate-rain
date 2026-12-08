@@ -7,7 +7,7 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <link rel="stylesheet" href="game.css" />
-    <title>Throne of Chains</title>
+    <title>Clover's Crate Rain</title>
   </head>
 
   <body>
@@ -44,11 +44,11 @@
             <svg class="crest"><use href="#tile-gold" /></svg>
             <svg class="crest"><use href="#tile-green" /></svg>
           </div>
-          <h1>Throne of Chains</h1>
-          <p class="sub" id="start-sub">Someone holds the throne. Their chains become your boulders. 45 seconds to knock them off.</p>
-          <p class="fair">Same board for everyone. You race their real moves.</p>
+          <h1>Clover's Crate Rain</h1>
+          <p class="sub" id="start-sub">Someone holds the Golden Carrot. Their chains fall on you as acorns. 45 seconds to beat that score.</p>
+          <p class="fair">Same garden for everyone. You race their real hops.</p>
           <div class="twist">
-            <strong><span id="start-day">Today</span>: <span id="twist-name">Classic Siege</span></strong>
+            <strong><span id="start-day">Today</span>: <span id="twist-name">Sunny Day</span></strong>
             <span class="blurb" id="twist-blurb"></span>
           </div>
           <p class="goal" id="start-goal"></p>
@@ -56,13 +56,13 @@
           <p class="yesterday hidden" id="start-yesterday"></p>
           <dl class="stats strip">
             <div class="champ-cell">
-              <dt>Champion</dt>
+              <dt>Top Hopper</dt>
               <dd class="avatar hidden" id="s-champ-avatar-cell"><img id="s-champ-avatar" alt="" /></dd>
               <dd class="name" id="s-champ"></dd>
               <dd class="note" id="s-champ-score"></dd>
             </div>
             <div class="hidden" id="s-total-cell">
-              <dt>Sieges today</dt>
+              <dt>Runs today</dt>
               <dd id="s-total"></dd>
             </div>
             <div class="hidden" id="s-streak-cell">
@@ -72,13 +72,13 @@
             </div>
           </dl>
           <ul class="howto">
-            <li>Tap a column to drop the next crest.</li>
-            <li>3 matching crests touching pop, and falls can chain.</li>
-            <li class="smash-rule">Pops smash the boulders they throw at you.</li>
-            <li class="last-stand-rule hidden">Last 10 seconds: every pop scores x1.5.</li>
+            <li>Tap a column to hop there. A crate drops where you stood.</li>
+            <li>3 matching crates touching pop, and falls can chain.</li>
+            <li class="smash-rule">Their chains come at you as acorns. Pops crack them.</li>
+            <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
           </ul>
-          <p class="rule-line">Tap a column. Match 3 touching crests. Pops smash boulders.</p>
-          <button id="start-btn" class="btn" disabled>Siege the Throne</button>
+          <p class="rule-line">Tap to hop. Match 3 touching crates. Pops crack acorns.</p>
+          <button id="start-btn" class="btn" disabled>Start hopping</button>
           <p class="msg hidden" id="start-msg"></p>
           <div class="practice hidden" id="unranked">
             <span>Unranked. Scores won't count.</span>
@@ -90,11 +90,11 @@
           </div>
           <p class="practice-note hidden" id="practice-note">Couldn't reach the server. Practice runs aren't ranked.</p>
           <details class="log hidden" id="start-log">
-            <summary>Today's throne</summary>
+            <summary>Today's Golden Carrot</summary>
             <div id="start-board" class="board"></div>
           </details>
           <p class="credit" id="credit"></p>
-          <p class="author">Bugs? Post them in the Siege Log.</p>
+          <p class="author">Bugs? Post them in Garden Gossip.</p>
           <button id="feed-btn-start" class="btn-link hidden" type="button">Back to feed</button>
         </div>
       </section>
@@ -102,7 +102,7 @@
       <section id="result" class="overlay hidden">
         <div class="card">
           <ul class="earned" id="result-earned"></ul>
-          <h1 id="result-title">You took the throne!</h1>
+          <h1 id="result-title">You took the Golden Carrot!</h1>
           <p class="sub hidden" id="result-sub"></p>
           <div class="versus">
             <div class="you">
@@ -124,7 +124,7 @@
               <dd id="r-chain">0</dd>
             </div>
             <div id="r-blocked-cell">
-              <dt>Boulders smashed</dt>
+              <dt>Acorns cracked</dt>
               <dd id="r-blocked">0</dd>
             </div>
             <div class="hidden" id="r-rank-cell">
@@ -147,38 +147,37 @@
             <p id="t-throne"></p>
           </div>
           <p class="throne-line hidden" id="result-server"></p>
-          <button id="retry-btn" class="btn btn-alt btn-wide hidden" type="button">Couldn't reach the castle. Retry</button>
+          <button id="retry-btn" class="btn btn-alt btn-wide hidden" type="button">Couldn't reach the garden. Retry</button>
           <button id="again-btn" class="btn">Play again</button>
           <p class="next-siege hidden" id="next-siege" role="timer"></p>
           <div class="actions" id="result-actions">
-            <button id="share-btn" class="btn btn-alt hidden" type="button">Share to the Siege Log</button>
+            <button id="share-btn" class="btn btn-alt hidden" type="button">Share to Garden Gossip</button>
             <button id="join-btn" class="btn btn-alt hidden" type="button">Join r/sub</button>
             <div class="links">
-              <button id="discuss-btn" class="btn-link hidden" type="button">Discuss in the Siege Log</button>
+              <button id="discuss-btn" class="btn-link hidden" type="button">Discuss in Garden Gossip</button>
               <button id="feed-btn-result" class="btn-link hidden" type="button">Back to feed</button>
             </div>
           </div>
           <p class="msg hidden" id="result-msg"></p>
           <details class="log hidden" id="result-log">
-            <summary>Throne Log, top 10 &amp; Hall of Kings</summary>
+            <summary>Carrot Log, top 10 &amp; Hall of Hoppers</summary>
             <div id="result-board" class="board"></div>
           </details>
           <details class="log" id="result-howto">
             <summary>How to play</summary>
             <ul class="howto">
-              <li>Tap a column to drop the next crest.</li>
-              <li>3 matching crests touching pop, and falls can chain.</li>
-              <li>Beat their score in 45 seconds.</li>
-              <li class="smash-rule">Pops smash the boulders they throw at you.</li>
-              <li class="last-stand-rule hidden">Last 10 seconds: every pop scores x1.5.</li>
-              <li>No power-ups for loyalty. The throne is skill only.</li>
-              <li>Play days in a row for a streak title: Besieger (3), Siege Veteran (7), Warlord (14).</li>
+              <li>Tap a column to hop there. A crate drops where you stood.</li>
+              <li>Don't stand under a falling crate, or you get bonked.</li>
+              <li>3 matching crates touching pop, and falls can chain.</li>
+              <li class="smash-rule">Their chains come at you as acorns. Pops crack them.</li>
+              <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
+              <li>Beat their score in 45 seconds. Hop days in a row to rank up: Sprout (3), Gardener (7), Harvest Keeper (14).</li>
             </ul>
           </details>
         </div>
       </section>
 
-      <aside id="side" class="side hidden" aria-label="Today's throne">
+      <aside id="side" class="side hidden" aria-label="Today's Golden Carrot">
         <div id="side-board" class="board"></div>
       </aside>
 

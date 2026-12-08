@@ -3,9 +3,9 @@
 import type { TwistId } from './engine/rules.ts';
 
 export const TWIST_INFO: Record<TwistId, { name: string; blurb: string }> = {
-  classic: { name: 'Classic Siege', blurb: 'Pure rules, no modifiers. The cleanest scores.' },
-  rush: { name: 'Sappers', blurb: 'Sappers push the wall up every 6 seconds.' },
-  calm: { name: 'Three Banners', blurb: 'Only three crest types, so matches come easier.' },
-  heavy: { name: 'Heavy Boulders', blurb: 'Each volley throws one more boulder at you.' },
-  deepStart: { name: 'Rubble Morning', blurb: 'The courtyard starts four rows deep.' },
+  classic: { name: 'Sunny Day', blurb: 'Plain rules, no extras. The cleanest scores.' },
+  rush: { name: 'Mole Day', blurb: 'A mole pushes the soil up every 6 seconds.' },
+  calm: { name: 'Three Veg Day', blurb: 'Only three kinds of veg, so matches come easier.' },
+  heavy: { name: 'Acorn Season', blurb: 'Each throw has one more acorn in it.' },
+  deepStart: { name: 'Messy Shed', blurb: 'The planter starts four rows full.' },
 };

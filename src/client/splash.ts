@@ -19,7 +19,7 @@ if (twistEl) {
 }
 
 /**
- * Live throne status for the feed card. The static headline ("A real player holds the throne.") renders
+ * Live Golden Carrot status for the feed card. The static headline ("A real player holds the Golden Carrot.") renders
  * first and is only ever replaced by the concrete one (champion or House score), never hidden.
  */
 const showLive = async (): Promise<void> => {
@@ -36,13 +36,13 @@ const showLive = async (): Promise<void> => {
   const latest = document.getElementById('live-latest');
   if (!live || !count) return;
   const streak = data.streak > 0 ? ` · ${data.streak}-day streak` : '';
-  count.textContent = `${data.total.toLocaleString('en-US')} siege${data.total === 1 ? '' : 's'} today${streak}`;
+  count.textContent = `${data.total.toLocaleString('en-US')} run${data.total === 1 ? '' : 's'} today${streak}`;
   if (latest && data.latest) {
     latest.textContent = latestLine(data.latest.user, data.latest.agoMs);
     latest.classList.remove('hidden');
   }
   live.classList.remove('hidden');
-  if (startButton && data.playsLeft <= 0) startButton.textContent = 'See today’s throne';
+  if (startButton && data.playsLeft <= 0) startButton.textContent = 'See today’s Golden Carrot';
 };
 
 void showLive().catch(() => undefined);

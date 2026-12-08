@@ -57,12 +57,12 @@ const fmt = (n: number): string => n.toLocaleString('en-US');
  */
 export const displayName = (name: string): string => (name === HOUSE_NAME ? HOUSE_LABEL : name);
 
-/** "Alice's" / "Old Garran's". */
+/** "Alice's" / "Bramble the fox's". */
 export const possessive = (name: string): string => `${displayName(name)}'s`;
 
-/** Streak titles (result card and share text only, never flair): 3, 7 and 14 days. */
+/** Garden ranks for streaks (result card and share text only, never flair): 3, 7 and 14 days. */
 export const streakTitle = (n: number): string | null =>
-  n >= 14 ? 'Warlord' : n >= 7 ? 'Siege Veteran' : n >= 3 ? 'Besieger' : null;
+  n >= 14 ? 'Harvest Keeper' : n >= 7 ? 'Gardener' : n >= 3 ? 'Sprout' : null;
 
 export type ShareInput = {
   dayIndex: number;
@@ -70,7 +70,7 @@ export type ShareInput = {
   result: SubmitResult;
   /** Ghost actually fought (recorded on the run at start). */
   opponent: { name: string; score: number };
-  /** Game end time in ms ("Walls breached at 36s"). */
+  /** Game end time in ms ("Planter overflowed at 36s"). */
   endT: number;
   /** Today's side goal was met and the server proved it from the timeline (appends " Goal met."). */
   goalMet?: boolean;
@@ -89,14 +89,14 @@ export const isClose = (margin: number, rivalScore: number): boolean => {
 const outcome = (o: ShareInput): string => {
   const d = o.score - o.opponent.score;
   if (o.result === 'took_throne')
-    return d > 0 && isClose(d, o.opponent.score) ? `Stole the throne by ${fmt(d)}.` : 'Took the throne.';
-  if (o.result === 'lost') return `Walls breached at ${Math.round(o.endT / 1000)}s.`;
-  // Held: either the ghost won, or we beat it but the throne had already moved higher.
-  if (d > 0) return 'Won the duel, but the throne had moved on.';
-  return d < 0 && isClose(d, o.opponent.score) ? `Fell ${fmt(-d)} short of the throne.` : 'The champion held.';
+    return d > 0 && isClose(d, o.opponent.score) ? `Snatched the Golden Carrot by ${fmt(d)}.` : 'Took the Golden Carrot.';
+  if (o.result === 'lost') return `Planter overflowed at ${Math.round(o.endT / 1000)}s.`;
+  // Held: either the ghost won, or we beat it but the Golden Carrot had already moved higher.
+  if (d > 0) return 'Won the duel, but the Golden Carrot had moved on.';
+  return d < 0 && isClose(d, o.opponent.score) ? `Fell ${fmt(-d)} short of the Golden Carrot.` : 'The Top Hopper held on.';
 };
 
-/** Where a winning run was behind its ghost: at the Last Stand's start, or else at the 30 s mark. */
+/** Where a winning run was behind its ghost: at Sundown's (the Last Stand's) start, or else at the 30 s mark. */
 export type Comeback = 'last_stand' | 'checkpoint';
 export const COMEBACK_CHECKPOINT_MS = 30_000;
 
@@ -113,9 +113,9 @@ export const scoreAt = (tl: Timeline, t: number): number => {
 };
 
 /**
- * Came from behind: `run` beat `ghost` (no KO) but trailed it when the Last Stand began (rules with
+ * Came from behind: `run` beat `ghost` (no KO) but trailed it when Sundown (the Last Stand) began (rules with
  * a Last Stand) or, failing that, at the 30 s checkpoint. Both timelines are server-held (validated
- * run, house or throne ghost), so the claim never rests on the client's word.
+ * run, house or champion ghost), so the claim never rests on the client's word.
  */
 export const comebackOf = (run: Timeline, ghost: Timeline, rules: Rules): Comeback | null => {
   if (run.final.reason === 'KO' || run.final.score <= ghost.final.score) return null;
@@ -129,7 +129,7 @@ export const comebackOf = (run: Timeline, ghost: Timeline, rules: Rules): Comeba
 };
 
 const comebackPart = (c: Comeback | null | undefined): string =>
-  c === 'last_stand' ? ' Came from behind in the Last Stand.' : c === 'checkpoint' ? ' Trailed at 30 seconds and came back.' : '';
+  c === 'last_stand' ? ' Came from behind at Sundown.' : c === 'checkpoint' ? ' Trailed at 30 seconds and came back.' : '';
 
 const signed = (d: number): string => (d > 0 ? `+${fmt(d)}` : d < 0 ? `-${fmt(-d)}` : 'even');
 
@@ -140,38 +140,38 @@ const streakPart = (n: number | undefined): string => {
 };
 
 /**
- * Spoiler-free one-liner a player can reply to the Siege Log with (wins and losses):
- * "Throne of Chains Day 3: 2,123 vs 1,980 (+143). Took the throne. Streak 4, Besieger."
+ * Spoiler-free one-liner a player can reply to Garden Gossip with (wins and losses):
+ * "Clover's Crate Rain Day 3: 2,123 vs 1,980 (+143). Took the Golden Carrot. Streak 4, Sprout."
  */
 export const shareText = (o: ShareInput): string =>
-  `Throne of Chains Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} vs ${fmt(o.opponent.score)} (${signed(o.score - o.opponent.score)}). ${outcome(o)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}${o.goalMet ? ' Goal met.' : ''}${streakPart(o.streak)}`;
+  `Clover's Crate Rain Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} vs ${fmt(o.opponent.score)} (${signed(o.score - o.opponent.score)}). ${outcome(o)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}${o.goalMet ? ' Goal met.' : ''}${streakPart(o.streak)}`;
 
-/** Day siege totals the Siege Log marks with an app reply (and the result card counts toward). */
+/** Day run totals Garden Gossip marks with an app reply (and the result card counts toward). */
 export const MILESTONES = [5, 10, 25, 50, 100, 250, 500, 1000] as const;
 
-/** The milestone `total` (the day's siege count after this run) hits exactly, else null. */
+/** The milestone `total` (the day's run count after this run) hits exactly, else null. */
 export const milestoneReached = (total: number): number | null =>
   MILESTONES.find((m) => m === total) ?? null;
 
 /** Next milestone above `total` (null past the last one). */
 export const nextMilestone = (total: number): number | null => MILESTONES.find((m) => m > total) ?? null;
 
-/** App reply under the Siege Log when the day's siege count reaches a milestone. */
+/** App reply under Garden Gossip when the day's run count reaches a milestone. */
 export const milestoneText = (o: { user: string; count: number; holder: string; score: number }): string =>
-  `${displayName(o.user)} just fought siege number ${fmt(o.count)} of the day, and the throne room is filling up. ${displayName(o.holder)} holds the throne with ${fmt(o.score)}.`;
+  `${displayName(o.user)} just made run number ${fmt(o.count)} of the day, and the garden is getting busy. ${displayName(o.holder)} holds the Golden Carrot with ${fmt(o.score)}.`;
 
 /**
- * Result-card line: this run's place in the day's siege count, and how far the next milestone is.
+ * Result-card line: this run's place in the day's run count, and how far the next milestone is.
  * Kept to one line on a 375 px card (the result card has no spare height).
  */
 export const siegeNumberLine = (n: number): string => {
-  if (milestoneReached(n) !== null) return `Siege number ${fmt(n)} today. A milestone for the Siege Log.`;
+  if (milestoneReached(n) !== null) return `Run number ${fmt(n)} today. A milestone for Garden Gossip.`;
   const next = nextMilestone(n);
-  const first = `You fought siege ${fmt(n)} today.`;
+  const first = `Yours was run ${fmt(n)} today.`;
   return next === null ? first : `${first} ${fmt(next - n)} more to milestone ${fmt(next)}.`;
 };
 
-/** App reply under the Siege Log when the throne changes hands. */
+/** App reply under Garden Gossip when the Golden Carrot changes hands. */
 export const dethroneText = (o: {
   user: string;
   prev: string;
@@ -179,35 +179,35 @@ export const dethroneText = (o: {
   prevScore: number;
   maxChain: number;
 }): string =>
-  `${displayName(o.user)} took the throne from ${displayName(o.prev)}, ${fmt(o.score)} to ${fmt(o.prevScore)} (best chain ${o.maxChain}).`;
+  `${displayName(o.user)} took the Golden Carrot from ${displayName(o.prev)}, ${fmt(o.score)} to ${fmt(o.prevScore)} (best chain ${o.maxChain}).`;
 
 /** Dethrone replies posted individually each day before throttling kicks in. */
 export const DETHRONE_FREE_PER_DAY = 5;
 export const DETHRONE_THROTTLE_MS = 3_600_000;
 
 /**
- * Throttle for dethrone replies. `n` = 1-based count of throne changes today (this one included),
+ * Throttle for dethrone replies. `n` = 1-based count of Golden Carrot changes today (this one included),
  * `lastAt` = when the last reply was posted. First 5 always, afterwards at most one per hour.
  */
 export const shouldAnnounceDethrone = (n: number, lastAt: number | null, now: number): boolean =>
   n <= DETHRONE_FREE_PER_DAY || lastAt === null || now - lastAt >= DETHRONE_THROTTLE_MS;
 
-/** A finished day: champion (HOUSE_NAME when the ghost held), sieges, top players (best first). */
+/** A finished day: champion (HOUSE_NAME when the ghost held), runs (`sieges`), top players (best first). */
 export type DaySummary = { champion: string; score: number; sieges: number; top: string[] };
 
 const topLine = (top: string[]): string => (top.length > 0 ? ` Top: ${top.map(displayName).join(', ')}.` : '');
-const siegeCount = (n: number): string => `${fmt(n)} siege${n === 1 ? '' : 's'}`;
+const siegeCount = (n: number): string => `${fmt(n)} run${n === 1 ? '' : 's'}`;
 
 /**
  * Posted at 00:05 UTC while yesterday's late runs can still land, so it is not final:
- * "Yesterday's throne is currently held by Alice with 1,412 after 37 sieges. Top: Alice, Bob, Cara."
+ * "Yesterday's Golden Carrot is currently held by Alice with 1,412 after 37 runs. Top: Alice, Bob, Cara."
  */
 export const recapText = (s: DaySummary): string =>
-  `Yesterday's throne is currently held by ${displayName(s.champion)} with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
+  `Yesterday's Golden Carrot is currently held by ${displayName(s.champion)} with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
 
-/** End-of-day finale reply under that day's Siege Log. */
+/** End-of-day finale reply under that day's Garden Gossip. */
 export const finaleText = (dayIndex: number, s: DaySummary): string =>
-  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the throne with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} Today's siege is already open.`;
+  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the Golden Carrot with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} Today's garden is already open.`;
 
 /** Reddit's post title limit. */
 export const MAX_TITLE = 300;
@@ -217,7 +217,7 @@ export const MAX_TITLE = 300;
  * so the final holder is only announced by the 02:05 day-close.
  */
 export const dailyTitle = (dayIndex: number, twistName: string): string =>
-  `Throne of Chains, Day ${dayNumber(dayIndex)}: ${twistName}`.slice(0, MAX_TITLE);
+  `Clover's Crate Rain, Day ${dayNumber(dayIndex)}: ${twistName}`.slice(0, MAX_TITLE);
 
 /**
  * Text of the app's stickied prompt comment. `dayIndex` null = evergreen post. Daily posts add a
@@ -228,8 +228,8 @@ export const siegeLogText = (
   extra?: { twist?: { name: string; blurb: string }; recap?: string | null }
 ): string => {
   if (dayIndex === null)
-    return 'Siege Log. Hit Share after a run and your result lands here.';
-  const parts = [`Siege Log, day ${dayNumber(dayIndex)}. Hit Share after a run and your result lands here.`];
+    return 'Garden Gossip. Hit Share after a run and your result lands here.';
+  const parts = [`Garden Gossip, day ${dayNumber(dayIndex)}. Hit Share after a run and your result lands here.`];
   if (extra?.twist) {
     parts.push(
       `Today is ${extra.twist.name}: ${extra.twist.blurb} Post your score or what tripped you up.`
@@ -250,24 +250,24 @@ export const agoText = (ms: number): string => {
 /** In-app champion label: a real redditor shows as "u/name" so it reads as a person. */
 const champName = (name: string): string => (name === HOUSE_NAME ? HOUSE_LABEL : `u/${name}`);
 
-/** Feed-card headline: "u/Alice holds the throne with 1,412." */
+/** Feed-card headline: "u/Alice holds the Golden Carrot with 1,412." */
 export const splashHeadline = (champion: { username: string; score: number }): string =>
-  `${champName(champion.username)} holds the throne with ${fmt(champion.score)}.`;
+  `${champName(champion.username)} holds the Golden Carrot with ${fmt(champion.score)}.`;
 
 /** Feed-card line under the headline: the duel in one sentence. */
 export const duelHook = (username: string): string =>
-  username === HOUSE_NAME ? 'Every chain he makes lands on your wall.' : 'Their chains become your boulders.';
+  username === HOUSE_NAME ? 'Every chain the fox makes drops acorns on you.' : 'Their chains fall on you as acorns.';
 
 /** Start-card tagline; `username` null = not known yet (loading or offline). */
 export const startTagline = (username: string | null): string => {
-  if (username === null) return "Someone holds the throne. Their chains become your boulders. 45 seconds to knock them off.";
-  if (username === HOUSE_NAME) return `${HOUSE_LABEL} holds the throne. Every chain he makes lands on your wall. 45 seconds to knock him off.`;
-  return `u/${username} holds the throne. Their chains become your boulders. 45 seconds to knock them off.`;
+  if (username === null) return 'Someone holds the Golden Carrot. Their chains fall on you as acorns. 45 seconds to beat that score.';
+  if (username === HOUSE_NAME) return `${HOUSE_LABEL} holds the Golden Carrot. Every chain the fox makes drops acorns on you. 45 seconds to beat that score.`;
+  return `u/${username} holds the Golden Carrot. Their chains fall on you as acorns. 45 seconds to beat that score.`;
 };
 
-/** Feed-card Throne Log line: "Latest: Alice took the throne 12m ago". */
+/** Feed-card Carrot Log line: "Latest: Alice took the Golden Carrot 12m ago". */
 export const latestLine = (user: string, agoMs: number): string =>
-  `Latest: ${displayName(user)} took the throne ${agoText(agoMs)}`;
+  `Latest: ${displayName(user)} took the Golden Carrot ${agoText(agoMs)}`;
 
 /** Milliseconds until the next UTC midnight. */
 export const msUntilNextUtcDay = (nowMs: number): number => DAY_MS - (((nowMs % DAY_MS) + DAY_MS) % DAY_MS);

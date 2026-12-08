@@ -27,12 +27,12 @@ const fakeStore = () => {
   return store;
 };
 
-void test('hallEntryFor: human throne holder', () => {
+void test('hallEntryFor: human Golden Carrot holder', () => {
   const e = hallEntryFor(BASE, { user: 'Alice', score: 1412, timeline: house }, house, 5);
   assert.deepEqual(e, { day: dayString(BASE), dayIndex: BASE, user: 'Alice', score: 1412, bestChain: houseChain, house: false });
 });
 
-void test('hallEntryFor: house-held day is kept as Old Garran, a day nobody played is skipped', () => {
+void test('hallEntryFor: house-held day is kept as Bramble the fox, a day nobody played is skipped', () => {
   const e = hallEntryFor(BASE, null, house, 2);
   assert.equal(e?.user, HOUSE_NAME);
   assert.equal(e?.house, true);

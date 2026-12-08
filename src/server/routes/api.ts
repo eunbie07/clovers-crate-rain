@@ -306,7 +306,7 @@ api.get('/splash', async (c) => {
     });
   } catch (error) {
     console.error('splash failed', error);
-    return fail(c, 500, 'bad_request', 'Could not load the throne');
+    return fail(c, 500, 'bad_request', 'Could not load the Golden Carrot');
   }
 });
 
@@ -376,7 +376,7 @@ api.get('/today', async (c) => {
 api.post('/run/start', async (c) => {
   const username = await reddit.getCurrentUsername();
   if (!username)
-    return fail(c, 401, 'unauthenticated', 'Log in to siege the throne');
+    return fail(c, 401, 'unauthenticated', 'Log in to hop for the Golden Carrot');
   const d = dayFor(dayIndexOf(Date.now()));
   const body = safeJson(await c.req.text());
   const { dayIndex, nonce } =
@@ -393,7 +393,7 @@ api.post('/run/start', async (c) => {
   if (nonceKey && !(await redis.set(nonceKey, 'pending', { nx: true, expiration: nonceExpiry() }))) {
     const prior = safeJson((await redis.get(nonceKey)) ?? '');
     if (typeof prior !== 'object' || prior === null || !('type' in prior) || prior.type !== 'runStart')
-      return fail(c, 409, 'conflict', 'Still starting your siege. Try again in a moment.');
+      return fail(c, 409, 'conflict', 'Still starting your run. Try again in a moment.');
     const used = await playsUsed(d, username);
     return c.json<RunStartResponse>({
       ...(prior as RunStartResponse),
@@ -414,7 +414,7 @@ api.post('/run/start', async (c) => {
       c,
       403,
       'no_plays',
-      'No sieges left today. Come back tomorrow.'
+      'No runs left today. Come back tomorrow.'
     );
   }
 
@@ -450,7 +450,7 @@ api.post('/run/start', async (c) => {
     console.error('run/start failed', error);
     await redis.hIncrBy(keys.plays(d.str), username, -1);
     await releaseNonce();
-    return fail(c, 500, 'bad_request', 'Could not start the siege');
+    return fail(c, 500, 'bad_request', 'Could not start the run');
   }
 });
 
@@ -532,7 +532,7 @@ const contestThrone = async (
 api.post('/run/submit', async (c) => {
   const username = await reddit.getCurrentUsername();
   if (!username)
-    return fail(c, 401, 'unauthenticated', 'Log in to siege the throne');
+    return fail(c, 401, 'unauthenticated', 'Log in to hop for the Golden Carrot');
 
   const raw = await c.req.text();
   if (raw.length > MAX_BODY_BYTES)
@@ -671,7 +671,7 @@ api.post('/run/submit', async (c) => {
     await redis
       .hDel(keys.run(runId), ['submitted'])
       .catch((e: unknown) => console.warn('submit unlock failed', e));
-    return fail(c, 500, 'bad_request', 'Could not record the siege');
+    return fail(c, 500, 'bad_request', 'Could not record the run');
   }
 });
 
@@ -744,7 +744,7 @@ api.post('/share', async (c) => {
     return fail(c, 404, 'not_found', 'Run not found');
   const score = Number(h.score);
   if (!run.submitted || !isSubmitResult(h.result) || !Number.isInteger(score))
-    return fail(c, 409, 'conflict', 'Finish the siege first');
+    return fail(c, 409, 'conflict', 'Finish the run first');
   if ((await redis.hSetNX(keys.run(runId), 'shared', '1')) !== 1)
     return fail(c, 409, 'conflict', 'Already shared');
 
@@ -769,7 +769,7 @@ api.post('/share', async (c) => {
   } catch (error) {
     console.error('share failed', error);
     await redis.hDel(keys.run(runId), ['shared']);
-    return fail(c, 500, 'unavailable', 'Could not post to the Siege Log');
+    return fail(c, 500, 'unavailable', 'Could not post to Garden Gossip');
   }
 });
 

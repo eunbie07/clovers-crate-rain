@@ -26,7 +26,7 @@ export type DecrementResponse = {
 export const MAX_PLAYS_PER_DAY = 3;
 /** Stored id of the house ghost (Redis data uses it, so it never changes). Shown as HOUSE_LABEL. */
 export const HOUSE_NAME = 'House Champion';
-export const HOUSE_LABEL = 'Old Garran';
+export const HOUSE_LABEL = 'Bramble the fox';
 /** Reddit username credited on the start screen (without "u/"). Edit before upload. */
 export const CREATOR = 'Equivalent_Paint5450';
 
@@ -56,14 +56,14 @@ export type TodayResponse = {
   username: string | null;
   /** Launch-relative day number ("Day N"). */
   dayNumber: number;
-  /** Sieges finished today across everyone. */
+  /** Runs finished today across everyone. */
   total: number;
   /** Your live streak (0 if lapsed) and best ever. */
   streak: number;
   bestStreak: number;
-  /** Stickied Siege Log comment for this post (null until created). */
+  /** Stickied Garden Gossip comment for this post (null until created). */
   threadId: string | null;
-  /** Web permalink of the Siege Log comment (null when unknown). */
+  /** Web permalink of the Garden Gossip comment (null when unknown). */
   threadUrl: string | null;
   subreddit: string | null;
   /** True once you used the Join button (Reddit exposes no subscription check). */
@@ -125,7 +125,7 @@ export type SubmitResponse = {
   streak: number;
   bestStreak: number;
   playersToday?: number;
-  /** The day's siege count after this run (this run's place in it). Absent from older servers. */
+  /** The day's run count after this run (this run's place in it). Absent from older servers. */
   siegeNumber?: number;
 };
 
@@ -136,7 +136,7 @@ export type SubscribeResponse = { type: 'subscribe' };
 export type LogEntry = { user: string; prev: string; score: number; ver: number; at: number };
 export type LeaderboardEntry = { username: string; score: number };
 
-/** Hall of Kings: a finished day's final champion (`house`: Old Garran held it; user is HOUSE_NAME). */
+/** Hall of Hoppers: a finished day's final champion (`house`: Bramble the fox held it; user is HOUSE_NAME). */
 export type HallEntry = { day: string; dayIndex: number; user: string; score: number; bestChain: number; house: boolean };
 
 export type LogResponse = {
@@ -144,8 +144,8 @@ export type LogResponse = {
   day: string;
   log: LogEntry[];
   leaderboard: LeaderboardEntry[];
-  /** Hall of Kings, newest day first (up to 14). */
+  /** Hall of Hoppers, newest day first (up to 14). */
   hall: HallEntry[];
-  /** Snoovatar URLs by username for Throne Log and Hall rows (missing = no avatar). */
+  /** Snoovatar URLs by username for Carrot Log and Hall rows (missing = no avatar). */
   avatars?: Record<string, string>;
 };
