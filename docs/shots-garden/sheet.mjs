@@ -107,7 +107,7 @@ const resultCard = (page) => page.evaluate(() => {
     title: t('result-title'), score: t('r-score'), rival: t('r-ghost'), who: t('r-ghost-name'), whoCut: who ? who.scrollWidth > who.clientWidth : null,
     rankShown: vis('r-rank-cell'), rank: t('r-rank'), again: vis('again-btn') ? t('again-btn') : null, againEnabled: vis('again-btn') && !document.getElementById('again-btn').disabled,
     share: vis('share-btn') ? t('share-btn') : null, shareEnabled: vis('share-btn') && !document.getElementById('share-btn').disabled,
-    next: vis('next-siege') ? t('next-siege') : null, server: vis('result-server') ? t('result-server') : null, msg: vis('result-msg') ? t('result-msg') : null,
+    next: vis('result-next') ? t('result-next') : null, server: vis('result-server') ? t('result-server') : null, msg: vis('result-msg') ? t('result-msg') : null,
     hudHidden: hud ? getComputedStyle(hud).visibility === 'hidden' : null,
     cardFits: (() => { const c = document.querySelector('#result .card'); return c.scrollHeight <= c.clientHeight + 1; })(),
   };
