@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseView, debugFlag, forcedView } from './viewmode.ts';
-import { QualityLadder, SETTLE, WINDOW, GAP_MS, pixelRatioFor, shadowsFor, particlesFor } from './quality.ts';
+import { QualityLadder, SETTLE, WINDOW, GAP_MS, SEVERE_MS, pixelRatioFor, shadowsFor, particlesFor } from './quality.ts';
 
 void test('forcedView / debugFlag parse the query', () => {
   assert.equal(forcedView('?view=2d'), '2d');
@@ -39,7 +39,7 @@ void test('quality ladder: fast frames settle at full quality', () => {
 
 void test('quality ladder: slow frames step down dpr -> shadows -> particles -> fallback', () => {
   const q = new QualityLadder();
-  const acts = feed(q, 60, (SETTLE + WINDOW) * 4);
+  const acts = feed(q, 60, (SETTLE + WINDOW) * 4).slice(0, 4);
   assert.deepEqual(
     acts.map((a) => (a.kind === 'lower' ? a.step : a.kind)),
     ['lowDpr', 'noShadows', 'noParticles', 'fallback']
@@ -63,6 +63,31 @@ void test('quality ladder: long gaps (hidden tab, pause) are ignored', () => {
   }
   assert.deepEqual(acts, []);
   assert.equal(q.step, 'full');
+});
+
+void test('quality ladder: a 5 fps device (200 ms frames) falls back within a few seconds', () => {
+  const q = new QualityLadder();
+  let ms = 0;
+  let acts: ReturnType<QualityLadder['frame']>[] = [];
+  for (let i = 0; i < 100 && !acts.length; i++) {
+    ms += 200;
+    const a = q.frame(200);
+    if (a.kind !== 'none') acts = [a];
+  }
+  assert.equal(acts[0]?.kind, 'fallback');
+  assert.ok(ms <= 3000, `judged after ${ms} ms`);
+});
+
+void test('quality ladder: 300-900 ms frames are judged, not skipped as gaps', () => {
+  const q = new QualityLadder();
+  assert.ok(GAP_MS > 900);
+  assert.equal(feed(q, 300, 30)[0]?.kind, 'fallback');
+});
+
+void test('quality ladder: moderately slow frames still step down first', () => {
+  const q = new QualityLadder();
+  assert.ok(60 < SEVERE_MS);
+  assert.deepEqual(feed(q, 60, SETTLE + WINDOW).map((a) => (a.kind === 'lower' ? a.step : a.kind)), ['lowDpr']);
 });
 
 void test('quality step settings', () => {

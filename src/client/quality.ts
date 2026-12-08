@@ -12,22 +12,35 @@ export type QualityAction = { kind: 'none' } | { kind: 'lower'; step: QualitySte
 export const SLOW_FRAME_MS = 40;
 /** Frames per judgement window. */
 export const WINDOW = 45;
-/** Frames ignored after a start / quality change / resume (shader compiles, first uploads). */
+/** A window also closes once it holds this much frame time (very slow devices judge in ~1.5 s). */
+export const WINDOW_MAX_MS = 1500;
+/** Fewest frames a time-closed window needs. */
+export const WINDOW_MIN = 4;
+/** Frames ignored after a start / quality change / resume (shader compiles, first uploads)... */
 export const SETTLE = 15;
-/** A single gap this long is a hidden tab / pause / debugger, not rendering cost: ignored. */
-export const GAP_MS = 250;
+/** ...or this much frame time, whichever comes first. */
+export const SETTLE_MAX_MS = 600;
+/**
+ * A single gap this long is a hidden tab / pause / debugger, not rendering cost: ignored. Shorter
+ * slow frames count (on a 5 fps device every frame is ~200 ms and must still be judged).
+ */
+export const GAP_MS = 1000;
+/** A window this slow (under ~8 fps) cannot be saved by the remaining steps: fall back at once. */
+export const SEVERE_MS = 120;
 
 export class QualityLadder {
   step: QualityStep = 'full';
   /** Once the view has proved itself (a good window at some step) it stops asking for 2D. */
   private settled = false;
   private skip = SETTLE;
+  private skipMs = 0;
   private sum = 0;
   private n = 0;
 
   /** Restart measuring (run start, resume, resize). */
   reset(): void {
     this.skip = SETTLE;
+    this.skipMs = 0;
     this.sum = 0;
     this.n = 0;
   }
@@ -43,13 +56,14 @@ export class QualityLadder {
       this.reset();
       return { kind: 'none' };
     }
-    if (this.skip > 0) {
+    if (this.skip > 0 && this.skipMs < SETTLE_MAX_MS) {
       this.skip--;
+      this.skipMs += ms;
       return { kind: 'none' };
     }
     this.sum += ms;
     this.n++;
-    if (this.n < WINDOW) return { kind: 'none' };
+    if (this.n < WINDOW && !(this.sum >= WINDOW_MAX_MS && this.n >= WINDOW_MIN)) return { kind: 'none' };
     const avg = this.sum / this.n;
     this.reset();
     if (avg <= SLOW_FRAME_MS) {
@@ -58,7 +72,7 @@ export class QualityLadder {
     }
     const i = QUALITY_STEPS.indexOf(this.step);
     const next = QUALITY_STEPS[i + 1];
-    if (next) {
+    if (next && avg <= SEVERE_MS) {
       this.step = next;
       return { kind: 'lower', step: next };
     }
