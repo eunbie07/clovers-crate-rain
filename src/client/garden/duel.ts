@@ -37,8 +37,8 @@ const ATTRACT_PERSONA = 'average';
 export type GameKind = 'classic' | 'rabbit';
 
 const shortName = (n: string): string => n.replace(/^Old /, '');
-/** The clock chip is one short line: a long rival name is cut there (the HUD label and the pass callout show it whole). */
-const chipName = (n: string): string => (n.length > 12 ? `${n.slice(0, 11)}…` : n);
+/** The clock chip is one short line: a long (Reddit) rival name is just "Rival" there (the HUD label and the pass callout show it whole). */
+const chipName = (n: string): string => (n.length > 9 ? 'Rival' : n);
 /** Bramble's wind-up before a volley flies (fox.ts: reload plus swing lead). */
 const WINDUP_MS = 1900;
 /** Seconds between two lead lines in Bramble's tag (each shows LEAD_BUBBLE_S). */
@@ -75,6 +75,8 @@ export class Duel {
   private ghostScore = 0;
   private tug = 0.5;
   private maxChain = 0;
+  /** Deepest step of the chain in flight (display only: the HUD's Best chain never reads below the callout). */
+  private liveChain = 0;
   private smashed = 0;
   private taken = 0;
   private bestCombo = 100;
@@ -174,6 +176,7 @@ export class Duel {
     this.ghostScore = 0;
     this.tug = 0.5;
     this.maxChain = 0;
+    this.liveChain = 0;
     this.smashed = 0;
     this.taken = 0;
     this.bestCombo = 100;
@@ -684,6 +687,7 @@ export class Duel {
     sfx.shoot();
     if (this.run) this.rabbit.cheer(this.vclock, info.step);
     if (this.run) this.onTeach?.('pop');
+    this.liveChain = Math.max(this.liveChain, info.step);
     if (info.step >= 2) {
       this.dbg.chainStep = info.step;
       this.dbg.chainV = this.vclock;
@@ -846,7 +850,7 @@ export class Duel {
     this.hud.setQueue(s.queue);
     // The combo that is live now: it drops back to x1 once the combo window runs out (or a bonk).
     const comboLive = s.res !== null || (s.lastResolveEnd !== null && t - s.lastResolveEnd <= rules.comboWindowMs) ? s.comboStacks : 0;
-    this.hud.setStats(this.maxChain, comboMultHundredths(rules, comboLive) / 100, this.run ? this.bonks : this.smashed);
+    this.hud.setStats(Math.max(this.maxChain, this.liveChain), comboMultHundredths(rules, comboLive) / 100, this.run ? this.bonks : this.smashed);
 
     // Lead changes.
     const lead = s.score - this.ghostScore;
