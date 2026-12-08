@@ -771,6 +771,11 @@ details.log .howto {
     font-style: normal;
     color: var(--g-ink-soft);
   }
+  /* Garden view: during a run the log would cover the HUD column beside the planter, so it only
+     shows with the start or result card. */
+  #app[data-view='garden']:has(#start.hidden):has(#result.hidden) #side {
+    display: none;
+  }
   /* Start / result cards sit over the board so the Golden Carrot log stays readable beside them
      (online only: offline the narrow sheet is centred and so are the cards). */
   #app:not(.offline) #start,
