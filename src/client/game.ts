@@ -16,7 +16,7 @@ import {
   TWIST_INFO,
   type Today,
 } from './data';
-import { unlockAudio } from './audio';
+import { readStore, unlockAudio, writeStore } from './audio';
 import { setMusicScene, stopMusic, type MusicScene } from './music';
 import type { RunOpponent, RunResult } from './run.ts';
 import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview.ts';
@@ -161,14 +161,54 @@ const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
 
 /**
  * "Won by 1,307. You led from 31.4s." / "Lost by 40. You led for 4.1s." (total time ahead, left
- * out under a second). Null for a KO run that out-scored the rival.
+ * out under a second). Null for a KO run that out-scored the rival. A loss with a `brag` leads with
+ * it ("Best today! Lost by 40."); after an overflow the title already says it lost, so the brag
+ * takes the "Lost by" slot and the line stays one line.
  */
-const marginLine = (r: RunResult): string | null => {
+const marginLine = (r: RunResult, brag: string | null = null): string | null => {
   const d = r.score - r.ghostScore;
   const margin = r.win ? `Won by ${num(d)}.` : d < 0 ? `Lost by ${num(-d)}.` : r.ko ? null : 'Tied.';
   // An overflow says where and when on the same line.
   const ko = r.ko && r.koT !== null ? `${r.koCol === null ? 'A column' : `Column ${r.koCol + 1}`} filled at ${secs(r.koT)}.` : null;
+  if (brag && !r.win) return r.ko ? [brag, ko].filter((x) => x !== null).join(' ') : `${brag} ${margin ?? ''}`.trim();
   return [ko, margin].filter((x) => x !== null).join(' ') || null;
+};
+
+/** This device's past scores, for the loss card's first words (never sent anywhere). */
+const RUNS_KEY = 'crate-rain-runs';
+type RunsRecord = { best: number; day: number; dayBest: number; last: number | null };
+
+const loadRuns = (): RunsRecord => {
+  const empty: RunsRecord = { best: 0, day: -1, dayBest: 0, last: null };
+  try {
+    const v: unknown = JSON.parse(readStore(RUNS_KEY) ?? 'null');
+    if (!v || typeof v !== 'object') return empty;
+    const o = new Map<string, unknown>(Object.entries(v));
+    const n = (k: string): number | null => {
+      const x = o.get(k);
+      return typeof x === 'number' && Number.isFinite(x) ? x : null;
+    };
+    return { best: n('best') ?? 0, day: n('day') ?? -1, dayBest: n('dayBest') ?? 0, last: n('last') };
+  } catch {
+    return empty;
+  }
+};
+
+/**
+ * A loss leads with the best true thing about the run (from this device's past scores and the run
+ * itself): a new best, today's best, gain over the last run, a 3+ chain, or lasting the clock.
+ * Records the run either way. Null when nothing is true (a KO with nothing better than before).
+ */
+const lossBrag = (r: RunResult, day: number, durationMs: number): string | null => {
+  const prev = loadRuns();
+  const today = prev.day === day ? prev.dayBest : 0;
+  writeStore(RUNS_KEY, JSON.stringify({ best: Math.max(prev.best, r.score), day, dayBest: Math.max(today, r.score), last: r.score }));
+  if (r.win) return null;
+  if (prev.best > 0 && r.score > prev.best) return 'New best!';
+  if (today > 0 && r.score > today) return 'Best today!';
+  if (prev.last !== null && r.score > prev.last) return `+${num(r.score - prev.last)} from last run.`;
+  if (r.maxChain >= 3) return `${r.maxChain} chain!`;
+  return r.ko ? null : `Lasted all ${Math.round(durationMs / 1000)}s.`;
 };
 
 /** A percentile only means something in a big pool: below this many players the tile counts them. */
@@ -196,7 +236,7 @@ let target: number | null = null;
 /** Last local result, so the server reply can refine the same card. */
 let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: boolean } | null = null;
 
-const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoal): void => {
+const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoal, brag: string | null): void => {
   const houseScore = r.ghostName === HOUSE_LABEL ? r.ghostScore : knownHouse;
   const goalOk = goalMet(goal, {
     score: r.score,
@@ -217,7 +257,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   showCell('result-carrot', !r.ko && r.win);
   setText('share-preview', null);
   setText('result-sub', null);
-  setText('result-margin', marginLine(r));
+  setText('result-margin', marginLine(r, brag));
   target = r.win ? null : r.ghostScore;
   el('r-score').textContent = r.score.toLocaleString('en-US');
   el('r-ghost-name').textContent = r.ghostName;
@@ -615,7 +655,7 @@ const boot = async (): Promise<void> => {
 
   const onRunEnd = async (result: RunResult): Promise<void> => {
     music('result');
-    showLocalResult(result, todayHouse, dailyGoal(today.day));
+    showLocalResult(result, todayHouse, dailyGoal(today.day), lossBrag(result, today.day, today.rules.durationMs));
     shareBtn.disabled = false;
     shareBtn.textContent = 'Post to comments';
     updateSocial();
