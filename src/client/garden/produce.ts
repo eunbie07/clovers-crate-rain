@@ -1,6 +1,7 @@
 // The four kinds of produce in the crates, told apart by shape and colour: blueberries (a cluster
 // of round berries), a turnip (white bulb, magenta shoulders, two leaves), a carrot (a long orange
-// spike with a leafy top) and a cabbage (a round head of green leaves). Plus the fox's acorn.
+// spike with a leafy top) and a four-leaf clover (four heart leaves in a cross on a curved stem).
+// Plus the fox's acorn.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -9,7 +10,7 @@ export const PRODUCE = [
   { name: 'Blueberries', crate: 0x4f86e8, css: '#4f86e8', dark: '#2a54a8' },
   { name: 'Turnip', crate: 0xd65aa8, css: '#d65aa8', dark: '#94306e' },
   { name: 'Carrot', crate: 0xff8a2a, css: '#ff8a2a', dark: '#b8540c' },
-  { name: 'Cabbage', crate: 0x5cc05a, css: '#5cc05a', dark: '#2f7d2e' },
+  { name: 'Clover', crate: 0x5cc05a, css: '#5cc05a', dark: '#2f7d2e' },
 ] as const;
 
 type Part = { geo: THREE.BufferGeometry; color: number; pos?: [number, number, number]; scale?: [number, number, number]; rot?: [number, number, number] };
@@ -58,21 +59,41 @@ export const produceGeometry = (id: number): THREE.BufferGeometry => {
         { geo: ball(1), color: LEAF_LIGHT, pos: [0.09, 0.31, 0], scale: [0.07, 0.15, 0.04], rot: [0, 0, -0.45] },
       ]);
     case 2:
+      // A fat deep-orange spike with dark ridges: it has to stand out on the light orange face.
       return build([
-        { geo: new THREE.ConeGeometry(0.15, 0.62, 8), color: 0xff8a2a, pos: [0, -0.06, 0], rot: [0, 0, Math.PI + 0.5] },
-        { geo: new THREE.TorusGeometry(0.1, 0.012, 4, 10), color: 0xd9691a, pos: [-0.04, 0.03, 0.02], rot: [0, 0, 0.5], scale: [1, 1, 1] },
-        { geo: ball(1), color: LEAF, pos: [0.15, 0.28, 0], scale: [0.05, 0.14, 0.04], rot: [0, 0, -0.1] },
-        { geo: ball(1), color: LEAF_LIGHT, pos: [0.22, 0.24, 0], scale: [0.05, 0.13, 0.04], rot: [0, 0, -0.8] },
-        { geo: ball(1), color: LEAF, pos: [0.08, 0.25, 0], scale: [0.05, 0.12, 0.04], rot: [0, 0, 0.6] },
+        { geo: new THREE.ConeGeometry(0.19, 0.64, 8), color: 0xf06a10, pos: [0, -0.06, 0], rot: [0, 0, Math.PI + 0.5] },
+        { geo: new THREE.TorusGeometry(0.12, 0.02, 4, 10), color: 0xa84506, pos: [-0.04, 0.03, 0.03], rot: [0, 0, 0.5] },
+        { geo: new THREE.TorusGeometry(0.07, 0.018, 4, 10), color: 0xa84506, pos: [-0.12, -0.12, 0.03], rot: [0, 0, 0.5] },
+        { geo: ball(1), color: LEAF, pos: [0.15, 0.28, 0], scale: [0.06, 0.15, 0.05], rot: [0, 0, -0.1] },
+        { geo: ball(1), color: LEAF_LIGHT, pos: [0.23, 0.24, 0], scale: [0.06, 0.14, 0.05], rot: [0, 0, -0.8] },
+        { geo: ball(1), color: LEAF, pos: [0.07, 0.25, 0], scale: [0.06, 0.13, 0.05], rot: [0, 0, 0.6] },
       ]);
-    default:
-      return build([
-        { geo: ball(2), color: 0x7cd66a, pos: [0, 0, 0], scale: [0.29, 0.27, 0.22] },
-        { geo: ball(1), color: 0x5cc05a, pos: [-0.17, -0.02, 0.06], scale: [0.14, 0.24, 0.12], rot: [0, 0, 0.3] },
-        { geo: ball(1), color: 0x5cc05a, pos: [0.17, -0.02, 0.06], scale: [0.14, 0.24, 0.12], rot: [0, 0, -0.3] },
-        { geo: ball(1), color: 0xc9f2a0, pos: [0, 0.05, 0.14], scale: [0.11, 0.1, 0.08] },
-      ]);
+    default: {
+      // Four-leaf clover: four puffy heart leaves in an X, each with a pale cream heart inside, and
+      // a short curved stem between the two lower leaves.
+      const leaf = new THREE.ExtrudeGeometry(heartShape(), { depth: 4, bevelEnabled: true, bevelThickness: 3, bevelSize: 2, bevelSegments: 2, curveSegments: 8 });
+      const parts: Part[] = [
+        { geo: new THREE.TorusGeometry(1, 0.032, 5, 16, 0.46), color: 0x2f8a2c, pos: [1, 0, -0.02], rot: [0, 0, Math.PI] },
+      ];
+      for (const a of [Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4]) {
+        parts.push({ geo: leaf, color: 0x46b041, scale: [0.0105, 0.0105, 0.01], rot: [0, 0, a] });
+        parts.push({ geo: leaf, color: 0xeaf8cf, pos: [Math.sin(-a) * 0.07, Math.cos(a) * 0.07, 0.04], scale: [0.0045, 0.0045, 0.006], rot: [0, 0, a] });
+      }
+      parts.push({ geo: ball(1), color: 0x2f8a2c, pos: [0, 0, 0.05], scale: [0.035, 0.035, 0.03] });
+      return build(parts);
+    }
   }
+};
+
+/** One clover leaf (a heart), tip at the origin pointing down, lobes up; about 34 x 31 units. */
+const heartShape = (): THREE.Shape => {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0);
+  s.bezierCurveTo(-5, 5, -17, 9, -17, 20);
+  s.bezierCurveTo(-17, 29, -6, 31, 0, 23);
+  s.bezierCurveTo(6, 31, 17, 29, 17, 20);
+  s.bezierCurveTo(17, 9, 5, 5, 0, 0);
+  return s;
 };
 
 /**
@@ -179,6 +200,9 @@ export const crateTexture = (): THREE.CanvasTexture => {
   return t;
 };
 
+/** One clover leaf as SVG path data (tip at 0,0, lobes up; about 34 x 31): HUD icons and tiles. */
+export const CLOVER_LEAF = 'M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z';
+
 /** Hex colour `hex` darkened (k < 1) or lightened toward white (k > 1). */
 const shade = (hex: string, k: number): string => {
   const c = new THREE.Color(hex);
@@ -188,9 +212,9 @@ const shade = (hex: string, k: number): string => {
 };
 
 /**
- * 2D icon of kind `id` for the HUD, drawn like the 3D crate: a rounded crate tinted in the kind's
- * colour with a slightly darker frame, faint plank lines and corner nails, an ink outline, and the
- * same produce (same shapes and colours as produceGeometry) on its face.
+ * 2D icon of kind `id` for the HUD, drawn like the feed card's tiles: a rounded crate in the kind's
+ * colour with corner nails and an ink outline, a cream panel, and the produce (same shapes as
+ * produceGeometry, ink-outlined) on it.
  */
 export const drawProduceIcon = (g: CanvasRenderingContext2D, id: number, size: number): void => {
   const k = PRODUCE[id];
@@ -209,18 +233,11 @@ export const drawProduceIcon = (g: CanvasRenderingContext2D, id: number, size: n
   g.beginPath();
   g.roundRect(8, 8, 84, 84, 14);
   g.fill();
-  g.fillStyle = shade(k.css, 1.08);
+  // A cream panel like the feed card's tiles: every produce reads on it, whatever the crate colour.
+  g.fillStyle = '#fff8e8';
   g.beginPath();
-  g.roundRect(18, 18, 64, 64, 6);
+  g.roundRect(16, 15, 68, 70, 10);
   g.fill();
-  g.strokeStyle = shade(k.css, 0.78);
-  g.lineWidth = 2;
-  for (const y of [40, 60]) {
-    g.beginPath();
-    g.moveTo(20, y);
-    g.lineTo(80, y);
-    g.stroke();
-  }
   g.fillStyle = '#6a4020';
   for (const [x, y] of [
     [13, 13],
@@ -234,8 +251,8 @@ export const drawProduceIcon = (g: CanvasRenderingContext2D, id: number, size: n
     g.beginPath();
     g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
     g.fill();
-    g.strokeStyle = 'rgba(74, 44, 23, 0.55)';
-    g.lineWidth = 2;
+    g.strokeStyle = ink;
+    g.lineWidth = 3;
     g.stroke();
   };
   if (id === 0) {
@@ -265,24 +282,50 @@ export const drawProduceIcon = (g: CanvasRenderingContext2D, id: number, size: n
     g.ellipse(50, 50, 18.5, 11, 0, Math.PI, 0);
     g.fill();
   } else if (id === 2) {
-    blob(56, 28, 4, 10, '#3e9e3a', -0.1);
-    blob(64, 30, 4, 10, '#7fd35a', -0.8);
-    blob(49, 30, 4, 9, '#3e9e3a', 0.6);
-    g.fillStyle = '#ff8a2a';
-    g.strokeStyle = 'rgba(74, 44, 23, 0.55)';
-    g.lineWidth = 2;
+    blob(56, 27, 4.5, 10, '#3e9e3a', -0.1);
+    blob(65, 29, 4.5, 10, '#7fd35a', -0.8);
+    blob(48, 29, 4.5, 9, '#3e9e3a', 0.6);
+    g.fillStyle = '#f06a10';
+    g.strokeStyle = ink;
+    g.lineWidth = 3;
+    g.lineJoin = 'round';
     g.beginPath();
-    g.moveTo(47, 34);
-    g.lineTo(66, 42);
-    g.lineTo(34, 78);
+    g.moveTo(44, 33);
+    g.lineTo(70, 43);
+    g.lineTo(33, 81);
     g.closePath();
     g.fill();
     g.stroke();
+    g.strokeStyle = '#a84506';
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(49, 46);
+    g.lineTo(55, 50);
+    g.moveTo(44, 58);
+    g.lineTo(49, 62);
+    g.stroke();
   } else {
-    blob(34, 52, 9, 16, '#5cc05a', 0.3);
-    blob(66, 52, 9, 16, '#5cc05a', -0.3);
-    blob(50, 50, 20, 19, '#7cd66a');
-    blob(50, 53, 9, 8, '#c9f2a0');
+    // Four-leaf clover: four heart leaves in an X on a short curved stem (same leaf as the tiles).
+    g.strokeStyle = '#2b7a2a';
+    g.lineCap = 'round';
+    g.lineWidth = 5;
+    g.beginPath();
+    g.moveTo(50, 50);
+    g.quadraticCurveTo(51, 70, 62, 82);
+    g.stroke();
+    const leaf = new Path2D(CLOVER_LEAF);
+    g.lineJoin = 'round';
+    g.lineWidth = 3.5;
+    for (const a of [45, 135, 225, 315]) {
+      g.save();
+      g.translate(50, 48);
+      g.rotate((a * Math.PI) / 180);
+      g.scale(0.92, 0.92);
+      g.fillStyle = '#7fd35a';
+      g.fill(leaf);
+      g.stroke(leaf);
+      g.restore();
+    }
   }
   g.restore();
 };

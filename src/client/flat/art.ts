@@ -6,7 +6,7 @@
 
 const INK = '#5a3417';
 
-/** Crate tiles by kind: 0 blueberries, 1 turnip, 2 carrot, 3 cabbage, 4 acorn block. */
+/** Crate tiles by kind: 0 blueberries, 1 turnip, 2 carrot, 3 clover, 4 acorn block. */
 export const TILE_SYMBOLS = `
 <symbol id="fv-t0" viewBox="0 0 128 128">
   <rect x="6" y="8" width="116" height="114" rx="24" fill="#2a54a8"/>
@@ -41,9 +41,7 @@ export const TILE_SYMBOLS = `
   <rect x="6" y="4" width="116" height="114" rx="24" fill="#5cc05a" stroke="${INK}" stroke-width="7"/>
   <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8"/>
   <path d="M20 96H108M20 107H108" stroke="#2f7d2e" stroke-width="4.5" stroke-linecap="round" opacity=".75"/>
-  <circle cx="64" cy="54" r="28" fill="#5cc05a" stroke="#2b7a2a" stroke-width="4.5"/>
-  <path d="M64 28Q46 40 50 66Q56 78 64 80Q72 78 78 66Q82 40 64 28Z" fill="#9be07a" stroke="#2b7a2a" stroke-width="3.5" stroke-linejoin="round"/>
-  <path d="M64 36V76M64 52L54 44M64 62L74 54" stroke="#2b7a2a" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M64 52Q65 72 78 86" fill="none" stroke="#2b7a2a" stroke-width="6" stroke-linecap="round"/><g fill="#7fd35a" stroke="#2b7a2a" stroke-width="4.5" stroke-linejoin="round"><path transform="translate(64 50) rotate(45)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/><path transform="translate(64 50) rotate(135)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/><path transform="translate(64 50) rotate(225)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/><path transform="translate(64 50) rotate(315)" d="M0 0C-5 -5 -17 -9 -17 -20C-17 -29 -6 -31 0 -23C6 -31 17 -29 17 -20C17 -9 5 -5 0 0Z"/></g>
 </symbol>
 <symbol id="fv-t4" viewBox="0 0 128 128">
   <rect x="6" y="8" width="116" height="114" rx="24" fill="#5e3a1c"/>
