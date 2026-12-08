@@ -409,13 +409,13 @@ void test('twist blurbs: every day reads as a deliberate mode in six words or fe
   }
 });
 
-test('mdEscape backslash-escapes Reddit markdown characters', () => {
+void test('mdEscape backslash-escapes Reddit markdown characters', () => {
   assert.equal(mdEscape('__x__'), '\\_\\_x\\_\\_');
   assert.equal(mdEscape('a*b~c`d^e[f]g\\h'), 'a\\*b\\~c\\`d\\^e\\[f\\]g\\\\h');
   assert.equal(mdEscape('Alice-1'), 'Alice-1');
 });
 
-test('comment texts escape names only when md is set', () => {
+void test('comment texts escape names only when md is set', () => {
   const o = { user: '__x__', prev: 'a_b', score: 1412, dayIndex: DISPLAY_DAY_ONE_INDEX + 1 };
   assert.match(dethroneText(o), /^__x__ took the Golden Carrot from a_b /);
   assert.match(dethroneText(o, true), /^\\_\\_x\\_\\_ took the Golden Carrot from a\\_b /);
