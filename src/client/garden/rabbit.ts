@@ -67,6 +67,9 @@ export const HOVER_Y = ROWS + 1.9;
 const STAND_MAX = ROWS + 0.9;
 /** Height of the rabbit model (ears up), for clearance. */
 export const RABBIT_H = 1.35 * CHARACTER_SCALE;
+/** Drawn this far in front of the crates' middle plane, so the (scaled) mochi head is not cut by a
+ * taller neighbour column; the feet stay on the crate's top face (front face at 0.41). */
+const FRONT_Z = MOCHI ? 0.24 : 0;
 
 const FUR = 0xf2e2cc;
 const FUR_DARK = 0xd9bc98;
@@ -609,7 +612,7 @@ export class Rabbit {
     // After an overflow the stack rises over the rail: he stays on the rail lip, in front of it, so
     // he never climbs out of the frame during the end count-up.
     const over = base > STAND_MAX;
-    g.position.set(wx + tremble, Math.min(base, STAND_MAX) + (moving ? 0 : hop), over ? RABBIT_Z + 0.95 : RABBIT_Z);
+    g.position.set(wx + tremble, Math.min(base, STAND_MAX) + (moving ? 0 : hop), over ? RABBIT_Z + 0.95 : RABBIT_Z + FRONT_Z);
     g.rotation.set(0, this.yaw + spin, 0);
     g.scale.setScalar(SCALE);
     this.bodyPivot.scale.set(sxz, sy, sxz);
@@ -707,7 +710,7 @@ export class Rabbit {
     }
 
     const under = frac < 0.5 ? v.ya : v.yb;
-    this.shadow.position.set(wx, Math.min(STAND_MAX, moving ? under : base) + 0.015, RABBIT_Z + (base > STAND_MAX ? 0.97 : 0.02));
+    this.shadow.position.set(wx, Math.min(STAND_MAX, moving ? under : base) + 0.015, RABBIT_Z + (base > STAND_MAX ? 0.97 : 0.02 + FRONT_Z));
     this.shadow.scale.setScalar(SCALE * (1 - Math.min(0.4, Math.max(0, (moving ? base - under : hop)) * 0.5)));
   }
 }
