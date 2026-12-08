@@ -44,6 +44,14 @@ export class Hud {
   private lsMult = $('ls-mult');
   private callouts = $('callouts');
   private slot = this.callouts.querySelector<HTMLElement>('.callout-slot')!;
+  // Sizes the per-frame placers need, measured once after a text or size change (-1: measure again),
+  // so a frame does not force a layout after its own style writes.
+  private calloutH = -1;
+  private bubbleW = -1;
+  private bubbleH = -1;
+  private tagW = -1;
+  private tagH = -1;
+  private viewW = -1;
   /** What holds the one message slot (a callout or the bubble over Clover) and until when. */
   private shown: { text: string; prio: number; until: number } | null = null;
   private slotT = 0;
@@ -206,6 +214,7 @@ export class Hud {
     el.className = `callout ${kind}`;
     el.textContent = text;
     this.slot.replaceChildren(el);
+    this.calloutH = -1;
     // Shrink to fit the slot width.
     const max = this.slot.clientWidth;
     if (max > 0 && el.offsetWidth > max) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * max) / el.offsetWidth}px`;
@@ -213,7 +222,10 @@ export class Hud {
     el.style.animationDuration = `${dur}ms`;
     this.shown = { text, prio, until: now + dur };
     window.clearTimeout(this.slotT);
-    this.slotT = window.setTimeout(() => el.remove(), dur + 30);
+    this.slotT = window.setTimeout(() => {
+      el.remove();
+      this.calloutH = -1;
+    }, dur + 30);
   }
 
   private hideBubble(): void {
@@ -227,9 +239,11 @@ export class Hud {
     // The bubble is the message slot while it shows: the callout line clears.
     window.clearTimeout(this.slotT);
     this.slot.replaceChildren();
+    this.calloutH = -1;
     this.shown = { text, prio, until: performance.now() + 1000 };
     const b = this.bubble;
     b.textContent = text;
+    this.bubbleW = -1;
     b.className = `bubble ${kind}`;
     void b.offsetWidth; // restart the pop animation
     b.classList.add('bubble-in');
@@ -241,8 +255,12 @@ export class Hud {
   /** Puts the bubble's tail at (x, y) CSS px. */
   placeBubble(x: number, y: number): void {
     if (this.bubble.hidden) return;
+    if (this.bubbleW < 0) {
+      this.bubbleW = this.bubble.offsetWidth;
+      this.bubbleH = this.bubble.offsetHeight;
+    }
     // The `translate` property (not `transform`): the pop animation's `scale` must not scale the offset.
-    this.bubble.style.translate = `${Math.round(x - this.bubble.offsetWidth / 2)}px ${Math.round(y - this.bubble.offsetHeight - 8)}px`;
+    this.bubble.style.translate = `${Math.round(x - this.bubbleW / 2)}px ${Math.round(y - this.bubbleH - 8)}px`;
   }
 
   /**
@@ -254,6 +272,7 @@ export class Hud {
     if (key === this.foxTagKey) return;
     const popped = main !== null && !this.foxTagKey.startsWith(`${main}|`);
     this.foxTagKey = key;
+    this.tagW = -1;
     const el = this.foxTag;
     el.hidden = main === null;
     if (main === null) return;
@@ -273,13 +292,24 @@ export class Hud {
   placeFoxTag(x: number, y: number, minY: number): void {
     const el = this.foxTag;
     if (el.hidden) return;
-    const vw = scope.clientWidth;
+    if (this.viewW < 0) {
+      this.viewW = scope.clientWidth;
+      this.tagW = -1;
+    }
+    const vw = this.viewW;
     // On a narrow screen: one line, tucked right under the top HUD, so it stays above the crate
     // hovering over the planter.
     const compact = vw < 560;
-    el.classList.toggle('compact', compact);
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
+    if (el.classList.contains('compact') !== compact) {
+      el.classList.toggle('compact', compact);
+      this.tagW = -1;
+    }
+    if (this.tagW < 0) {
+      this.tagW = el.offsetWidth;
+      this.tagH = el.offsetHeight;
+    }
+    const w = this.tagW;
+    const h = this.tagH;
     const left = x + 26 + w <= vw - 8 ? x + 26 : Math.max(8, x - 26 - w);
     const top = compact ? minY : Math.max(minY, y - h / 2);
     el.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
@@ -290,6 +320,12 @@ export class Hud {
     this.shown = null;
     window.clearTimeout(this.slotT);
     this.slot.replaceChildren();
+    this.calloutH = -1;
+  }
+
+  /** Forgets every cached size (call after the view is resized). */
+  remeasure(): void {
+    this.calloutH = this.bubbleW = this.tagW = this.viewW = -1;
   }
 
   /** Puts the callout column at (centre x, top y) with a width, in CSS px. Writes only on change. */
@@ -297,6 +333,7 @@ export class Hud {
     const key = `${Math.round(cx)},${Math.round(top)},${Math.round(width)},${docked}`;
     if (key === this.calloutKey) return;
     this.calloutKey = key;
+    this.calloutH = -1;
     const st = this.callouts.style;
     st.left = `${Math.round(cx - width / 2)}px`;
     st.top = `${Math.round(top)}px`;
@@ -306,7 +343,8 @@ export class Hud {
 
   /** Height of the callout slot (CSS px). */
   calloutHeight(): number {
-    return this.callouts.offsetHeight;
+    if (this.calloutH < 0) this.calloutH = this.callouts.offsetHeight;
+    return this.calloutH;
   }
 
   setMuted(m: boolean): void {

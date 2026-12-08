@@ -97,14 +97,15 @@ export class GardenWorld {
   private blades = new THREE.Group();
   private clouds: THREE.Object3D[] = [];
 
-  constructor(canvas: HTMLCanvasElement) {
+  /** `touch`: phone guards (cheaper PCF shadows, 512 shadow map); desktop keeps the soft 2048 map. */
+  constructor(canvas: HTMLCanvasElement, touch = false) {
     const mobile = Math.min(window.screen.width, window.screen.height) < 700 || /Mobi|Android/i.test(navigator.userAgent);
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.75 : 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = touch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
     this.scene.background = SKY_TOP.clone();
     // Haze that tints toward the warm horizon colour, never grey.
     this.scene.fog = new THREE.Fog(new THREE.Color(0xdff2ff), 70, 300);
@@ -120,7 +121,7 @@ export class GardenWorld {
     sun.position.copy(SUN).multiplyScalar(40).add(new THREE.Vector3(0, 5, 0));
     sun.target.position.set(0, 5, -1);
     sun.castShadow = true;
-    const sz = mobile ? 1024 : 2048;
+    const sz = touch ? 512 : mobile ? 1024 : 2048;
     sun.shadow.mapSize.set(sz, sz);
     const sc = sun.shadow.camera;
     sc.left = -12;

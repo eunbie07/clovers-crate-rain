@@ -104,8 +104,8 @@ void test('quality ladder: after settling, slow frames step down but never fall 
 
 void test('quality step settings', () => {
   assert.equal(pixelRatioFor('full', 3), 2);
-  assert.equal(pixelRatioFor('full', 3, true), 1.5);
-  assert.equal(pixelRatioFor('full', 1.25, true), 1.25);
+  assert.equal(pixelRatioFor('full', 3, true), 1.25);
+  assert.equal(pixelRatioFor('full', 1.2, true), 1.2);
   assert.equal(pixelRatioFor('lowDpr', 3, true), 1);
   assert.equal(pixelRatioFor('lowDpr', 3), 1);
   assert.equal(shadowsFor('noShadows'), false);
