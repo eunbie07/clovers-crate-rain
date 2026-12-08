@@ -37,6 +37,8 @@ export type Toc3dDebug = {
   score: () => number;
   quality: () => string;
   loseContext: (restoreAfterMs?: number) => boolean;
+  /** Last rendered frame's draw calls / triangles, and recent frame interval + frame work times (ms). */
+  stats: () => { calls: number; triangles: number; dpr: number; intervals: number[]; work: number[] };
 };
 
 const disposeScene = (root: THREE.Object3D): void => {
@@ -129,6 +131,9 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
   let lastFrame = performance.now();
   let width = 1;
   let height = 1;
+  /** Debug only: recent rAF intervals and time spent inside frame() (ms). */
+  const dbgIntervals: number[] = [];
+  const dbgWork: number[] = [];
   const ac = new AbortController();
   const on = { signal: ac.signal };
 
@@ -560,6 +565,12 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
     world.update(step);
     if (particles) fx.update(step, world.pointScale);
     world.render();
+    if (debug) {
+      dbgIntervals.push(raw);
+      dbgWork.push(performance.now() - nowMs);
+      if (dbgIntervals.length > 600) dbgIntervals.shift();
+      if (dbgWork.length > 600) dbgWork.shift();
+    }
 
     if (readyPending) {
       readyPending = false;
@@ -594,6 +605,13 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
         if (restoreAfterMs !== undefined) window.setTimeout(() => ext.restoreContext(), restoreAfterMs);
         return true;
       },
+      stats: () => ({
+        calls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        dpr: renderer.getPixelRatio(),
+        intervals: dbgIntervals.splice(0),
+        work: dbgWork.splice(0),
+      }),
     };
     Object.defineProperty(window, '__toc3d', { value: dbg, configurable: true });
   }

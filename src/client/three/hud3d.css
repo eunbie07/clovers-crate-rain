@@ -8,6 +8,12 @@
   touch-action: none;
 }
 
+/* The desktop Throne Log column (game.css .side) is placed for the 2D sheet; over the 3D scene it
+   would cover the left columns, so it only shows beside the start / result cards. */
+#app[data-view='3d']:has(#start.hidden):has(#result.hidden) #side {
+  display: none;
+}
+
 .v3-canvas {
   position: absolute;
   inset: 0;
