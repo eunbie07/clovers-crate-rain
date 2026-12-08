@@ -12,7 +12,7 @@ import { GARDEN_TWISTS, TITLE } from './markup';
 import { twistForDay } from '../../shared/engine/rules';
 import { PRODUCE, artKind, setCrateKinds } from './produce';
 import type { Fx } from './lib/fx';
-import { PRIO, type Hud } from './hud';
+import { PRIO, chainKind, type Hud } from './hud';
 import type { Fox as Siege } from './fox';
 import type { Today } from './day';
 import type { Timeline } from '../../shared/engine/timeline';
@@ -687,7 +687,7 @@ export class Duel {
     if (info.step >= 2) {
       this.dbg.chainStep = info.step;
       this.dbg.chainV = this.vclock;
-      this.hud.callout(`${info.step} chain!`, info.step >= 4 ? '' : 'small', PRIO.chain);
+      this.hud.callout(`${info.step} chain!`, chainKind(info.step), PRIO.chain);
       this.rig.kick(0.012 * info.step);
       this.rig.shake(0.04 * info.step);
     }

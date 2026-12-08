@@ -27,7 +27,12 @@ export type ResultView = {
   daily: { best: number; newBest: boolean; streak: number; share: string; tomorrow: string } | null;
 };
 
-export type CalloutKind = '' | 'small' | 'rival' | 'good' | 'good small';
+export type CalloutKind = '' | 'small' | 'rival' | 'good' | 'good small' | 'chain c2' | 'chain c3' | 'chain c4' | 'chain c5';
+
+/** The chain callout's look: gold, a size step per chain length up to 5 (garden.css .callout.chain). */
+export function chainKind(step: number): CalloutKind {
+  return step >= 5 ? 'chain c5' : step === 4 ? 'chain c4' : step === 3 ? 'chain c3' : 'chain c2';
+}
 
 /** Message priority: one message on screen at a time, a higher (or equal) one replaces it. */
 export const PRIO = { info: 1, chain: 2, danger: 3, bonk: 4 } as const;
@@ -246,6 +251,8 @@ export class Hud {
     this.set(this.time, sec.toFixed(1));
     const low = sec < 10;
     if (this.time.classList.contains('low') !== low) this.time.classList.toggle('low', low);
+    const last = sec < 5;
+    if (this.time.classList.contains('last5') !== last) this.time.classList.toggle('last5', last);
   }
 
   setQueue(queue: number[]): void {
@@ -326,6 +333,8 @@ export class Hud {
     const el = document.createElement('div');
     el.className = `callout ${kind}`;
     el.textContent = text;
+    // The chain look paints its gold gradient in a ::after copy of the text (garden.css .callout.chain).
+    if (kind.startsWith('chain')) el.dataset.text = text;
     this.slot.replaceChildren(el);
     this.calloutH = -1;
     // Shrink to fit the slot width.

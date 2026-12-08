@@ -129,6 +129,20 @@
   color: #fff;
   animation: g-wobble 0.6s ease-in-out infinite;
 }
+/* The last 5 s: a soft red glow and one gentle beat per second (no wobble). */
+.game-garden #time.last5 {
+  box-shadow: 0 0 0 3px rgba(255, 90, 110, 0.35);
+  animation: g-tick 1s ease-out infinite;
+}
+@keyframes g-tick {
+  0% {
+    transform: scale(1.08);
+  }
+  35%,
+  100% {
+    transform: scale(1);
+  }
+}
 .game-garden .tag {
   font-size: 11px;
   margin-top: 2px;
@@ -220,9 +234,30 @@
   animation: g-wobble 0.45s ease-in-out infinite;
 }
 .game-garden .laststand {
-  background: #ffe9a8;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #fff3b8 0%, #ffd23a 100%);
   border-color: #e08a1a;
   color: var(--g-ink);
+  box-shadow: 0 0 10px 2px rgba(255, 196, 40, 0.7);
+}
+/* One shine across the Sundown chip each time it shows ([hidden] restarts the animation). */
+.game-garden .laststand::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  transform: translateX(-120%) skewX(-18deg);
+  animation: g-shine 0.9s 0.15s ease-out forwards;
+  pointer-events: none;
+}
+@keyframes g-shine {
+  to {
+    transform: translateX(320%) skewX(-18deg);
+  }
 }
 .game-garden #bottom {
   position: absolute;
@@ -366,6 +401,77 @@
 }
 .game-garden .callout.good {
   color: var(--g-sun);
+}
+/* Chain callouts: gold fill, thick brown outline, a slight upward tilt, a little bigger per chain step.
+   The largest (c5) stays under about 60% of the board at 320 px. */
+.game-garden .callout.chain {
+  position: relative;
+  color: #ffc21a;
+  -webkit-text-stroke: 7px var(--g-ink);
+  paint-order: stroke fill;
+  text-shadow: 0 4px 0 var(--g-ink);
+  padding: 0 6px;
+  transform: rotate(-6deg);
+  animation-name: g-chain;
+}
+/* The gradient over the fill only (stroke 0), on top of the stroked base text. */
+.game-garden .callout.chain::after {
+  content: attr(data-text);
+  position: absolute;
+  inset: 0;
+  padding: 0 6px;
+  color: transparent;
+  background: linear-gradient(180deg, #fffbe0 0%, #ffe15a 40%, #ffb020 75%, #ff8a10 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+.game-garden .callout.chain.c2 {
+  font-size: clamp(22px, 7vw, 38px);
+  -webkit-text-stroke-width: 6px;
+}
+.game-garden .callout.chain.c3 {
+  font-size: clamp(24px, 7.8vw, 44px);
+}
+.game-garden .callout.chain.c4 {
+  font-size: clamp(26px, 8.4vw, 50px);
+}
+.game-garden .callout.chain.c5 {
+  font-size: clamp(27px, 9vw, 56px);
+}
+@keyframes g-chain {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(-16deg);
+  }
+  14% {
+    opacity: 1;
+    transform: scale(1.28) rotate(-3deg);
+  }
+  26% {
+    transform: scale(0.94) rotate(-7deg);
+  }
+  38% {
+    transform: scale(1) rotate(-6deg);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.04) rotate(-6deg) translateY(-12px);
+  }
+}
+@keyframes g-fade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 @keyframes g-callout {
   0% {
@@ -1042,6 +1148,18 @@
   .game-garden #time.low,
   .game-garden .volley.urgent {
     animation-duration: 0.01s;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-garden .callout.chain {
+    animation-name: g-fade;
+  }
+  .game-garden #time.last5,
+  .game-garden .laststand::after {
+    animation: none;
+  }
+  .game-garden .laststand::after {
+    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {

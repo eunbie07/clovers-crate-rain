@@ -239,3 +239,11 @@ Review fixes, Dec 9 (round 3, not upstream):
                layout() so the insets, --top-h and the framing follow the taller header).
   lib/textures.ts  smokeDot fades to clear by r 60 (destination-in radial mask): the spun point sprite no
                longer clamps a lump on the texture border into a hard square.
+HUD juice, Dec 9 (presentation only, not upstream):
+  hud.ts       CalloutKind adds 'chain c2'..'chain c5' and chainKind(step); a chain callout carries data-text (its
+               gold ::after copy). setTime toggles class last5 under 5 s (only when it changes).
+  duel.ts      "N chain!" uses chainKind(step) (was '' at 4+, 'small' below). Text unchanged.
+  garden.css   .callout.chain: gold gradient fill, 7 px brown stroke behind it, -6deg tilt, g-chain pop-in, a size
+               step per chain length (c5 at 320 px: 29 px, about 60% of the board). #time.last5: soft red ring and a
+               1 s g-tick pulse (scale 1.08). .laststand: gold gradient, glow, one g-shine sweep each time it shows.
+               prefers-reduced-motion: chain callout fades only, no pulse, no shine.
