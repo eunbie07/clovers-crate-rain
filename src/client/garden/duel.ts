@@ -39,6 +39,9 @@ export type GameKind = 'classic' | 'rabbit';
 const shortName = (n: string): string => n.replace(/^Old /, '');
 /** Bramble's wind-up before a volley flies (fox.ts: reload plus swing lead). */
 const WINDUP_MS = 1900;
+/** Seconds between two lead lines in Bramble's tag (each shows LEAD_BUBBLE_S). */
+const LEAD_BUBBLE_GAP = 3;
+const LEAD_BUBBLE_S = 1.6;
 
 export class Duel {
   s: GameState;
@@ -75,6 +78,10 @@ export class Duel {
   private popStacks = 0;
   private leadSign = 0;
   private leadCalloutT = -10;
+  /** Bramble's lead bubble (in his tag): when it last showed (vclock) and the lead it showed. */
+  private leadNote = { v: -10, lead: 0 };
+  /** A lead change waiting for the bubble (rate limited: one every LEAD_BUBBLE_GAP s). */
+  private leadPending = false;
   private lastStandShown = false;
   private lastBeat = -1;
   private ko = false;
@@ -164,6 +171,8 @@ export class Duel {
     this.popStacks = 0;
     this.leadSign = 0;
     this.leadCalloutT = -10;
+    this.leadNote = { v: -10, lead: 0 };
+    this.leadPending = false;
     this.lastStandShown = false;
     this.lastBeat = -1;
     this.ko = false;
@@ -235,7 +244,7 @@ export class Duel {
   }
 
   private attract = false;
-  /** Fox tag source last sent to the HUD: 0 none, 1 score gain, 2 wind-up; ref = gain time / attack index. */
+  /** Fox tag source last sent to the HUD: 0 none, 1 score gain, 2 wind-up, 3 lead bubble; ref = gain time / attack index / bubble time. */
   private tagKind = 0;
   private tagRef = 0;
   private attractBot: RabbitBot | null = null;
@@ -583,7 +592,7 @@ export class Duel {
           this.bestCombo = Math.max(this.bestCombo, comboMultHundredths(this.s.rules, e.comboStacks));
           if (e.comboStacks > this.popStacks) {
             sfx.comboUp(e.comboStacks);
-            this.hud.callout(`Combo x${(comboMultHundredths(this.s.rules, e.comboStacks) / 100).toFixed(2)}`, 'small', PRIO.info);
+            this.hud.callout(`Combo x${comboMultHundredths(this.s.rules, e.comboStacks) / 100}`, 'small', PRIO.info);
           }
           this.popStacks = e.comboStacks;
           break;
@@ -810,17 +819,22 @@ export class Duel {
     // Lead changes.
     const lead = s.score - this.ghostScore;
     const sign = lead > 0 ? 1 : lead < 0 ? -1 : 0;
-    // The lead usually flips on a pop, while its chain callout holds the slot: wait for the slot
-    // instead of dropping the lead callout (and with it the one "Passed <name>!").
+    // Lead changes speak from Bramble's tag ("Leads by 165" / "You lead by 40", at most every 3 s,
+    // off the planter). Only the first pass is a callout, a short one: it usually lands on a pop
+    // while the chain callout holds the slot, so it waits for the slot instead of being dropped.
     const quiet = this.vclock - this.leadCalloutT > 2;
-    if (this.mode === 'playing' && sign !== 0 && sign !== this.leadSign && t > 0 && (!quiet || this.hud.free(PRIO.info))) {
-      if (quiet) {
-        this.hud.callout(sign > 0 ? this.hud.leadText(shortName(this.today.ghostName)) : `${shortName(this.today.ghostName)} leads`, sign > 0 ? 'good' : 'rival', PRIO.info);
-        if (sign > 0) sfx.leadUp();
-        else sfx.leadDown();
-        this.leadCalloutT = this.vclock;
+    if (this.mode === 'playing' && sign !== 0 && sign !== this.leadSign && t > 0) {
+      const pass = sign > 0 && quiet ? this.hud.passText(shortName(this.today.ghostName)) : null;
+      if (pass === null || this.hud.free(PRIO.info)) {
+        if (pass !== null) this.hud.callout(this.hud.takePass(pass), 'good small', PRIO.info);
+        if (quiet) {
+          if (sign > 0) sfx.leadUp();
+          else sfx.leadDown();
+          this.leadCalloutT = this.vclock;
+        }
+        this.leadPending = true;
+        this.leadSign = sign;
       }
-      this.leadSign = sign;
     }
     // Siege damage on both sides, from the lead and the hits taken (display only).
     const scale = Math.max(250, this.today.ghost.final.score * 0.45);
@@ -873,15 +887,25 @@ export class Duel {
     // throws (the attack's own size); when his recorded run scores a chain, the gain.
     // The strings are built only when the tag's source changes (kind and gain time / attack index).
     const next = active ? s.attacks[s.nextAttack] : undefined;
-    const kind = !active ? 0 : this.vclock - this.foxGain.v < 1.4 ? 1 : next && t >= next.arriveT - WINDUP_MS && t < next.arriveT ? 2 : 0;
-    const ref = kind === 1 ? this.foxGain.v : kind === 2 ? s.nextAttack : 0;
+    const gainUp = this.vclock - this.foxGain.v < 1.4;
+    const windup = next !== undefined && t >= next.arriveT - WINDUP_MS && t < next.arriveT;
+    // A lead change waits out his gain and wind-up tags (the wind-up is the warning) and the
+    // LEAD_BUBBLE_GAP, then shows the lead as it stands (a quick flip back shows the newer lead).
+    if (this.leadPending && active && !gainUp && !windup && sign !== 0 && this.vclock - this.leadNote.v >= LEAD_BUBBLE_GAP) {
+      this.leadPending = false;
+      this.leadNote = { v: this.vclock, lead };
+    }
+    const kind = !active ? 0 : gainUp ? 1 : windup ? 2 : this.vclock - this.leadNote.v < LEAD_BUBBLE_S ? 3 : 0;
+    const ref = kind === 3 ? this.leadNote.v : kind === 1 ? this.foxGain.v : kind === 2 ? s.nextAttack : 0;
     if (kind === this.tagKind && ref === this.tagRef) return;
     this.tagKind = kind;
     this.tagRef = ref;
-    if (kind === 1) this.hud.setFoxTag(`+${this.foxGain.gain}`, `chain x${this.foxGain.chain}`, true);
+    const ahead = this.leadNote.lead;
+    if (kind === 3) this.hud.setFoxTag(ahead > 0 ? `You lead by ${ahead}` : `Leads by ${-ahead}`, '', false, true);
+    else if (kind === 1) this.hud.setFoxTag(`+${this.foxGain.gain}`, `chain x${this.foxGain.chain}`, true);
     else if (kind === 2 && next) {
       const chain = this.volleyChains[next.id];
-      this.hud.setFoxTag(chain ? `chain x${chain}` : 'Winds up', `${next.stones} ${next.stones === 1 ? 'acorn' : 'acorns'}`);
+      this.hud.setFoxTag(chain ? `chain x${chain}` : 'Winds up', `${next.stones} ${next.stones === 1 ? 'acorn' : 'acorns'} at you`);
     } else this.hud.setFoxTag(null);
   }
 }

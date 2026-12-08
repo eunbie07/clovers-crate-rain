@@ -16,6 +16,7 @@ import { rabbitCol } from '../rabbit/run';
 import type { Today as HostToday } from './data';
 import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview';
 import { pixelRatioFor } from './quality';
+import { readStore, writeStore } from './audio';
 import { shortName, type RunOpponent, type RunResult } from './run';
 import { isMuted, setMuted, suspendAudio, unlockAudio } from './garden/audio';
 import { Duel } from './garden/duel';
@@ -31,6 +32,12 @@ import type { Today } from './garden/day';
 const DAY_MS = 86_400_000;
 /** How long a lost WebGL context may take to come back (visible page) before the view gives up. */
 const RESTORE_MS = 3000;
+/** Set once the first-run hint has shown on this device (never again after). */
+const HINT_KEY = 'crate-rain-hinted';
+/** How long the first-run hint stays (ms); it fades out by then and never takes input. */
+const HINT_MS = 3000;
+/** Shown this page load (storage may be unavailable: then at most once per load). */
+let hintShown = false;
 /** Frame spacing when no real run is live (~30 fps; a little under 33.3 ms so 60 Hz keeps every other frame). */
 const IDLE_FRAME_MS = 1000 / 30 - 4;
 
@@ -157,6 +164,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   const showDay = (): void => {
     const d = gardenDay(today, rival.ghost, rival.ghostName);
     hud.setDay(d.ghostName, `Day ${d.dayNumber}  |  ${d.date}`, d.twistName, `${d.twistName}: ${d.twistBlurb}`);
+    const full = rival.ghostName === HOUSE_LABEL ? FOX_NAME : rival.ghostName.startsWith('u/') ? rival.ghostName : `u/${rival.ghostName}`;
+    hud.setSideInfo(d.twistName, d.twistBlurb, full, rival.ghost.final.score);
   };
   showDay();
   hud.setMuted(isMuted());
@@ -228,6 +237,49 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     return ((1 - arcProbe.y) / 2) * h;
   };
 
+  // ------------------------------------------------------------------ first-run hint
+
+  /**
+   * The player's first run on this device only: "Tap a column to hop" with a marker over each
+   * column, fading out within HINT_MS. pointer-events: none, so taps reach the canvas underneath.
+   */
+  let hintTimer = 0;
+  let hint: HTMLElement | null = null;
+  /** Puts the hint over the planter's columns (again after every layout: the view resizes as the sheet goes). */
+  const placeHint = (): void => {
+    if (!hint) return;
+    hint.style.top = `${Math.round(faceY(ROWS * 0.62))}px`;
+    const xs = (root.dataset.cols ?? '').split(',').map(Number);
+    hint.querySelectorAll<HTMLElement>('.first-hint-col').forEach((mark, i) => {
+      const x = xs[i];
+      if (x !== undefined && Number.isFinite(x)) mark.style.left = `${x}px`;
+    });
+  };
+  const showFirstHint = (): void => {
+    if (hintShown || readStore(HINT_KEY) !== null) return;
+    hintShown = true;
+    writeStore(HINT_KEY, '1');
+    const el = document.createElement('div');
+    el.className = 'first-hint';
+    el.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('p');
+    text.textContent = 'Tap a column to hop';
+    el.append(text);
+    for (let c = 0; c < COLS; c++) {
+      const mark = document.createElement('span');
+      mark.className = 'first-hint-col';
+      el.append(mark);
+    }
+    root.append(el);
+    hint = el;
+    placeHint();
+    window.clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(() => {
+      el.remove();
+      if (hint === el) hint = null;
+    }, HINT_MS);
+  };
+
   const layout = (): void => {
     const cw = root.clientWidth;
     const ch = root.clientHeight;
@@ -260,6 +312,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       arcProbe.set(cellX(c), ROWS / 2, FACE_Z).project(world.camera);
       return Math.round(((arcProbe.x + 1) / 2) * w);
     }).join(',');
+    placeHint();
   };
   layout();
 
@@ -509,6 +562,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       lossPaused = contextLost;
       duel.setPaused(lossPaused);
       layout();
+      showFirstHint();
       canvas.focus({ preventScroll: true });
     },
     pauseRun: () => {
@@ -551,6 +605,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       duel.onFinish = null;
       cancelAnimationFrame(raf);
       window.clearTimeout(lostTimer);
+      window.clearTimeout(hintTimer);
       // Each step on its own: a frame may already have thrown, and one failure must not leave
       // listeners live or the WebGL context leaked. clearAttract() only drops the flag (no rebuild).
       const steps: (() => void)[] = [

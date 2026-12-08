@@ -160,3 +160,22 @@ Lead callout (not upstream):
 Clover crate scenery (not upstream):
   world.ts     Clover's veg patch grows four-leaf clover sprigs where it had cabbages (the green
                crate is a clover now).
+Judges' clarity pass (not upstream):
+  duel.ts      combo callout "Combo x1.3" (trailing zero dropped, was toFixed(2)); Bramble's wind-up
+               tag sub line "<n> acorns at you" (was "<n> acorns"). Lead changes: only the first pass
+               is a callout ("Passed <name>!", class "good small", via hud.passText/takePass); later
+               lead changes are no longer callouts but a lead line in Bramble's tag (tag kind 3,
+               "Leads by 165" / "You lead by 40", 1.6 s, at most every 3 s, after his gain and wind-up
+               tags (they keep their order); a waiting change shows the lead as it stands; sfx unchanged).
+  hud.ts       setStats: combo "x1.3" (Number(toFixed(2))). leadText() replaced by passText() and
+               takePass(). setFoxTag(main, sub, gain, say): `say` = lead line (class "say", not a
+               wind-up). "Close!" at PRIO.chain (was danger: it cut off "Sundown"), only when the slot
+               is free, class good only when Clover is not behind. setMuted: icon toggle, aria-pressed
+               kept, aria-label "Sound" in the markup, title "Sound on" / "Sound off". New
+               setSideInfo(twist, rule, rival, score) for the wide-screen panel.
+  markup.ts    stats label "Hits" (was "Bonks"), combo starts "x1"; #mute moved out of #bottom into
+               #hud as a round icon button (speaker SVG, aria-label "Sound"); new #side-info panel.
+  garden.css   .fox-tag.say; .mute-btn (corner under the score card on phones, top right docked);
+               .side-info (display none; docked: a panel right of the planter mirroring the left one).
+Review fixes (not upstream):
+  rabbit.ts / fox.ts  console.info("[skin] clover 48ms") once per skin build (buildSkin's own ms).

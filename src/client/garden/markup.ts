@@ -53,11 +53,19 @@ export const GARDEN_MARKUP = `
     </div>
     <div class="stats">
       <div>Best <b id="best" class="num">0</b></div>
-      <div>Combo <b id="combo" class="num">x1.00</b></div>
-      <div>Bonks <b id="smashed" class="num">0</b></div>
+      <div>Combo <b id="combo" class="num">x1</b></div>
+      <div>Hits <b id="smashed" class="num">0</b></div>
     </div>
-    <button id="mute" class="icon-btn" type="button" aria-pressed="true">Sound on</button>
   </footer>
+  <button id="mute" class="icon-btn mute-btn" type="button" aria-pressed="true" aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path class="snd-on" d="M15.5 9.5q1.8 2.5 0 5M18 7q3.6 5 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="snd-off" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <aside id="side-info" class="side-info" aria-hidden="true">
+    <p class="si-lbl">Today</p>
+    <p id="si-twist" class="si-big"></p>
+    <p id="si-rule" class="si-rule"></p>
+    <p class="si-lbl">To beat</p>
+    <p id="si-rival" class="si-big"></p>
+    <p id="si-score" class="si-num num"></p>
+  </aside>
 </div>
 <section id="card-start" class="card" aria-labelledby="start-title">
   <div class="card-inner">

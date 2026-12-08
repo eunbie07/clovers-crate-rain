@@ -28,7 +28,7 @@
 .garden-view #scene:focus {
   outline: none;
 }
-/* A narrow view (about 315 px): the bottom bar tightens so the Sound button stays inside it. */
+/* A narrow view (about 315 px): the bottom bar tightens. */
 @container (max-width: 380px) {
   .garden-view #bottom {
     gap: 6px;
@@ -45,9 +45,65 @@
   .garden-view #bottom .stats b {
     font-size: 16px;
   }
-  .garden-view #mute {
-    flex: none;
-    padding: 5px 7px;
-    font-size: 12px;
+}
+
+/* First run only: "Tap a column to hop" over the planter with a marker on each column. Never
+   takes input; fades out within 3 s (gardenview.ts removes it). */
+.garden-view .first-hint {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 0;
+  pointer-events: none;
+  animation: first-hint 3s ease-out forwards;
+}
+.garden-view .first-hint p {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  margin: 0;
+  padding: 5px 14px 6px;
+  transform: translateX(-50%);
+  border: 3px solid var(--g-ink);
+  border-radius: 999px;
+  background: var(--g-cream);
+  box-shadow: 0 3px 0 var(--g-ink);
+  font: 700 17px var(--g-font);
+  color: var(--g-ink);
+  white-space: nowrap;
+}
+.garden-view .first-hint-col {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  margin-left: -9px;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 12px solid var(--g-cream);
+  filter: drop-shadow(0 2px 0 var(--g-ink));
+  animation: first-hint-bob 0.7s ease-in-out infinite alternate;
+}
+@keyframes first-hint {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes first-hint-bob {
+  to {
+    translate: 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .garden-view .first-hint,
+  .garden-view .first-hint-col {
+    animation: none;
   }
 }

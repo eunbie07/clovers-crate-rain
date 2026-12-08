@@ -27,7 +27,7 @@ export type ResultView = {
   daily: { best: number; newBest: boolean; streak: number; share: string; tomorrow: string } | null;
 };
 
-export type CalloutKind = '' | 'small' | 'rival' | 'good';
+export type CalloutKind = '' | 'small' | 'rival' | 'good' | 'good small';
 
 /** Message priority: one message on screen at a time, a higher (or equal) one replaces it. */
 export const PRIO = { info: 1, chain: 2, danger: 3, bonk: 4 } as const;
@@ -174,11 +174,16 @@ export class Hud {
   }
 
   /**
-   * Callout text for taking the lead: "Passed <name>!" the first time this run (once the rival has
-   * scored), with a flash of the tug bar; "You lead!" after that. The fox is just "Bramble".
+   * Callout text for taking the lead the first time this run, once the rival has scored:
+   * "Passed <name>!" (the fox is just "Bramble"); null after that. takePass() commits it.
    */
-  leadText(name: string): string {
-    if (this.passed || this.rivalNow <= 0) return 'You lead!';
+  passText(name: string): string | null {
+    if (this.passed || this.rivalNow <= 0) return null;
+    return `Passed ${name.replace(/ the fox$/, '')}!`;
+  }
+
+  /** Marks this run's pass as shown, with a flash of the tug bar; returns the text. */
+  takePass(text: string): string {
     this.passed = true;
     const bar = this.tugYou.parentElement;
     if (bar) {
@@ -188,7 +193,7 @@ export class Hud {
       window.clearTimeout(this.flashT);
       this.flashT = window.setTimeout(() => bar.classList.remove('tug-flash'), 1000);
     }
-    return `Passed ${name.replace(/ the fox$/, '')}!`;
+    return text;
   }
 
   /** Crate Rain on Reddit: relabels the rival's score (setDay puts the name back). */
@@ -216,7 +221,8 @@ export class Hud {
 
   setStats(best: number, comboMult: number, smashed: number): void {
     this.set(this.best, String(best));
-    this.set(this.combo, `x${comboMult.toFixed(2)}`);
+    // "x1.3", not "x1.30" (Number drops the trailing zero; x1.15 keeps both digits).
+    this.set(this.combo, `x${Number(comboMult.toFixed(2))}`);
     this.set(this.smashed, String(smashed));
   }
 
@@ -331,14 +337,15 @@ export class Hud {
    * Bramble's tag (beside him, never over the planter's top rail): `main` big, `sub` small; null
    * hides it. `gain` styles it as a score gain. Pops when the big line changes.
    */
-  setFoxTag(main: string | null, sub = '', gain = false): void {
+  setFoxTag(main: string | null, sub = '', gain = false, say = false): void {
     if (main === this.foxTagMain && (main === null || (sub === this.foxTagSub && gain === this.foxTagGain))) return;
     const popped = main !== null && main !== this.foxTagMain;
     this.foxTagMain = main;
     this.foxTagSub = sub;
     this.foxTagGain = gain;
     this.tagW = -1;
-    const windup = main !== null && !gain;
+    // `say`: a lead line in his bubble, neither a gain nor a wind-up (the clock chip stays).
+    const windup = main !== null && !gain && !say;
     if (windup !== this.windupTag) {
       this.windupTag = windup;
       this.applyVolley();
@@ -348,7 +355,7 @@ export class Hud {
     if (main === null) return;
     (el.firstElementChild as HTMLElement).textContent = main;
     (el.lastElementChild as HTMLElement).textContent = sub;
-    el.className = gain ? 'fox-tag gain' : 'fox-tag';
+    el.className = gain ? 'fox-tag gain' : say ? 'fox-tag say' : 'fox-tag';
     if (popped) {
       void el.offsetWidth; // restart the pop animation
       el.classList.add('fox-tag-in');
@@ -454,10 +461,20 @@ export class Hud {
   }
 
   setMuted(m: boolean): void {
-    // A toggle that says its state: "Sound on" pressed, "Sound off" not (aria-pressed for screen readers).
+    // A corner icon toggle labelled "Sound": pressed while sound is on (aria-pressed), the icon
+    // shows waves or a cross.
     this.mute.classList.toggle('off', m);
-    this.mute.textContent = m ? 'Sound off' : 'Sound on';
     this.mute.setAttribute('aria-pressed', String(!m));
+    this.mute.title = m ? 'Sound off' : 'Sound on';
+  }
+
+  /** Wide screens: the panel right of the planter (today's twist and rule, the rival and the score to beat). */
+  setSideInfo(twist: string, rule: string, rival: string, score: number): void {
+    this.set($('si-twist'), twist);
+    this.set($('si-rule'), rule);
+    this.set($('si-rival'), rival);
+    $('si-rival').title = rival;
+    this.set($('si-score'), score.toLocaleString('en-US'));
   }
 
   showStart(on: boolean): void {
