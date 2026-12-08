@@ -1,7 +1,11 @@
 // Screenshots for the copy diet and the clover crate (copy-*.png, crate-*.png), /api/* stubbed.
-// Usage (repo root, after npm run build): node --experimental-strip-types docs/shots-garden/copy.mjs [start|run]
+// Usage (repo root, after npm run build):
+//   npx rolldown src/rabbit/bot.ts --format iife --name __rbot --file <tmp>/bot.iife.js
+//   BOT=<tmp>/bot.iife.js node --experimental-strip-types docs/shots-garden/copy.mjs [start|run]
+// The run pass is played by the scripted player (src/rabbit/bot.ts), so it scores and passes the rival.
 import { chromium } from '/Users/a311/Documents/ChatGPT/dev/node_modules/playwright/index.mjs';
 import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { twistForDay } from '../../src/shared/engine/rules.ts';
 import { generateHouseTimeline } from '../../src/shared/gen/bot.ts';
 
@@ -17,6 +21,7 @@ const early = house.events.filter((e) => e.t < 6000);
 /** A rival who scores early then stops: the player passes them. */
 const passable = { ...house, events: early, final: { ...house.final, score: early.at(-1)?.scoreAfter ?? 0 } };
 const strong = { ...house, events: [], final: { ...house.final, score: 2_400 } };
+const BOT = process.env.BOT ? readFileSync(process.env.BOT, 'utf8') : null;
 const errors = [];
 const results = {};
 const AVATAR = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#ff4500"/><circle cx="20" cy="18" r="9" fill="#fff"/></svg>')}`;
@@ -40,6 +45,14 @@ const api = ({ todayOver = {}, opponent = house, opponentName = 'House Champion'
 };
 const open = async (w, h, handler) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
+  if (BOT) {
+    await ctx.addInitScript({ content: `${BOT}\nwindow.__rbot = __rbot;` });
+    await ctx.route('**/gardenview.js', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.text()).replace(/(\w+)\.onFinish=(\w+);/, '$1.onFinish=$2;window.__duel=$1;');
+      await route.fulfill({ response: res, body });
+    });
+  }
   const page = await ctx.newPage();
   page.on('pageerror', (e) => errors.push(`[${w}] ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${w}] ${m.text()}`); });
@@ -86,41 +99,53 @@ try {
     }
   }
   if (want('run')) {
+    if (!BOT) throw new Error('run needs BOT=<bot.iife.js> (see Usage)');
     for (const [w, h, opp, oppName, submit] of [
-      [390, 844, passable, 'House Champion', (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 4, playersToday: 9 })],
+      [390, 844, passable, 'u/sproutqueen', (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 4, playersToday: 9 })],
       [315, 640, strong, LONG, (s) => ({ type: 'submit', result: 'defended', beatOpponent: false, yourScore: s, throneScore: 2400, rank: 5, champion: { username: LONG, score: 2400, ver: 1 }, playsLeft: 1, streak: 1, bestStreak: 1, playersToday: 9 })],
     ]) {
       const { ctx, page } = await open(w, h, api({ opponent: opp, opponentName: oppName, submit }));
       await page.waitForTimeout(1500);
       await page.click('#start-btn');
-      const seen = [];
-      let passShot = false;
-      let crateShot = false;
-      const end = Date.now() + 52000;
-      let i = 0;
-      const pat = [0, 5, 2, 4, 1, 3];
-      while (Date.now() < end && !(await page.locator('#result:not(.hidden)').count())) {
-        const c = await page.evaluate(() => document.querySelector('#callouts .callout')?.textContent ?? null);
-        if (c && !seen.includes(c)) seen.push(c);
-        if (c?.startsWith('Passed') && !passShot) {
-          passShot = true;
-          await shot(page, `copy-pass-${w}x${h}`);
-        }
-        if (!crateShot && Date.now() > end - 30000) {
-          crateShot = true;
-          await shot(page, `crate-play-${w}x${h}`, { x: 0, y: h * 0.45, width: w, height: h * 0.55 });
-          const bar = await page.locator('#bottom').boundingBox();
-          await shot(page, `crate-hud-${w}x${h}`, { x: bar.x, y: bar.y, width: bar.width, height: bar.height });
-        }
-        const { xs, y } = await cols(page);
-        await page.mouse.click(xs[pat[i++ % pat.length]], y);
-        await page.waitForTimeout(400);
-      }
-      await page.locator('#result:not(.hidden)').waitFor({ timeout: 20000 });
+      // In-page: the bot plays (taps the column it picks) and every callout text is recorded.
+      await page.evaluate(() => {
+        const { createBot, botAct, PERSONAS } = window.__rbot;
+        const duel = window.__duel;
+        const root = document.querySelector('.garden-view');
+        const canvas = root.querySelector('canvas');
+        const bot = createBot(PERSONAS.sharp, 'copy');
+        window.__seen = [];
+        new MutationObserver(() => {
+          for (const c of document.querySelectorAll('#callouts .callout')) if (!window.__seen.includes(c.textContent)) window.__seen.push(c.textContent);
+        }).observe(document.getElementById('callouts'), { childList: true, subtree: true, characterData: true });
+        let id = 1;
+        const loop = () => {
+          const run = duel.run;
+          if (duel.mode === 'playing' && run && !duel.paused) {
+            const shadow = { ...run, rabbit: { ...run.rabbit } };
+            botAct(bot, shadow);
+            if (shadow.rabbit.goal !== run.rabbit.goal) {
+              const r = root.getBoundingClientRect();
+              const o = { clientX: r.left + Number(root.dataset.cols.split(',')[shadow.rabbit.goal]), clientY: r.top + r.height * 0.55, pointerId: id++, bubbles: true, isPrimary: true, pointerType: 'mouse' };
+              canvas.dispatchEvent(new PointerEvent('pointerdown', o));
+              canvas.dispatchEvent(new PointerEvent('pointerup', o));
+            }
+          }
+          if (duel.mode !== 'ended') requestAnimationFrame(loop);
+        };
+        loop();
+      });
+      const shotWhen = (fn, name, timeout) => page.waitForFunction(fn, null, { timeout, polling: 'raf' }).then(() => shot(page, name).then(() => true)).catch(() => false);
+      const passShot = w === 390 ? await shotWhen(() => [...document.querySelectorAll('#callouts .callout')].some((c) => c.textContent.startsWith('Passed')), `copy-pass-${w}x${h}`, 46000) : false;
+      await page.waitForFunction(() => (window.__duel.run?.t ?? 0) > 22000 || window.__duel.mode === 'ended', null, { timeout: 46000, polling: 'raf' });
+      await shot(page, `crate-play-${w}x${h}`, { x: 0, y: h * 0.45, width: w, height: h * 0.55 });
+      const bar = await page.locator('#bottom').boundingBox();
+      if (bar) await shot(page, `crate-hud-${w}x${h}`, { x: bar.x, y: bar.y, width: bar.width, height: bar.height });
+      await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
       await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(1300);
       await shot(page, `copy-result-${w === 390 ? 'win' : 'loss'}-${w}x${h}`);
-      results[`run-${w}`] = { callouts: seen, next: await text(page, 'result-next'), title: await text(page, 'result-title'), margin: await text(page, 'result-margin'), cut: await overflow(page, '#result .btn, #result-next') };
+      results[`run-${w}`] = { passShot, callouts: await page.evaluate(() => window.__seen), next: await text(page, 'result-next'), title: await text(page, 'result-title'), margin: await text(page, 'result-margin'), cut: await overflow(page, '#result .btn, #result-next') };
       await ctx.close();
     }
   }
