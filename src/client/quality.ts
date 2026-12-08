@@ -81,9 +81,9 @@ export class QualityLadder {
   }
 }
 
-/** Pixel ratio for a quality step (capped at 2 at full, 1.25 on touch / small screens, 1 once lowered). */
+/** Pixel ratio for a quality step (capped at 2 at full, 1.5 on touch / small screens, 1 once lowered). */
 export const pixelRatioFor = (step: QualityStep, devicePixelRatio: number, mobile = false): number =>
-  step === 'full' ? Math.min(mobile ? 1.25 : 2, Math.max(1, devicePixelRatio || 1)) : 1;
+  step === 'full' ? Math.min(mobile ? 1.5 : 2, Math.max(1, devicePixelRatio || 1)) : 1;
 
 export const shadowsFor = (step: QualityStep): boolean => step === 'full' || step === 'lowDpr';
 export const particlesFor = (step: QualityStep): boolean => step !== 'noParticles';
