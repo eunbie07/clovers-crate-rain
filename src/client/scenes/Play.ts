@@ -371,6 +371,9 @@ export class Play extends Phaser.Scene {
   private scoreText: Phaser.GameObjects.Text;
   private youScoreText: Phaser.GameObjects.Text;
   private ghostScoreText: Phaser.GameObjects.Text;
+  /** Rival name as fitted under the tug bar (cut with an ellipsis), and the full name it was fitted from. */
+  private hudName = '';
+  private hudNameFor: string | null = null;
   private tugYou: Phaser.GameObjects.Rectangle;
   private tugKnob: Phaser.GameObjects.Image;
   private tugBorder: Phaser.GameObjects.Rectangle;
@@ -444,6 +447,7 @@ export class Play extends Phaser.Scene {
     this.chainText = null;
     this.chips = [];
     this.dusts = [];
+    this.hudNameFor = null;
     this.relayoutPending = false;
     this.mode = 'idle';
 
@@ -1014,6 +1018,28 @@ export class Play extends Phaser.Scene {
       g.beginPath().arc(4, 0, 7, -0.9, 0.9).strokePath();
       g.beginPath().arc(4, 0, 13, -0.9, 0.9).strokePath();
     }
+  }
+
+  /**
+   * The rival's name for the tug-bar label, cut with an ellipsis so it plus a 4-digit score fits the
+   * bar's right two thirds (long Reddit names never run into your score). Measured only when the name changes.
+   */
+  private fittedGhostName(): string {
+    const full = this.today.ghostName;
+    if (this.hudNameFor === full) return this.hudName;
+    const t = this.ghostScoreText;
+    const max = BAR_W * 0.7;
+    let base = full;
+    let label = full;
+    t.setText(`${label} 8888`);
+    while (t.width > max && base.length > 4) {
+      base = base.slice(0, -1);
+      label = `${base}…`;
+      t.setText(`${label} 8888`);
+    }
+    this.hudNameFor = full;
+    this.hudName = label;
+    return label;
   }
 
   private shake(duration: number, intensity: number): void {
@@ -1933,7 +1959,7 @@ export class Play extends Phaser.Scene {
     this.tugYou.width = BAR_W * this.tugRatio;
     this.tugKnob.setX(BAR_X0 + BAR_W * this.tugRatio + this.knobJolt);
     this.youScoreText.setText(String(s.score));
-    this.ghostScoreText.setText(`${this.today.ghostName} ${this.ghostScore}`);
+    this.ghostScoreText.setText(`${this.fittedGhostName()} ${this.ghostScore}`);
     this.updateLead(t);
     this.updateLastStand(t);
 

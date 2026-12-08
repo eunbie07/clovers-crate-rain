@@ -162,6 +162,11 @@ body {
   color: #5c4830;
 }
 
+.headline,
+.live .latest {
+  text-wrap: balance;
+}
+
 .live .latest {
   color: #5c4830;
   font-size: 0.9em;

@@ -368,14 +368,23 @@ body {
   font-size: 20px;
 }
 
+/* Reddit names (up to 20 chars): one line, cut with an ellipsis, never broken mid-word. */
 .stats dd.name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   font-size: 14px;
   line-height: 1.2;
+  white-space: nowrap;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+
+/* The champion cell gets the extra width so more of a long name shows before the ellipsis. */
+.strip > div.champ-cell {
+  flex-grow: 1.5;
+}
+
+/* Sentences that carry a u/name: no one-word orphan lines. */
+.card p {
+  text-wrap: pretty;
 }
 
 .stats dd.note {
