@@ -575,3 +575,13 @@
     opacity: 0;
   }
 }
+
+/* The band keeps its space when idle, so the camera fit (measured once per resize) stays valid. */
+.v3-hud .v3-band.v3-hidden {
+  display: block !important;
+  visibility: hidden;
+}
+
+.v3-band-row {
+  min-height: 17px;
+}

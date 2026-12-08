@@ -102,7 +102,6 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
     hud.setMuted(isMuted());
   };
 
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   const ladder = new QualityLadder();
   const tmp = new THREE.Vector3();
   const boneCol = new THREE.Color(0xf3e5c4);
@@ -168,6 +167,7 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
   const relayout = (): void => {
     width = Math.max(1, root.clientWidth);
     height = Math.max(1, root.clientHeight);
+    hud.measure();
     const ins = { top: hud.topInset(), bottom: BOTTOM_INSET, dock: 0 };
     world.resize(width, height, ins);
     const minY = ins.top + 4;
@@ -556,7 +556,7 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
 
     wall.update(vclock, step);
     siege.update(vclock, step, heights, live);
-    world.rig.update(reduce ? 0 : step);
+    world.rig.update(step);
     world.update(step);
     if (particles) fx.update(step, world.pointScale);
     world.render();

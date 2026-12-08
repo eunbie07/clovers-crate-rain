@@ -112,7 +112,7 @@ export class World {
     const geo = new THREE.PlaneGeometry(420, 260, 105, 66);
     geo.rotateX(-Math.PI / 2);
     geo.translate(0, 0, -95);
-    const pos = geo.attributes.position as THREE.BufferAttribute;
+    const pos = geo.getAttribute('position');
     const colors = new Float32Array(pos.count * 3);
     const grass = new THREE.Color(0x8a9a5a);
     const dry = new THREE.Color(0xb3a36e);
@@ -274,7 +274,8 @@ export class CameraRig {
     // Drift (see apply) moves the view by up to ~0.8 deg: keep a few px of slack at the edges.
     if (portrait) {
       const free = h - ins.top - ins.bottom;
-      const band = Math.max(free * 0.28, 120);
+      // Short webviews (inline post, 375x600) give the board the room: only a sliver of valley.
+      const band = h < 720 ? Math.max(free * 0.06, 16) : Math.max(free * 0.28, 120);
       const f = frameCamera(this.camera, {
         w,
         h,
@@ -316,7 +317,7 @@ export class CameraRig {
   }
 
   shake(amount: number): void {
-    if (this.reduce) amount *= 0.15;
+    if (this.reduce) return;
     this.trauma = Math.min(1, this.trauma + amount);
   }
 

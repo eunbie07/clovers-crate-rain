@@ -106,8 +106,8 @@ export class Siege {
   /** Height of the boulder arcs above the straight line (world units), fitted to the view. */
   arcLift = 2.2;
   private shotMesh: THREE.InstancedMesh;
-  private markers: THREE.Mesh[] = [];
-  private beams: THREE.Mesh[] = [];
+  private markers: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private beams: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
   private parts: Part[] = [];
   private hitSpots: THREE.Vector3[] = [];
   private banners: THREE.Mesh[] = [];
@@ -445,7 +445,7 @@ export class Siege {
       p.obj.rotation.copy(p.rot);
       p.obj.scale.setScalar(1);
       p.obj.visible = true;
-      if (p.style === 'burn' && p.obj instanceof THREE.Mesh) (p.obj.material as THREE.MeshStandardMaterial).color.setRGB(1, 1, 1);
+      if (p.style === 'burn' && p.obj instanceof THREE.Mesh) { const m = p.obj.material; if (m instanceof THREE.MeshStandardMaterial) m.color.setRGB(1, 1, 1); }
     }
     this.damage = 0;
   }
@@ -628,13 +628,13 @@ export class Siege {
           mk.position.set(cellX(b.col), cellY(row), FACE_Z + 0.12);
           const pulse = 0.85 + 0.15 * Math.sin(now * (8 + u * 14));
           mk.scale.setScalar(pulse * (1.25 - 0.35 * u));
-          (mk.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.45 * u;
+          mk.material.opacity = 0.55 + 0.45 * u;
           const top = ROWS + 1.2;
           const bottom = cellY(row) + 0.5;
           beam.visible = top > bottom;
           beam.position.set(cellX(b.col), (top + bottom) / 2, FACE_Z + 0.1);
           beam.scale.set(1, Math.max(0.01, top - bottom), 1);
-          (beam.material as THREE.MeshBasicMaterial).opacity = 0.06 + 0.12 * u;
+          beam.material.opacity = 0.06 + 0.12 * u;
         }
       } else if (b.state === 1) {
         const u = Math.min(1, (now - b.diveT0) / 0.17);
@@ -718,8 +718,8 @@ export class Siege {
   /** One camera-facing ribbon per flying boulder, wide at the rock and fading to nothing. */
   private updateTrails(): void {
     const geo = this.trailMesh.geometry;
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    const alpha = geo.attributes.alpha as THREE.BufferAttribute;
+    const pos = geo.getAttribute('position');
+    const alpha = geo.getAttribute('alpha');
     const cam = this.camera;
     let n = 0;
     if (cam) {
@@ -779,7 +779,7 @@ export class Siege {
   /** Soft contact shadows straight below each boulder: on the terrain, the courtyard or the wall top. */
   private updateShadows(): void {
     const mesh = this.shadowMesh;
-    const fade = mesh.geometry.attributes.fade as THREE.InstancedBufferAttribute;
+    const fade = mesh.geometry.getAttribute('fade');
     let n = 0;
     for (const b of this.boulders) {
       if (!b.active) continue;
@@ -850,8 +850,8 @@ export class Siege {
       if (p.style === 'burn') {
         // Char, then shrivel up toward the rod (top edge stays put), then gone.
         const u = Math.min(1, e / 1.6);
-        const mat = (o as THREE.Mesh).material as THREE.MeshStandardMaterial;
-        mat.color.setRGB(1 - 0.85 * u, 1 - 0.9 * u, 1 - 0.92 * u);
+        const mat = o instanceof THREE.Mesh ? o.material : null;
+        if (mat instanceof THREE.MeshStandardMaterial) mat.color.setRGB(1 - 0.85 * u, 1 - 0.9 * u, 1 - 0.92 * u);
         const sy = Math.max(0.02, 1 - u * u);
         o.scale.set(1, sy, 1);
         o.position.y = p.home.y + 1.3 * (1 - sy);

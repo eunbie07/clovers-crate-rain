@@ -88,7 +88,7 @@ export const rockGeometry = (seed: number, radius = 0.5, detail = 2): THREE.Buff
     return { d, a: (rand() - 0.42) * 0.32, k: 1.5 + rand() * 3.5 };
   });
   const ph = rand() * 6.28;
-  const pos = g.attributes.position as THREE.BufferAttribute;
+  const pos = g.getAttribute('position');
   const col = new Float32Array(pos.count * 3);
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
@@ -128,8 +128,8 @@ export class Wall {
   private handBody: THREE.Mesh;
   private handBodyMat: THREE.MeshStandardMaterial;
   private ghostBodyMat: THREE.MeshStandardMaterial;
-  private dangerGlows: THREE.Mesh[] = [];
-  private cracks: { mesh: THREE.Mesh; at: number }[] = [];
+  private dangerGlows: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  private cracks: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; at: number }[] = [];
   private merlons: { mesh: THREE.Mesh; home: THREE.Vector3; fallT: number; dir: number; at: number }[] = [];
   private flags: THREE.Mesh[] = [];
   private fieldColors: THREE.Color[];
@@ -590,7 +590,7 @@ export class Wall {
       const h = heights[c] ?? 0;
       const lvl = h >= ROWS - 1 ? 1 : h >= ROWS - 2 ? 0.6 : 0;
       const glow = this.dangerGlows[c]!;
-      (glow.material as THREE.MeshBasicMaterial).opacity = lvl * (0.35 + 0.25 * Math.sin(t * 9 + c));
+      glow.material.opacity = lvl * (0.35 + 0.25 * Math.sin(t * 9 + c));
       glow.visible = lvl > 0;
     }
   }
@@ -703,7 +703,7 @@ export class Wall {
 
     // Damage.
     for (const cr of this.cracks) {
-      const mat = cr.mesh.material as THREE.MeshBasicMaterial;
+      const mat = cr.mesh.material;
       const target = this.damage >= cr.at ? Math.min(0.85, (this.damage - cr.at) * 4 + 0.35) : 0;
       mat.opacity += (target - mat.opacity) * Math.min(1, dt * 3);
       cr.mesh.visible = mat.opacity > 0.01;

@@ -54,6 +54,8 @@ export class Hud3D {
   private readonly marks: HTMLDivElement[] = [];
   private readonly mute: HTMLButtonElement;
   private notice: HTMLDivElement | null = null;
+  /** Width the INCOMING text may use (CSS px), measured on relayout (no reflow per frame). */
+  private bandRoom = 0;
   private readonly timers = new Set<number>();
   private last = { timer: '', score: -1, ghost: -1, mid: '', midCls: '', combo: '', best: -1, band: '', bandCls: '' };
 
@@ -123,6 +125,12 @@ export class Hud3D {
     this.mute.setAttribute('aria-label', m ? 'Sound off' : 'Sound on');
   }
 
+  /** Re-measures size-dependent pieces (call on relayout). */
+  measure(): void {
+    const boulders = Math.min(MAX_BOULDERS, 3) * 11;
+    this.bandRoom = Math.max(0, this.band.clientWidth - 12 - boulders);
+  }
+
   /** Bottom edge of the top panel (CSS px from the root top), for the camera fit. */
   topInset(): number {
     return this.top.offsetTop + this.top.offsetHeight + 6;
@@ -178,7 +186,7 @@ export class Hud3D {
     const b = h.band;
     this.band.classList.toggle('v3-hidden', b === null);
     if (b) {
-      const room = this.bandText.clientWidth;
+      const room = this.bandRoom;
       // The long copy ("<rival>'s 3-chain: volley in 2.1s") only when it fits (≈7 px per char).
       const text = b.longText && room > b.longText.length * 7 ? b.longText : b.text;
       if (text !== L.band) this.bandText.textContent = L.band = text;

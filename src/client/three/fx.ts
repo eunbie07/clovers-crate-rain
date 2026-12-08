@@ -153,16 +153,16 @@ class PointPool {
     }
     if (!live) return;
     const g = this.points.geometry;
-    (g.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (g.attributes.color as THREE.BufferAttribute).needsUpdate = true;
-    (g.attributes.size as THREE.BufferAttribute).needsUpdate = true;
-    (g.attributes.alpha as THREE.BufferAttribute).needsUpdate = true;
-    (g.attributes.spin as THREE.BufferAttribute).needsUpdate = true;
+    g.getAttribute('position').needsUpdate = true;
+    g.getAttribute('color').needsUpdate = true;
+    g.getAttribute('size').needsUpdate = true;
+    g.getAttribute('alpha').needsUpdate = true;
+    g.getAttribute('spin').needsUpdate = true;
   }
 
   clear(): void {
     this.alpha.fill(0);
-    (this.points.geometry.attributes.alpha as THREE.BufferAttribute).needsUpdate = true;
+    this.points.geometry.getAttribute('alpha').needsUpdate = true;
   }
 }
 

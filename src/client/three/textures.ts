@@ -87,7 +87,7 @@ export const masonryTexture = (tone: 'light' | 'dark' | 'rival', cols = 4, rows 
       const x = k * bw + off;
       const y = r * bh;
       const j = (rand() - 0.5) * 26;
-      const [br, bg, bb] = base as [number, number, number];
+      const [br = 0, bg = 0, bb = 0] = base;
       g.fillStyle = `rgb(${br + j},${bg + j},${bb + j * 0.8})`;
       g.fillRect(x + 3, y + 3, bw - 6, bh - 6);
       // Bevel light on top, shade at the bottom.
