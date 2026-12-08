@@ -39,7 +39,7 @@ import {
   type Streak,
 } from '../../shared/social';
 import { dailyGoal, goalMetByTimeline } from '../../shared/goal';
-import { createSiegeLog, recordHall, syncFlair } from '../core/post';
+import { createSiegeLog, recordHall, retryDailyPost, syncFlair } from '../core/post';
 import { finalDayIndex, hallFromHash, hallHas } from '../core/hall';
 import { AVATAR_BUDGET_MS, AVATAR_TTL_S, NO_AVATAR, avatarKey, parseAvatarCache, safeAvatarUrl, withTimeout } from '../core/avatar';
 import {
@@ -314,6 +314,8 @@ api.get('/splash', async (c) => {
 api.get('/today', async (c) => {
   try {
     const d = dayFor(dayIndexOf(Date.now()));
+    // Best effort, one Redis GET unless today's cron post failed.
+    await retryDailyPost();
     const [username, throne, total, threadId] = await Promise.all([
       reddit.getCurrentUsername(),
       getThrone(d),

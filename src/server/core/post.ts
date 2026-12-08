@@ -140,6 +140,55 @@ export const createDailyPost = async (): Promise<{ created: boolean; id: string 
   return { created: true, id: post.id };
 };
 
+/** Set when the 00:05 cron failed to post today; the next /today requests retry (see retryDailyPost). */
+const dailyRetryKey = (d: string) => `${keys.dailyPost(d)}:retry`;
+const DAILY_RETRY_EVERY_MS = 10 * 60_000;
+
+/** The cron's daily post: a failure is remembered so requests later in the day can retry it. */
+export const createDailyPostFromCron = async (): Promise<Awaited<ReturnType<typeof createDailyPost>>> => {
+  try {
+    return await createDailyPost();
+  } catch (error) {
+    await redis
+      .set(dailyRetryKey(dayString(dayIndexOf(Date.now()))), '1', { expiration: new Date(Date.now() + 86_400_000) })
+      .catch((e: unknown) => console.warn('daily post retry flag failed', e));
+    throw error;
+  }
+};
+
+/**
+ * Retries today's daily post after the cron failed: at most one attempt per 10 minutes across all
+ * requests, and only while the cron's failure flag is set (one Redis GET otherwise). A submit that
+ * reported failure may still have created the post, so a recent app post with today's title is
+ * adopted instead of posting twice; when that check cannot run, nothing is posted. Never throws.
+ */
+export const retryDailyPost = async (): Promise<void> => {
+  try {
+    const index = dayIndexOf(Date.now());
+    const d = dayString(index);
+    const flag = dailyRetryKey(d);
+    if (!(await redis.get(flag))) return;
+    if (!(await redis.set(`${flag}:lock`, '1', { nx: true, expiration: new Date(Date.now() + DAILY_RETRY_EVERY_MS) })))
+      return;
+    const subredditName = context.subredditName;
+    const app = await reddit.getAppUser();
+    if (!subredditName || !app) return;
+    const title = dailyTitle(index, TWIST_INFO[twistForDay(index).id].name);
+    const recent = await reddit.getNewPosts({ subredditName, limit: 25, pageSize: 25 }).all();
+    const found = recent.find((p) => p.title === title && p.authorName === app.username);
+    if (found) {
+      await redis.set(keys.dailyPost(d), found.id, { nx: true, expiration: new Date(Date.now() + DAILY_POST_TTL_MS) });
+      console.log(`daily post adopted: ${found.id}`);
+    } else {
+      const r = await createDailyPost();
+      console.log(r.created ? `daily post retried: ${r.id}` : `daily post already exists: ${r.id ?? 'pending'}`);
+    }
+    await redis.del(flag);
+  } catch (error) {
+    console.warn('daily post retry failed', error);
+  }
+};
+
 const CLOSED_TTL_MS = 7 * 86_400_000;
 
 /**

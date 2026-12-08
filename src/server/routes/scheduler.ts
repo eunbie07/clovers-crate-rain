@@ -1,16 +1,17 @@
 import { Hono } from 'hono';
 import type { TaskResponse } from '@devvit/web/server';
-import { createDailyPost, postDayClose, recordHall, syncFlair } from '../core/post';
+import { createDailyPostFromCron, postDayClose, recordHall, syncFlair } from '../core/post';
 import { dayIndexOf } from '../core/throne';
 import { finalDayIndex } from '../core/hall';
 
 export const scheduler = new Hono();
 
 // Cron "5 0 * * *" (devvit.json). Timezone is undocumented; titles use the server's UTC date.
+// A failure is retried later by /api/today (retryDailyPost), never twice for one day.
 // Also moves the "Top Hopper" flair to the new day: nobody but the house rival holds it yet.
 scheduler.post('/daily-post', async (c) => {
   try {
-    const r = await createDailyPost();
+    const r = await createDailyPostFromCron();
     console.log(r.created ? `daily post created: ${r.id}` : `daily post already exists: ${r.id ?? 'pending'}`);
   } catch (error) {
     console.error('daily post failed', error);
