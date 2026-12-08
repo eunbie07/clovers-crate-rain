@@ -249,8 +249,8 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     bestCombo: r.bestCombo,
   });
   shown = { r, houseScore, goal, goalOk };
-  // A blank or knocked-out run: open the rules right away (the KO cause line stays).
-  (el('result-howto') as HTMLDetailsElement).open = r.ko || r.score === 0;
+  // "How to play" starts closed on every result (an open list overflowed the card on phones).
+  (el('result-howto') as HTMLDetailsElement).open = false;
   el('result-title').textContent = r.ko
     ? 'Planter overflowed'
     : r.win
