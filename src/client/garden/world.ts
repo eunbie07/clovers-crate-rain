@@ -402,8 +402,8 @@ export class GardenWorld {
     tufts.count = ti;
     this.scene.add(tufts);
 
-    // Clover's own patch left of the planter: two raised beds of growing veg (carrot tops, little
-    // cabbages, turnip leaves), the same produce he catches in the crates.
+    // Clover's own patch left of the planter: two raised beds of growing veg (carrot tops, clover
+    // sprigs, turnip leaves), the same produce he catches in the crates.
     const patch: THREE.BufferGeometry[] = [];
     for (const [bx, bz] of [
       [-8.6, 1.2],
@@ -418,7 +418,9 @@ export class GardenWorld {
           for (const r of [-0.35, 0, 0.35]) patch.push(paint(new THREE.ConeGeometry(0.06, 0.5, 4).rotateZ(r).translate(x + r * 0.3, 0.62, bz), 0x3e9e3a, 0x8fdc5a, 0.4, 0.9));
           patch.push(paint(new THREE.ConeGeometry(0.1, 0.16, 6).rotateX(Math.PI).translate(x, 0.44, bz), 0xd9691a, 0xff9a3a, 0.36, 0.5));
         } else if (kind === 1) {
-          patch.push(paint(new THREE.IcosahedronGeometry(0.26, 1).scale(1, 0.8, 1).translate(x, 0.6, bz), 0x4aa84a, 0xc9f2a0, 0.4, 0.85));
+          // A four-leaf clover sprig facing the camera: a stem and four round leaves in a cross.
+          patch.push(paint(new THREE.CylinderGeometry(0.025, 0.03, 0.32, 5).translate(x, 0.56, bz), 0x3e9e3a, 0x6cc04a, 0.4, 0.72));
+          for (const [dx, dy] of [[-0.12, 0], [0.12, 0], [0, -0.12], [0, 0.12]] as const) patch.push(paint(new THREE.SphereGeometry(0.11, 8, 6).scale(1, 1, 0.35).translate(x + dx, 0.78 + dy, bz), 0x3e9e3a, 0x8fdc5a, 0.62, 0.92));
         } else {
           patch.push(paint(new THREE.SphereGeometry(0.17, 8, 6).translate(x, 0.5, bz), 0xd65aa8, 0xfff0f6, 0.38, 0.66));
           for (const r of [-0.4, 0.4]) patch.push(paint(new THREE.IcosahedronGeometry(0.1, 0).scale(0.6, 2, 0.4).rotateZ(r).translate(x + r * 0.25, 0.85, bz), 0x3e9e3a, 0x8fdc5a, 0.6, 1.1));
