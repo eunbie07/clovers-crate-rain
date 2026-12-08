@@ -1,28 +1,42 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  ARP_BARS,
   ARRANGEMENT,
   BASS,
   BASS_BARS,
   COUNTER,
   COUNTER_BARS,
+  HAT_VEL,
   LEAD,
   LEAD_BARS,
   LOOP_BARS,
   LOOP_STEPS,
+  MENU_BPM,
+  MENU_STEP,
   MusicEngine,
+  PART_NAMES,
+  PHASE_B_AT,
+  PHASE_C_AT,
+  PULSE,
+  PULSE_BARS,
   RESULT_CHORD,
   RESULT_HOLD,
+  RUN_BPM,
+  RUN_SECONDS,
+  RUN_STEP,
+  RUSH_RATE,
+  RUSH_STEP,
   SCALE_PCS,
   STEPS_PER_BAR,
   TICK_BAR,
   TICK_KIND,
-  stepSeconds,
   type BufferLike,
   type MusicCtx,
   type MusicDeps,
   type Note,
   type ParamLike,
+  type Part,
 } from './music.ts';
 
 // --- A small fake AudioContext that records what the engine does ---------------------------------
@@ -61,6 +75,8 @@ class FakeNode {
   disconnected = false;
   started = false;
   stopped = false;
+  startAt = -1;
+  stopAt = -1;
   connect() {
     this.connected++;
     return undefined;
@@ -68,11 +84,13 @@ class FakeNode {
   disconnect() {
     this.disconnected = true;
   }
-  start() {
+  start(when = 0) {
     this.started = true;
+    this.startAt = when;
   }
-  stop() {
+  stop(when = 0) {
     this.stopped = true;
+    this.stopAt = when;
   }
 }
 class FakeOsc extends FakeNode {
@@ -102,6 +120,7 @@ class FakeBuffer implements BufferLike {
 }
 class FakeBufSrc extends FakeNode {
   buffer: BufferLike | null = null;
+  loop = false;
 }
 
 class FakeCtx implements MusicCtx {
@@ -112,6 +131,7 @@ class FakeCtx implements MusicCtx {
   sources: FakeNode[] = [];
   gains: FakeGain[] = [];
   oscs: FakeOsc[] = [];
+  bufs: FakeBufSrc[] = [];
   createOscillator() {
     const o = new FakeOsc();
     this.sources.push(o);
@@ -135,6 +155,7 @@ class FakeCtx implements MusicCtx {
   createBufferSource() {
     const s = new FakeBufSrc();
     this.sources.push(s);
+    this.bufs.push(s);
     return s;
   }
 }
@@ -150,31 +171,34 @@ const setup = (over: Partial<MusicDeps> = {}) => {
     enabled: () => flags.enabled,
     ...over,
   });
-  /** Advance fake time in 25 ms ticks, as the page timer would. */
-  const run = (seconds: number) => {
+  /** Advance fake time in 25 ms ticks, as the page timer would; `each` runs after every tick. */
+  const run = (seconds: number, each?: () => void) => {
     const end = ctx.currentTime + seconds;
     while (ctx.currentTime < end) {
       ctx.currentTime += 0.025;
       engine.tick();
+      each?.();
     }
   };
   return { ctx, engine, flags, run };
 };
 
-// Part gains are the 2nd..6th gains built (bus first, then send, feedback, then lead..chord).
-const partGain = (ctx: FakeCtx, i: number): FakeParam => {
-  const g = ctx.gains[3 + i];
+// Part gains follow the bus, send and feedback gains, in PART_NAMES order.
+const partGain = (ctx: FakeCtx, p: Part): FakeParam => {
+  const g = ctx.gains[3 + PART_NAMES.indexOf(p)];
   assert.ok(g);
   return g.gain;
 };
-const PART_INDEX = { lead: 0, bass: 1, counter: 2, tick: 3, chord: 4 };
+const bpm = (step: number) => 60 / (step * 4);
+const near = (a: number, b: number, eps = 1e-6) => Math.abs(a - b) <= eps;
 
 // --- Pattern tables ------------------------------------------------------------------------------
 
 const inScale = (m: number) => SCALE_PCS.includes(((m % 12) + 12) % 12);
 
 void test('every pitched note is in G major', () => {
-  for (const bars of [LEAD_BARS, BASS_BARS, COUNTER_BARS]) for (const bar of bars) for (const [, m] of bar) assert.ok(inScale(m), `note ${m}`);
+  for (const bars of [LEAD_BARS, BASS_BARS, PULSE_BARS, ARP_BARS, COUNTER_BARS]) for (const bar of bars) for (const [, m] of bar) assert.ok(inScale(m), `note ${m}`);
+  for (const bar of LEAD_BARS) for (const [, m] of bar) assert.ok(inScale(m + 12), `octave ${m + 12}`);
   for (const m of RESULT_CHORD) assert.ok(inScale(m), `chord ${m}`);
 });
 
@@ -192,28 +216,38 @@ void test('bars are sorted, non-overlapping and fit 16 steps; every part loops o
     }
     return bars.length * STEPS_PER_BAR;
   };
-  const lens = [check(LEAD_BARS), check(BASS_BARS), check(COUNTER_BARS)];
-  assert.deepEqual(lens, [LOOP_STEPS, LOOP_STEPS, LOOP_STEPS]);
-  for (const t of [LEAD, BASS, COUNTER]) {
+  const lens = [LEAD_BARS, BASS_BARS, PULSE_BARS, ARP_BARS, COUNTER_BARS].map(check);
+  assert.deepEqual(lens, Array<number>(5).fill(LOOP_STEPS));
+  for (const t of [LEAD, BASS, PULSE, COUNTER]) {
     assert.equal(t.midi.length, LOOP_STEPS);
     assert.equal(t.len.length, LOOP_STEPS);
   }
-  assert.equal(TICK_KIND.length, LOOP_STEPS);
+  // The run bass pulses on every eighth.
+  for (const bar of PULSE_BARS) assert.deepEqual(bar.map(([s]) => s), [0, 2, 4, 6, 8, 10, 12, 14]);
+  assert.equal(TICK_KIND.length, STEPS_PER_BAR);
+  assert.equal(TICK_BAR.length, STEPS_PER_BAR, 'shaker on every sixteenth');
   for (const [s, k, v] of TICK_BAR) assert.ok(s < STEPS_PER_BAR && (k === 1 || k === 2) && v > 0 && v <= 1);
-  // The last lead note of the loop ends exactly on the loop boundary.
+  assert.equal(HAT_VEL.length, STEPS_PER_BAR);
   const last = LEAD_BARS[LOOP_BARS - 1]?.at(-1);
   assert.ok(last);
   assert.equal(last[0] + last[2], STEPS_PER_BAR);
 });
 
-void test('arrangements: menu is sparse and quieter, run adds the tick, sundown adds the counter-line', () => {
-  assert.equal(ARRANGEMENT.menu.tick, 0);
-  assert.equal(ARRANGEMENT.menu.counter, 0);
-  assert.ok(ARRANGEMENT.menu.lead < ARRANGEMENT.run.lead);
-  assert.ok(ARRANGEMENT.run.tick > 0);
-  assert.equal(ARRANGEMENT.run.counter, 0);
-  assert.ok(ARRANGEMENT.sundown.counter > 0);
-  assert.ok(stepSeconds(true) < stepSeconds(false));
+void test('tempos and arrangements: run drives faster than the menu and each phase only adds layers', () => {
+  assert.ok(MENU_BPM >= 104 && MENU_BPM <= 108);
+  assert.ok(RUN_BPM >= 120 && RUN_BPM <= 124);
+  assert.ok(RUN_STEP < MENU_STEP);
+  assert.ok(RUSH_RATE >= 1.06 && RUSH_RATE <= 1.08);
+  assert.ok(near(bpm(RUSH_STEP), RUN_BPM * RUSH_RATE));
+  assert.equal(ARRANGEMENT.menu.tick + ARRANGEMENT.menu.kick + ARRANGEMENT.menu.counter, 0);
+  assert.ok(ARRANGEMENT.runA.kick > 0 && ARRANGEMENT.runA.tick > 0 && ARRANGEMENT.runA.arp === 0);
+  assert.ok(ARRANGEMENT.runB.arp > 0 && ARRANGEMENT.runB.lead2 === 0);
+  const layers: Part[] = ['counter', 'lead2', 'hat', 'riser'];
+  for (const p of layers) assert.ok(ARRANGEMENT.runC[p] > 0, p);
+  for (const p of PART_NAMES) {
+    assert.ok(ARRANGEMENT.runB[p] >= ARRANGEMENT.runA[p], p);
+    assert.ok(ARRANGEMENT.runC[p] >= ARRANGEMENT.runB[p], p);
+  }
 });
 
 // --- Engine --------------------------------------------------------------------------------------
@@ -226,42 +260,186 @@ void test('nothing plays before a user gesture', () => {
   engine.gesture();
   run(1);
   assert.ok(ctx.sources.length > 0);
-  assert.equal(engine.texture, 'run');
+  assert.equal(engine.mix, 'runA');
 });
 
-void test('scene changes land on the next bar (sundown: next beat) and request the right arrangement', () => {
+void test('menu waits for the bar, a run starts on the next beat at run tempo, the result rings at once', () => {
   const { ctx, engine, run } = setup();
   engine.setScene('menu');
   engine.gesture();
   run(0.2);
-  assert.equal(engine.texture, 'menu');
-  assert.equal(partGain(ctx, PART_INDEX.tick).targetAt(99), 0);
-  assert.equal(partGain(ctx, PART_INDEX.lead).targetAt(99), ARRANGEMENT.menu.lead);
-  run(stepSeconds(false) * 3);
+  assert.equal(engine.mix, 'menu');
+  assert.ok(near(engine.stepDur, MENU_STEP));
+  assert.equal(partGain(ctx, 'kick').targetAt(99), 0);
+  assert.equal(partGain(ctx, 'lead').targetAt(99), ARRANGEMENT.menu.lead);
+  run(MENU_STEP * 5);
   engine.setScene('run');
-  run(0.05);
-  assert.equal(engine.texture, 'menu', 'waits for the bar line');
-  run(stepSeconds(false) * STEPS_PER_BAR);
-  assert.equal(engine.texture, 'run');
-  assert.equal(partGain(ctx, PART_INDEX.tick).targetAt(99), ARRANGEMENT.run.tick);
+  run(MENU_STEP * 4 + 0.13);
+  assert.equal(engine.mix, 'runA', 'within a beat');
+  assert.ok(near(engine.stepDur, RUN_STEP));
+  assert.equal(partGain(ctx, 'kick').targetAt(99), ARRANGEMENT.runA.kick);
 
-  run(stepSeconds(false) * 5);
-  engine.setScene('sundown');
-  run(stepSeconds(false) * 4 + 0.13);
-  assert.equal(engine.texture, 'sundown', 'within a beat');
-  assert.equal(engine.sundown, true);
-  assert.equal(partGain(ctx, PART_INDEX.counter).targetAt(99), ARRANGEMENT.sundown.counter);
-
+  run(MENU_STEP * 5);
   engine.setScene('result');
   const before = ctx.oscs.filter((o) => o.type === 'sine').length;
-  run(stepSeconds(true) * STEPS_PER_BAR + 0.13);
-  assert.equal(engine.texture, 'result');
-  assert.equal(engine.sundown, false);
+  run(RUN_STEP + 0.13);
+  assert.equal(engine.mix, 'result', 'next step');
   assert.ok(ctx.oscs.filter((o) => o.type === 'sine').length - before >= RESULT_CHORD.length, 'chord scheduled');
-  assert.equal(partGain(ctx, PART_INDEX.lead).targetAt(99), 0);
-  run(RESULT_HOLD + stepSeconds(false) * STEPS_PER_BAR + 0.2);
-  assert.equal(engine.texture, 'menu', 'returns to the menu texture after the hold');
+  assert.equal(partGain(ctx, 'lead').targetAt(99), 0);
+  run(RESULT_HOLD + MENU_STEP * STEPS_PER_BAR + 0.2);
+  assert.equal(engine.mix, 'menu', 'returns to the menu texture after the hold');
   assert.equal(engine.applied, 'result');
+});
+
+/** Run a whole 45 s run from setScene('run'); returns the audio time the run clock started. */
+const startRun = (s: ReturnType<typeof setup>) => {
+  s.engine.setScene('run');
+  const t0 = s.ctx.currentTime;
+  s.engine.gesture();
+  return t0;
+};
+
+void test('phases A/B/C land on the first bar line after 15 s and 30 s of run clock; tempo eases up once', () => {
+  const s = setup();
+  const t0 = startRun(s);
+  const steps: number[] = [];
+  s.run(RUN_SECONDS + 2, () => steps.push(s.engine.stepDur));
+  const [a, b, c] = s.engine.phaseTimes;
+  assert.ok(a !== undefined && b !== undefined && c !== undefined);
+  const bar = RUN_STEP * STEPS_PER_BAR;
+  assert.ok(a - t0 < 0.2, 'run music starts at once');
+  const checks: [number, number][] = [
+    [b, PHASE_B_AT],
+    [c, PHASE_C_AT],
+  ];
+  for (const [p, at] of checks) {
+    assert.ok(p - t0 >= at && p - t0 < at + bar + 1e-6, `phase at ${p - t0}`);
+    const bars = (p - a) / bar;
+    assert.ok(near(bars, Math.round(bars), 1e-6), `on a bar line (${bars} bars)`);
+  }
+  assert.equal(s.engine.phase, 2);
+  assert.equal(s.engine.mix, 'runC');
+  assert.ok(near(s.engine.stepDur, RUSH_STEP), 'phase C tempo');
+  assert.ok(Math.min(...steps) >= RUSH_STEP - 1e-9, 'no tempo beyond phase C');
+  assert.ok(near(partGain(s.ctx, 'lead2').targetAt(99) ?? 0, ARRANGEMENT.runC.lead2));
+});
+
+void test('the riser ends exactly at 45 s of run clock', () => {
+  const s = setup();
+  const t0 = startRun(s);
+  s.run(RUN_SECONDS + 1);
+  const risers = s.ctx.bufs.filter((b) => b.loop);
+  assert.equal(risers.length, 1);
+  const r = risers[0];
+  assert.ok(r);
+  assert.ok(near(r.startAt, t0 + 40, 1e-6), `starts at ${r.startAt - t0}`);
+  assert.ok(near(r.stopAt, t0 + RUN_SECONDS + 0.02, 1e-6), `stops at ${r.stopAt - t0}`);
+  const ends = s.ctx.gains.some((g) => g.gain.events.some(([k, v, at]) => k === 'lin' && v === 0 && near(at, t0 + RUN_SECONDS)));
+  assert.ok(ends, 'envelope reaches 0 at 45 s');
+});
+
+void test('a pause keeps the build; resuming continues it and the riser still ends at 45 s of run clock', () => {
+  const s = setup();
+  const t0 = startRun(s);
+  s.run(20);
+  assert.equal(s.engine.phase, 1);
+  s.engine.setScene('off');
+  s.run(10);
+  assert.equal(s.engine.phase, 1, 'kept while paused');
+  s.engine.setScene('run');
+  s.run(1);
+  assert.equal(s.engine.phase, 1, 'not restarted at phase A');
+  assert.equal(s.engine.mix, 'runB');
+  s.run(25);
+  const c = s.engine.phaseTimes[2] ?? NaN;
+  assert.ok(c - t0 - 10 >= PHASE_C_AT && c - t0 - 10 < PHASE_C_AT + 2.1, `phase C at run clock ${c - t0 - 10}`);
+  const r = s.ctx.bufs.find((b) => b.loop);
+  assert.ok(r);
+  assert.ok(near(r.stopAt, t0 + 10 + RUN_SECONDS + 0.02, 0.03), `riser stop ${r.stopAt - t0}`);
+});
+
+void test('a pause during the riser cuts it; the resume plays the rest, ending at 45 s of run clock', () => {
+  const s = setup();
+  const t0 = startRun(s);
+  s.run(42);
+  s.engine.setScene('off');
+  s.run(3);
+  s.engine.setScene('run');
+  s.run(4);
+  const rs = s.ctx.bufs.filter((b) => b.loop);
+  assert.equal(rs.length, 2);
+  assert.ok((rs[0]?.stopAt ?? 99) < t0 + 42.3, 'first riser cut at the pause');
+  assert.ok(near(rs[1]?.stopAt ?? 0, t0 + 3 + RUN_SECONDS + 0.02, 0.03));
+});
+
+void test('a new run (menu or result in between, or stop) resets the build', () => {
+  const ends: ('menu' | 'result' | 'stop')[] = ['menu', 'result', 'stop'];
+  for (const between of ends) {
+    const s = setup();
+    startRun(s);
+    s.run(35);
+    assert.equal(s.engine.phase, 2);
+    if (between === 'stop') s.engine.stop();
+    else s.engine.setScene(between);
+    s.run(1);
+    s.engine.setScene('run');
+    s.run(3);
+    assert.equal(s.engine.phase, 0, between);
+    assert.equal(s.engine.mix, 'runA', between);
+    assert.ok(near(s.engine.stepDur, RUN_STEP), between);
+    assert.ok(s.engine.elapsed(s.ctx.currentTime) < 3.1, between);
+  }
+});
+
+void test('sundown forces phase C on the next beat without doubling the tempo raise', () => {
+  const s = setup();
+  startRun(s);
+  s.run(5);
+  assert.equal(s.engine.phase, 0);
+  s.engine.setScene('sundown');
+  s.run(RUN_STEP * 4 + 0.13);
+  assert.equal(s.engine.phase, 2);
+  assert.equal(s.engine.mix, 'runC');
+  const steps: number[] = [];
+  s.run(40, () => steps.push(s.engine.stepDur));
+  assert.ok(Math.min(...steps) >= RUSH_STEP - 1e-9, 'never faster than phase C');
+  assert.ok(near(s.engine.stepDur, RUSH_STEP));
+  assert.equal(s.ctx.bufs.filter((b) => b.loop).length, 1, 'one riser');
+});
+
+void test('sundown after phase C changes nothing', () => {
+  const s = setup();
+  startRun(s);
+  s.run(36);
+  const c = s.engine.phaseTimes[2];
+  s.engine.setScene('sundown');
+  s.run(2);
+  assert.equal(s.engine.phaseTimes[2], c);
+  assert.ok(near(s.engine.stepDur, RUSH_STEP));
+});
+
+void test('intensity pushes the build one phase early, on a bar line', () => {
+  const s = setup();
+  startRun(s);
+  s.run(3);
+  s.engine.setIntensity(0.9);
+  s.run(RUN_STEP * STEPS_PER_BAR + 0.15);
+  assert.equal(s.engine.phase, 1);
+  s.run(12);
+  assert.equal(s.engine.phase, 2, 'phase C from 15 s');
+});
+
+void test('the result cuts the riser and rings the chord', () => {
+  const s = setup();
+  const t0 = startRun(s);
+  s.run(43);
+  s.engine.setScene('result');
+  s.run(0.3);
+  const r = s.ctx.bufs.find((b) => b.loop);
+  assert.ok(r);
+  assert.ok(r.stopAt < t0 + 43.5, 'riser cut');
+  assert.equal(s.engine.mix, 'result');
+  assert.equal(partGain(s.ctx, 'riser').targetAt(99), 0);
 });
 
 void test('off fades out and stops scheduling; the previous scene resumes', () => {
@@ -363,16 +541,14 @@ void test('a closed and recreated context gets a fresh graph', () => {
   assert.ok(ctx.sources.length > 0);
 });
 
-void test('voices stay few and finished notes are disconnected', () => {
-  const { ctx, engine, run } = setup();
-  engine.setScene('sundown');
-  engine.gesture();
+void test('the voice cap holds in phase C with the riser, and finished notes are disconnected', () => {
+  const s = setup();
+  const { ctx, engine, run } = s;
+  startRun(s);
   let peak = 0;
-  for (let i = 0; i < 400; i++) {
-    run(0.025);
-    peak = Math.max(peak, engine.voices());
-  }
-  assert.ok(peak <= 12, `peak voices ${peak}`);
+  run(RUN_SECONDS + 1, () => (peak = Math.max(peak, engine.voices())));
+  assert.ok(peak <= 20, `peak voices ${peak}`);
+  assert.equal(engine.stolen, 0, 'no voice cut early');
   const ended = ctx.sources.filter((s) => s.stopped || s.disconnected);
   assert.ok(ended.length >= ctx.sources.length - peak);
 });
@@ -381,7 +557,7 @@ void test('stopMusic leaves nothing scheduled or connected', () => {
   const { ctx, engine, run } = setup();
   engine.setScene('run');
   engine.gesture();
-  run(1.5);
+  run(41.5);
   engine.stop();
   assert.equal(engine.voices(), 0);
   assert.ok(ctx.sources.every((s) => s.disconnected));
@@ -390,4 +566,5 @@ void test('stopMusic leaves nothing scheduled or connected', () => {
   run(1);
   assert.equal(ctx.sources.length, n);
   assert.equal(engine.scene, 'off');
+  assert.equal(engine.phase, 0);
 });
