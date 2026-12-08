@@ -4,7 +4,12 @@ Paste each block into the matching Devpost field.
 
 ## Elevator pitch
 
-You do not drop the crates here, you are the target: crates chase Clover the rabbit, and you lure them into matches and hop away before they land. Beat today's holder of the Golden Carrot and your run becomes the next player's rival.
+You're not dropping the crates. You're the target.
+Beat the holder. Become the next rival.
+
+You do not drop the crates here, you are the target. Crates chase Clover the rabbit, and you lure them into matches and hop away before they land. Beat today's holder of the Golden Carrot and your run becomes the next player's rival.
+
+**Short version (if the field is length-limited):** You're the target. Lure falling crates into matches, hop away, and beat today's Reddit champion. Win the Golden Carrot and your run becomes the next player's rival.
 
 ## Tagline options (pick one, each under 60 characters)
 
@@ -37,7 +42,7 @@ Most falling-block games hand you the crate. I wanted to flip that: you are the 
 
 ## How we built it
 
-Devvit Web with a Hono server and Redis. 176 unit tests pass (`npm run test:unit`). The game view is Three.js; the 3D models, characters and textures are drawn in code, and music and sound effects are generated with Web Audio. The only bundled third-party asset is the Fredoka font (@fontsource/fredoka, SIL Open Font License 1.1). No AI-generated images are shipped. The engine in `src/shared/engine` is deterministic with integer scoring, so the same rules and seed give the same planter on every phone. The rabbit layer in `src/rabbit/run.ts` sits on top of it and handles homing, the lock and the hop.
+Devvit Web with a Hono server and Redis. 177 unit tests pass (`npm run test:unit`). Everyone gets the same daily puzzle: the engine in `src/shared/engine` is deterministic with integer scoring, so the same rules and seed give the same planter on every phone. Crates that chase you, warn and lock come from the rabbit layer in `src/rabbit/run.ts`, which handles homing, the lock and the hop. Two players finishing at once still get one consistent holder, because the takeover uses a Redis compare-and-swap. The view is Three.js; the 3D models, characters and textures are drawn in code, and music and sound effects come from Web Audio. The only bundled third-party asset is the Fredoka font (@fontsource/fredoka, SIL Open Font License 1.1). No AI-generated images are shipped.
 
 ## How it differs from our other entry
 

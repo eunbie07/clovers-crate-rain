@@ -7,10 +7,15 @@
 3. **09:10 (15분) 다른 사람 눈.** 두 번째 계정이나 로그아웃한 브라우저로 같은 게시물을 열어 한 판을 끝까지 하세요. 가능하면 지인에게 폰을 건네 보세요. 볼 것 세 가지: (a) 시키지 않아도 다시 하는가, (b) "팝이 충분하다"고 말하는가, (c) 어디서 막히는가.
    테스트가 끝나면 `docs/DEVPOST.md`의 `TBD (owner)` 줄을 실제 결과로 채우세요(몇 명이 했는지, 시키지 않아도 다시 했는지, 한마디 인용 하나). 지인이 r/crate_rain_dev에서 실제로 플레이하면 리더보드도 정직하게 채워져요(가짜 계정은 절대 쓰지 마세요).
 4. **09:25 (25분) 영상.** `docs/VIDEO.md` 순서대로 녹화하세요(60초 미만, 마이크 끄기). 실제로 이긴 판을 녹화할 수 있으면 하세요. 승리를 만들어 내거나 편집하지 마세요. 졌으면 진 결과 카드로 괜찮습니다.
-5. **09:50 (15분) YouTube.** 채널 "Pocket Dev Lab", 공개 범위 "일부 공개(Unlisted)", 제목과 설명은 `docs/VIDEO.md`. 설명의 링크 자리에 Day 게시물 주소를 넣고 URL을 복사하세요.
-6. **10:05 (10분) 스크린샷.** 승인된 파일(`docs/shots-garden/`): `gallery-1-start-390x844.png`, `gallery-2-cue-390x844.png`, `gallery-3-chain-390x844.png`, `gallery-4-sundown-390x844.png`, `gallery-5-result-390x844.png`, `feed-400x320.png`. 폰에서 새로 찍은 스크린샷이 있으면 그쪽이 더 좋습니다.
+5. **09:50 (15분) YouTube.** 채널 "Pocket Dev Lab", 제목과 설명은 `docs/VIDEO.md`. 설명의 링크 자리에 Day 게시물 주소를 넣고 URL을 복사하세요.
+   공개 범위: 대회 규칙이 공개로 볼 수 있는 영상을 요구해서 "공개(Public)"가 가장 안전한 해석이에요. "일부 공개(Unlisted)"는 주인이 판단할 수 있는 선택입니다. 어느 쪽이든 복사한 링크를 로그아웃한 창이나 시크릿 창에서 열어 재생되는지 확인하세요.
+6. **10:05 (10분) 스크린샷.** 승인된 파일(`docs/shots-garden/`): `gallery-1-start-390x844.png`, `gallery-2-cue-390x844.png`, `gallery-3-chain-390x844.png`, `gallery-4-sundown-390x844.png`, `gallery-5-result-390x844.png`, `feed-400x320.png`. 폰에서 새로 찍은 실제 스크린샷이 있으면 그쪽이 더 좋습니다.
+   Devpost 이미지 권장 순서: feed 카드(`feed-400x320.png`), `gallery-4-sundown`, `gallery-5-result`, `gallery-1-start`, `gallery-2-cue` / `gallery-3-chain`, 마지막으로 Reddit 댓글 스레드의 실제 스크린샷(있다면).
+   주의: 갤러리와 feed 이미지는 하네스의 스텁 이름과 점수(u/sproutqueen, 1,130, 12 runs)를 씁니다. 기능을 보여 주는 이미지일 뿐 실제 사용자 활동이 아니에요. 실제 플레이어의 증거로 내세우지 마세요.
 7. **10:15 (20분) Devpost.** `docs/DEVPOST.md`를 필드별로 붙여 넣고 TBD 두 곳을 채우세요: 데모 게시물(Day 게시물 주소), 영상(YouTube URL). 끝나면 "TBD"를 검색해 남은 게 없는지 보세요.
 8. **10:35 (10분) 두 작품 모두 제출.** 이 작품과 2D "Throne of Chains"(r/throne_of_chains_dev) **둘 다** 제출하세요. 10:45까지 끝내고 마감 11:00 전에 15분 여유를 두세요.
+
+전날의 day-close 댓글은 11:05 KST에 예약되어 있어 마감 뒤에 올라옵니다. 마감 전에 안 보여도 버그가 아니에요.
 
 시간이 모자라면 영상보다 제출이 먼저입니다. 3~5번을 줄이더라도 11:00 전에 제출하세요.
 
