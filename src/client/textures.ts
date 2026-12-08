@@ -27,6 +27,9 @@ export const SPARK_KEY = 'spark';
 export const SHARD_KEY = 'shard';
 export const DANGER_KEY = 'danger-glow';
 export const CRACK_KEY = 'crack';
+/** Rock-breaking juice (baked once): a chunky boulder chip and a soft dust cloud. */
+export const CHIP_KEY = 'rock-chip';
+export const DUST_KEY = 'rock-dust';
 /** Rival siege camp: trebuchet frame, its throwing arm (rotates on the pivot) and the tent with banner. */
 export const ENGINE_KEY = 'engine';
 export const ARM_KEY = 'engine-arm';
@@ -478,6 +481,33 @@ export const createTextures = (scene: Phaser.Scene): void => {
     g.strokeStyle = '#2f2b27';
     g.lineWidth = 2;
     g.stroke();
+  });
+  // A boulder chip: dark outline, stone face, one lit facet (reads as broken rock, not a spark).
+  canvasTexture(scene, CHIP_KEY, 22, 22, (g) => {
+    g.lineJoin = 'round';
+    poly(g, [3, 9, 9, 3, 18, 5, 20, 14, 13, 20, 4, 17]);
+    g.fillStyle = '#8c857c';
+    g.fill();
+    g.strokeStyle = '#2f2b27';
+    g.lineWidth = 2.5;
+    g.stroke();
+    poly(g, [6, 9, 10, 5, 16, 7, 11, 11]);
+    g.fillStyle = '#c2bbb0';
+    g.fill();
+  });
+  // Dust cloud: three soft warm-grey lobes, drawn once and only scaled / faded at runtime.
+  canvasTexture(scene, DUST_KEY, 64, 64, (g) => {
+    const lobe = (x: number, y: number, r: number, a: number): void => {
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, `rgba(178,160,132,${a})`);
+      grad.addColorStop(0.55, `rgba(150,133,108,${a * 0.65})`);
+      grad.addColorStop(1, 'rgba(150,133,108,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 64, 64);
+    };
+    lobe(24, 36, 20, 0.85);
+    lobe(40, 34, 22, 0.8);
+    lobe(32, 24, 18, 0.7);
   });
   // Red heat rising from the top of an endangered column (fades downwards).
   canvasTexture(scene, DANGER_KEY, 32, 128, (g) => {
