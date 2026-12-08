@@ -154,6 +154,8 @@ const showCell = (id: string, on: boolean): void => {
 const sameName = (a: string, b: string): boolean => a.replace(/^u\//, '') === b.replace(/^u\//, '');
 
 const num = (n: number): string => n.toLocaleString('en-US');
+/** A long username shortened for the result title ("u/<name> held on" stays on the card). */
+const titleName = (n: string): string => (n.length > 15 ? `${n.slice(0, 14)}…` : n);
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
 
 /**
@@ -197,7 +199,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     ? 'Planter overflowed'
     : r.win
       ? 'You took the Golden Carrot!'
-      : `${r.ghostName} held on`;
+      : `${titleName(r.ghostName)} held on`;
   setText('result-sub', null);
   setText('result-margin', marginLine(r));
   target = r.win ? null : r.ghostScore;
@@ -254,7 +256,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
     setText('result-margin', 'Everyone now races your run.');
   } else if (s.result === 'defended') {
     // A knock-out keeps its own title: the server only says the throne held, not how the run ended.
-    if (!shown?.r.ko) el('result-title').textContent = `${holder} held on`;
+    if (!shown?.r.ko) el('result-title').textContent = `${titleName(holder)} held on`;
     if (s.beatOpponent)
       setText('result-margin', `Won, but ${holder} got ${num(s.throneScore)} first.`);
   }
