@@ -809,6 +809,8 @@ const boot = async (): Promise<void> => {
   const debug = debugFlag(window.location.search);
   /** Debug only: `?debug=1&fail3d=webgl|import|context` forces a 3D failure path. */
   const forcedFail = debug ? new URLSearchParams(window.location.search).get('fail3d') : null;
+  /** How long the 3D chunk may take to load before the 2D view takes over (debug: `?debug=1&import3dms=`). */
+  const importMs = (debug && Number(new URLSearchParams(window.location.search).get('import3dms'))) || 10_000;
 
   const host: PlayHost = {
     onReady: () => {
@@ -851,7 +853,17 @@ const boot = async (): Promise<void> => {
     let factory: PlayViewFactory;
     try {
       if (forcedFail === 'import') throw new Error('forced import failure (debug)');
-      factory = (await import('./three/view3d.ts')).createView3D;
+      // A stalled chunk request must not leave the start button disabled: give up after a while.
+      // The race settles once, so an import that arrives later never replaces the 2D view.
+      let timer = 0;
+      const stalled = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error(`3D chunk still loading after ${importMs} ms`)), importMs);
+      });
+      try {
+        factory = (await Promise.race([import('./three/view3d.ts'), stalled])).createView3D;
+      } finally {
+        window.clearTimeout(timer);
+      }
     } catch (err) {
       console.warn('3D view failed to load:', err);
       fallBack('import-failed', null);
