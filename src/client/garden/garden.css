@@ -76,6 +76,9 @@
   text-align: right;
 }
 .game-garden .lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 13px;
   font-weight: 600;
   text-transform: uppercase;
@@ -349,6 +352,28 @@
   pointer-events: none;
   /* The pop-in scales about the tag's own centre (placeFoxTag leaves room for the overshoot). */
   transform-origin: 50% 50%;
+}
+/* Tail from the tag down to Bramble's head (--tail: px from the tag's left, set by placeFoxTag);
+   docked, the tag sits right of his head and the tail points left at him. */
+.game-garden .fox-tag::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--tail, 50%) - 7px);
+  bottom: -11px;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 9px solid var(--g-ink);
+}
+.game-garden .fox-tag.docked::after {
+  left: -11px;
+  top: calc(50% - 7px);
+  bottom: auto;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-right: 9px solid var(--g-ink);
+  border-left: 0;
 }
 .game-garden .fox-tag b {
   font: 700 19px var(--g-font);
@@ -841,6 +866,10 @@
 /* Very narrow views (about 315 to 360 px): smaller stat labels so Best, Combo and Bonks stay apart;
    under 330 px Best (also on the result card) is dropped. */
 @container (max-width: 360px) {
+  /* A long rival name is cut with an ellipsis here, never pushing the score out of the bar. */
+  .game-garden .scores {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  }
   .game-garden #bottom {
     gap: 6px;
     padding: 6px 8px;

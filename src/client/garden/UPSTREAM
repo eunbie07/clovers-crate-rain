@@ -85,4 +85,9 @@ Local edits inside copied files (beyond the import rewrite):
   hud.ts       setMuted: the button reads "Sound on" / "Sound off" with aria-pressed (was "Sound" / "Muted").
   markup.ts    #mute starts as "Sound on", aria-pressed="true" (no aria-label: the text says it).
   garden.css   .icon-btn white-space: nowrap.
+  hud.ts       placeFoxTag(x, y, minY, docked): the tag sits right-aligned under the rival's score (never
+               the left half), tail at Bramble's head; docked, just right of his head. The spot search
+               (and its arrays) is gone.
+  garden.css   .fox-tag::after tail (.docked: points left); .lbl ellipsis; under 360 px the score
+               columns are minmax(0, 1fr) so a long rival name cannot push the score out.
 New files (not upstream): day.ts, host.css, UPSTREAM.

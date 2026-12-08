@@ -32,8 +32,6 @@ export type CalloutKind = '' | 'small' | 'rival' | 'good';
 /** Message priority: one message on screen at a time, a higher (or equal) one replaces it. */
 export const PRIO = { info: 1, chain: 2, danger: 3, bonk: 4 } as const;
 
-/** Fox tag candidate spots (see placeFoxTag). */
-const TAG_SPOTS = 5;
 /** Half the pop-in overshoot (g-tag-in peaks at scale 1.15 about the tag's centre). */
 const TAG_OVERSHOOT = 0.075;
 
@@ -61,8 +59,6 @@ export class Hud {
   private viewH = -1;
   /** Top of the bottom bar (CSS px from the view's top), measured with viewW. */
   private barTop = -1;
-  /** Candidate spot the fox tag used last frame (kept while it stays clear, so it does not hop). */
-  private tagSpot = -1;
   /** Screen px per world unit near the fox (from the badge's projected size; a guess until seen). */
   private unitPx = 40;
   /** A wind-up tag (not a score gain) is on screen: the matching chip under the clock hides. */
@@ -79,14 +75,12 @@ export class Hud {
   private foxTagMain: string | null = null;
   private foxTagSub = '';
   private foxTagGain = false;
-  /** Fox tag candidate spots (top-left, CSS px), reused every frame. */
-  private readonly spotL = new Float64Array(TAG_SPOTS);
-  private readonly spotT = new Float64Array(TAG_SPOTS);
-  /** This frame's fox tag geometry for tagCost() (reused, no per-frame objects). */
-  private readonly tagBox = { w: 0, h: 0, minL: 0, maxR: 0, minT: 0, maxB: 0, fl: 0, ft: 0, fr: 0, fb: 0, badge: false, bl: 0, bt: 0, br: 0, bb: 0 };
   /** Last written fox tag position (rounded CSS px). */
   private tagX = NaN;
   private tagY = NaN;
+  private tagTail = NaN;
+  /** Right edge of the rival's score (CSS px from the view's left), measured with viewW. */
+  private rivalR = -1;
   private combo = $('combo');
   private smashed = $('smashed');
   private mute = $<HTMLButtonElement>('mute');
@@ -328,12 +322,12 @@ export class Hud {
   }
 
   /**
-   * Places Bramble's tag near his head (top centre at (x, y - 18) CSS px): the first of these spots
-   * that keeps it off his head, the crate's badge (cueScreen, one frame old), the top HUD (above
-   * `minY`), the bottom bar and the screen edges: right of him, left of him, under the top HUD on
-   * the far side, under him. The last spot is kept while it stays clear.
+   * Places Bramble's tag on the rival's side, so his gains never read as Clover's: right-aligned under
+   * the rival's score (top `minY`, CSS px), its tail pointing down at Bramble's head (x). Docked (wide
+   * screens, the scores sit in the left panel): just right of his head (x, y - 18). Kept 8 px plus
+   * the pop-in overshoot inside the view and never on the left half. Writes only on change.
    */
-  placeFoxTag(x: number, y: number, minY: number): void {
+  placeFoxTag(x: number, y: number, minY: number, docked: boolean): void {
     const el = this.foxTag;
     if (el.hidden) return;
     if (this.viewW < 0) {
@@ -342,10 +336,10 @@ export class Hud {
       const r = scope.getBoundingClientRect();
       this.barTop = this.bottom.getBoundingClientRect().top - r.top;
       if (!(this.barTop > 0)) this.barTop = this.viewH;
+      this.rivalR = this.rival.getBoundingClientRect().right - r.left;
       this.tagW = -1;
     }
     const vw = this.viewW;
-    const vh = this.viewH;
     // On a narrow screen: one line.
     const compact = vw < 560;
     if (el.classList.contains('compact') !== compact) {
@@ -361,86 +355,34 @@ export class Hud {
     // Edge margins: 8 px plus the pop-in overshoot (scale 1.15 about the tag's centre).
     const mx = 8 + Math.ceil(w * TAG_OVERSHOOT);
     const my = 8 + Math.ceil(h * TAG_OVERSHOOT);
-    // The badge on screen (CSS px), padded.
+    // Screen px per world unit near the fox (from the badge's projected size; a guess until seen).
     const cs = cueScreen;
     const brx = (cs.rx / 2) * vw;
-    const bry = (cs.ry / 2) * vh;
-    // The badge is about 1.8 world units across (a bit more in the lock snap).
     if (cs.visible && brx > 2) this.unitPx += (brx / 0.9 - this.unitPx) * 0.5;
-    const u = this.unitPx;
-    const pad = 6;
-    const bx = ((cs.x + 1) / 2) * vw;
-    const by = ((1 - cs.y) / 2) * vh;
-    const b = this.tagBox;
-    b.badge = cs.visible;
-    b.bl = bx - brx - pad;
-    b.bt = by - bry - pad;
-    b.br = bx + brx + pad;
-    b.bb = by + bry + pad;
-    // Bramble: head top at (x, y - 18); ears above, body and perch below, tail to his right.
-    const hx = x;
     const hy = y - 18;
-    b.fl = hx - 0.7 * u;
-    b.fr = hx + 0.8 * u;
-    b.ft = hy - 0.3 * u;
-    b.fb = hy + 1.7 * u;
-    b.w = w;
-    b.h = h;
-    b.minL = mx;
-    b.maxR = vw - mx;
-    b.minT = Math.max(minY, my);
-    b.maxB = Math.min(this.barTop - 4, vh - my);
-    const midY = Math.max(b.minT, hy + 0.5 * u - h / 2);
-    // Candidates: right of him, left of him, under the top HUD on the far side, under him, the near side.
-    const L = this.spotL;
-    const T = this.spotT;
-    L[0] = b.fr + pad;
-    T[0] = midY;
-    L[1] = b.fl - pad - w;
-    T[1] = midY;
-    L[2] = hx > vw / 2 ? mx : vw - mx - w;
-    T[2] = b.minT;
-    L[3] = hx - w / 2;
-    T[3] = b.fb + pad;
-    L[4] = hx > vw / 2 ? vw - mx - w : mx;
-    T[4] = b.minT;
-    let pick = this.tagSpot >= 0 && this.tagSpot < TAG_SPOTS && this.tagCost(L[this.tagSpot]!, T[this.tagSpot]!) === 0 ? this.tagSpot : -1;
-    if (pick < 0) {
-      let best = Infinity;
-      for (let i = 0; i < TAG_SPOTS; i++) {
-        const c = this.tagCost(L[i]!, T[i]!);
-        if (c < best) {
-          best = c;
-          pick = i;
-        }
-        if (c === 0) break;
-      }
+    let l: number;
+    let t: number;
+    if (docked) {
+      l = x + 0.8 * this.unitPx + 6;
+      t = hy + 0.5 * this.unitPx - h / 2;
+    } else {
+      l = (this.rivalR > 0 ? this.rivalR : vw - mx) - w;
+      t = minY;
     }
-    this.tagSpot = pick;
-    // Always inside the view (margins above), whichever spot won.
-    const left = Math.round(Math.min(Math.max(b.minL, L[pick]!), Math.max(b.minL, vw - mx - w)));
-    const top = Math.round(Math.min(Math.max(b.minT, T[pick]!), Math.max(b.minT, b.maxB - h)));
+    const left = Math.round(Math.max(vw / 2, mx, Math.min(l, vw - mx - w)));
+    const top = Math.round(Math.max(minY, my, Math.min(t, this.barTop - 4 - h)));
+    // The tail sits over Bramble's head where it can (CSS px from the tag's left).
+    const tail = Math.round(Math.max(14, Math.min(w - 14, x - left)));
     if (left !== this.tagX || top !== this.tagY) {
       this.tagX = left;
       this.tagY = top;
       el.style.translate = `${left}px ${top}px`;
     }
-  }
-
-  /** How bad a tag spot is (top-left l, t; this.tagBox holds this frame's geometry): 0 when clear. */
-  private tagCost(l: number, t: number): number {
-    const b = this.tagBox;
-    const r = l + b.w;
-    const bot = t + b.h;
-    let c = 0;
-    if (l < b.minL || r > b.maxR || t < b.minT - 1 || bot > b.maxB) c += 1e6;
-    c += Hud.overlap(l, t, r, bot, b.fl, b.ft, b.fr, b.fb) * 4;
-    if (b.badge) c += Hud.overlap(l, t, r, bot, b.bl, b.bt, b.br, b.bb) * 8;
-    return c;
-  }
-
-  private static overlap(l: number, t: number, r: number, b: number, L: number, T: number, R: number, B: number): number {
-    return Math.max(0, Math.min(r, R) - Math.max(l, L)) * Math.max(0, Math.min(b, B) - Math.max(t, T));
+    if (tail !== this.tagTail) {
+      this.tagTail = tail;
+      el.style.setProperty('--tail', `${tail}px`);
+    }
+    el.classList.toggle('docked', docked);
   }
 
   clearCallouts(): void {
@@ -454,7 +396,6 @@ export class Hud {
   /** Forgets every cached size (call after the view is resized). */
   remeasure(): void {
     this.calloutH = this.bubbleW = this.tagW = this.viewW = -1;
-    this.tagSpot = -1;
   }
 
   /** Puts the callout column at (centre x, top y) with a width, in CSS px. Writes only on change. */

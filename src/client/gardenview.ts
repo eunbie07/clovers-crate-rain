@@ -467,9 +467,9 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       placeCallouts();
       rabbit.headTop(arcProbe).project(world.camera);
       hud.placeBubble(((arcProbe.x + 1) / 2) * w, ((1 - arcProbe.y) / 2) * h);
-      // Bramble's tag beside him, under the top HUD (upstream main.ts).
+      // Bramble's tag on the rival's side: under the rival's score, its tail at his head (upstream main.ts placed it beside him).
       siege.headTop(arcProbe).project(world.camera);
-      hud.placeFoxTag(((arcProbe.x + 1) / 2) * w, ((1 - arcProbe.y) / 2) * h + 18, world.rig.layout === 'docked' ? 8 : ins.top + 4);
+      hud.placeFoxTag(((arcProbe.x + 1) / 2) * w, ((1 - arcProbe.y) / 2) * h + 18, world.rig.layout === 'docked' ? 8 : ins.top + 4, world.rig.layout === 'docked');
       if (duel.run) {
         const col = String(rabbitCol(duel.run));
         if (root.dataset.col !== col) root.dataset.col = col;
