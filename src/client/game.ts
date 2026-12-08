@@ -17,6 +17,7 @@ import {
   type Today,
 } from './data';
 import { unlockAudio } from './audio';
+import { setMusicScene, stopMusic, type MusicScene } from './music';
 import type { RunOpponent, RunResult } from './run.ts';
 import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview.ts';
 import {
@@ -27,7 +28,7 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { dayNumber, formatCountdown, msUntilNextUtcDay, siegeNumberLine, startTagline, streakTitle } from '../shared/social';
+import { dayNumber, formatCountdown, msUntilNextUtcDay, siegeNumberLine, streakTitle } from '../shared/social';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
@@ -266,6 +267,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   target = r.win ? null : r.ghostScore;
   el('r-score').textContent = r.score.toLocaleString('en-US');
   el('r-ghost-name').textContent = `Your rival: ${r.ghostName}`;
+  el('r-ghost-name').title = r.ghostName;
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
   el('r-blocked').textContent = String(r.stonesBlocked);
@@ -325,12 +327,15 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
     // The throne holder's run is the ghost every later siege today races (run/start).
     setText('result-sub', "You're the one to beat now. Everyone who hops today races your exact moves.");
   } else if (s.result === 'defended') {
-    el('result-title').textContent = 'The Top Hopper held on';
+    // A knock-out keeps its own title: the server only says the throne held, not how the run ended.
+    if (!shown?.r.ko) el('result-title').textContent = 'The Top Hopper held on';
     if (s.beatOpponent)
       setText('result-sub', `You won your duel, but ${holder} took the Golden Carrot first with ${s.throneScore.toLocaleString('en-US')}.`);
   }
-  el('r-rank').textContent = s.rank === null ? '' : `#${s.rank}`;
-  showCell('r-rank-cell', s.rank !== null);
+  // Rank only from the server's reply, and only a real place (an older or partial reply omits it).
+  const rank = typeof s.rank === 'number' && Number.isSafeInteger(s.rank) && s.rank > 0 ? s.rank : null;
+  el('r-rank').textContent = rank === null ? '' : `#${rank}`;
+  showCell('r-rank-cell', rank !== null);
   showStreak(s.streak, s.bestStreak);
   // Optional field (older servers omit it): only a real positive count gets a line.
   const n = s.siegeNumber;
@@ -340,7 +345,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
       score: s.yourScore,
       ko: shown.r.ko,
       houseScore: s.result === 'took_throne' ? null : shown.houseScore,
-      rank: s.rank,
+      rank,
       players: s.playersToday ?? null,
       champ: s.result === 'took_throne' ? null : { name: holder, score: s.throneScore },
     };
@@ -369,17 +374,17 @@ const showAvatar = (img: HTMLImageElement, wrap: HTMLElement, url: string | null
 };
 
 const showStartInfo = (today: Today): void => {
-  el('start-sub').textContent = startTagline(today.ghostUser);
+  // "Beat Bramble the fox's 850 in 45 seconds": the holder of the Golden Carrot (or the fox).
   el('s-champ').textContent = today.ghostName;
+  el('s-champ-score').textContent = num(today.ghost.final.score);
   const avatar = el('s-champ-avatar');
-  if (avatar instanceof HTMLImageElement) showAvatar(avatar, el('s-champ-avatar-cell'), today.ghostAvatar);
+  if (avatar instanceof HTMLImageElement) showAvatar(avatar, avatar, today.ghostAvatar);
   setText('start-from', null);
-  el('s-champ-score').textContent = pts(today.ghost.final.score);
   el('s-total').textContent = today.total.toLocaleString('en-US');
   showCell('s-total-cell', today.online);
   el('s-streak').textContent = streakText(today.streak);
   showCell('s-streak-cell', today.online && today.streak > 0);
-  el('s-best').textContent = today.bestStreak > today.streak ? `best ${today.bestStreak}` : '';
+  el('s-best').textContent = today.bestStreak > today.streak ? ` (best ${today.bestStreak})` : '';
   el('start-goal').textContent = `Today's goal: ${dailyGoal(today.day).text}`;
   setText(
     'start-yesterday',
@@ -388,6 +393,22 @@ const showStartInfo = (today: Today): void => {
       : null
   );
   el('credit').textContent = `by u/${CREATOR} · launched Dec 8, 2026`;
+};
+
+/**
+ * The start sheet's collapsed rows: pill buttons that each open one pane above the sheet's head
+ * (one at a time; all closed by default). The sheet is anchored to the bottom, so a pane grows it
+ * upward and scrolls inside it.
+ */
+const pills = (): HTMLButtonElement[] => [...document.querySelectorAll<HTMLButtonElement>('#start .pill')];
+const openPane = (paneId: string | null): void => {
+  for (const pill of pills()) {
+    const id = pill.getAttribute('aria-controls');
+    const on = id !== null && id === paneId;
+    pill.setAttribute('aria-expanded', String(on));
+    if (id) el(id).classList.toggle('hidden', !on);
+  }
+  el('start').classList.toggle('pane-open', paneId !== null);
 };
 
 /** Load the bundled faces before Phaser draws its first text; on timeout continue with the fallback. */
@@ -448,6 +469,17 @@ const boot = async (): Promise<void> => {
   let startNonce: string | null = null;
   /** Ranked play needs the server and a logged-in Reddit user; otherwise runs are unranked practice. */
   const ranked = (): boolean => today.online && today.username !== null;
+
+  /**
+   * Background music follows the cards: menu under the start sheet (and its attract loop), run,
+   * sundown, result. The pause card silences it ('off') and resume brings back the scene it had.
+   * It only starts on a user gesture and shares the Sound button's mute (music.ts / audio.ts).
+   */
+  let musicScene: MusicScene = 'menu';
+  const music = (scene: MusicScene): void => {
+    musicScene = scene;
+    setMusicScene(scene);
+  };
 
   const updateStart = (): void => {
     startBtn.disabled = !ready || (ranked() && playsLeft <= 0);
@@ -565,6 +597,8 @@ const boot = async (): Promise<void> => {
       // Offline, or logged out: unranked practice on the loaded board and ghost.
       el(overlay).classList.add('hidden');
       view?.startRun();
+      syncAttract();
+      if (view) music('run');
       return;
     }
     busy = true;
@@ -612,9 +646,12 @@ const boot = async (): Promise<void> => {
     }
     el(overlay).classList.add('hidden');
     view.startRun(opp);
+    syncAttract();
+    music('run');
   };
 
   const onRunEnd = async (result: RunResult): Promise<void> => {
+    music('result');
     showLocalResult(result, todayHouse, dailyGoal(today.day));
     shareBtn.disabled = false;
     shareBtn.textContent = 'Share to Garden Gossip';
@@ -689,6 +726,7 @@ const boot = async (): Promise<void> => {
     window.clearInterval(countTimer);
     countTimer = undefined;
     pauseState = 'paused';
+    setMusicScene('off');
     pauseEl.classList.remove('counting', 'hidden');
     if (!document.hidden) resumeBtn.focus();
   };
@@ -713,6 +751,7 @@ const boot = async (): Promise<void> => {
       pauseEl.classList.add('hidden');
       pauseEl.classList.remove('counting');
       view?.resumeRun();
+      setMusicScene(musicScene);
     }, 700);
   };
 
@@ -721,8 +760,9 @@ const boot = async (): Promise<void> => {
   /** Fills the start card from `today` (first load, and again after a successful reconnect). */
   const applyToday = (): void => {
     const info = TWIST_INFO[today.twistId];
-    el('twist-name').textContent = info.name;
+    el('twist-name').textContent = `${info.name}:`;
     el('twist-blurb').textContent = info.blurb;
+    el('twist-chip').textContent = info.name;
     el('start-day').textContent = `Day ${today.dayNumber}`;
     // r3 rules: deeper chain steps smash more boulders, and the last seconds score extra.
     for (const li of document.querySelectorAll('.smash-rule'))
@@ -739,17 +779,19 @@ const boot = async (): Promise<void> => {
     playsLeft = today.playsLeft;
     subscribed = today.subscribed;
     el('practice').classList.toggle('hidden', today.online);
-    el('practice-note').classList.toggle('hidden', today.online);
     el('unranked').classList.toggle('hidden', !today.online || today.username !== null);
     el('app').classList.toggle('offline', !today.online);
     // Desktop side column: offline there is no log, so collapse the empty panel.
     if (!today.online) renderBoard('side-board', 'side', { type: 'log', day: '', log: [], leaderboard: [], hall: [] });
     setText('start-msg', ranked() && playsLeft <= 0 ? NO_PLAYS_MSG : null);
+    openPane(null);
+    if (!today.online) el('start-log').classList.add('hidden');
     if (today.online) {
-      const startLog = el('start-log');
-      if (startLog instanceof HTMLDetailsElement) startLog.open = playsLeft <= 0;
       const champ = today.ghostName;
       void showBoard('start-board', 'start-log').then((log) => {
+        // Out of runs: the sheet has nothing to start, so the day's Carrot Log opens instead.
+        if (ranked() && playsLeft <= 0 && !el('start-log').classList.contains('hidden') && !el('start').classList.contains('hidden'))
+          openPane('pane-log');
         // Who the champion took the throne from (newest log entry, when it is theirs).
         const last = log?.log[0];
         if (today.ghostName === champ && last && displayName(last.user) === champ)
@@ -778,6 +820,7 @@ const boot = async (): Promise<void> => {
     ready = false;
     applyToday();
     view?.restart(today);
+    syncAttract();
   };
 
   /**
@@ -798,6 +841,7 @@ const boot = async (): Promise<void> => {
     applyToday();
     setText('start-msg', NEW_DAY_MSG);
     view?.restart(today);
+    syncAttract();
   };
 
   /** How long the garden chunk may take to load before the WebGL card shows. */
@@ -809,6 +853,7 @@ const boot = async (): Promise<void> => {
       updateStart();
     },
     onRunEnd: (result) => void onRunEnd(result),
+    onSundown: () => music('sundown'),
     onBlur: () => pause(),
     onFail: (reason, run) => failView(reason, run),
   };
@@ -825,6 +870,9 @@ const boot = async (): Promise<void> => {
   const failView = (reason: FailReason, run: RunOpponent | null, spentPlay = false): void => {
     if (!spentPlay) console.warn(`Garden view unavailable (${reason}).`);
     lastFail = reason;
+    stopMusic();
+    // The start sheet's music comes back with the next working view.
+    sheetUp = false;
     const old = view;
     view = null;
     try {
@@ -885,6 +933,31 @@ const boot = async (): Promise<void> => {
     retry.focus();
   };
 
+  // ---------------------------------------------------------------- start sheet + attract loop
+
+  const startEl = el('start');
+  const startCard = el('start-card');
+  /**
+   * Start sheet up: the garden plays its attract loop behind it and frames the planter above the
+   * sheet (bottom sheet) or beside it (wide panel, CSS --reserve: 0). The reserve is measured with
+   * every pane closed, so opening "How to play" does not move the camera.
+   */
+  let sheetReserve = 0;
+  let sheetUp = false;
+  const syncAttract = (): void => {
+    const up = !startEl.classList.contains('hidden') && webglCard === null;
+    if (up && !sheetUp) music('menu');
+    sheetUp = up;
+    if (up && !startEl.classList.contains('pane-open')) {
+      const bottomSheet = getComputedStyle(startEl).getPropertyValue('--reserve').trim() !== '0';
+      // Layout offsets, not client rects: the sheet's slide-in transform must not shrink the reserve.
+      sheetReserve = bottomSheet ? Math.max(0, startEl.clientHeight - startCard.offsetTop + 6) : 0;
+    }
+    view?.setAttract?.(up, up ? sheetReserve : 0);
+  };
+  const sheetRo = typeof ResizeObserver === 'function' ? new ResizeObserver(() => syncAttract()) : null;
+  sheetRo?.observe(startCard);
+
   const loadView = async (): Promise<void> => {
     if (!hasWebGL()) {
       failView('no-webgl', null);
@@ -911,6 +984,7 @@ const boot = async (): Promise<void> => {
     try {
       view = factory(container, today, host);
       el('app').dataset.view = 'garden';
+      syncAttract();
     } catch (err) {
       console.warn('Garden view could not start:', err);
       failView('context-failed', null);
@@ -925,6 +999,11 @@ const boot = async (): Promise<void> => {
     if (document.hidden) pause();
   });
   startBtn.addEventListener('click', () => void run('start'));
+  for (const pill of pills())
+    pill.addEventListener('click', () => {
+      const id = pill.getAttribute('aria-controls');
+      openPane(pill.getAttribute('aria-expanded') === 'true' ? null : id);
+    });
   againBtn.addEventListener('click', () => void run('result'));
   shareBtn.addEventListener('click', (e) => void onShare(e));
   joinBtn.addEventListener('click', () => void onJoin());
@@ -961,7 +1040,10 @@ const boot = async (): Promise<void> => {
   let resizeTimer: number | undefined;
   window.addEventListener('resize', () => {
     window.clearTimeout(resizeTimer);
-    resizeTimer = window.setTimeout(() => view?.relayout(), 200);
+    resizeTimer = window.setTimeout(() => {
+      view?.relayout();
+      syncAttract();
+    }, 200);
   });
 };
 

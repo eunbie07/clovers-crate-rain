@@ -16,6 +16,8 @@ export type PlayHost = {
   onReady: () => void;
   /** The run finished (time or KO): timeline and stats for the result card / submit. */
   onRunEnd: (result: RunResult) => void;
+  /** Sundown began in a live run (the last seconds on r3 days; once per run, optional). */
+  onSundown?: () => void;
   /** The window lost focus (auto-pause, like Phaser's BLUR). */
   onBlur: () => void;
   /**
@@ -42,6 +44,11 @@ export type PlayView = {
   pauseRun: () => boolean;
   /** Restarts the clock where it stopped. */
   resumeRun: () => void;
+  /**
+   * Start sheet up (on) or down: an idle attract loop plays behind it (no run, no server, no sound)
+   * and the scene is framed above the bottom `reserveBottom` px the sheet covers. Ignored mid-run.
+   */
+  setAttract?: (on: boolean, reserveBottom: number) => void;
   /** The container changed size (resize / rotation / expanded mode). */
   relayout: () => void;
   /** New day or reconnect from the idle start card: rebuild for `today`, then host.onReady again. */

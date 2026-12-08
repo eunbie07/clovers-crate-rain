@@ -55,66 +55,49 @@
     <div id="app">
       <div id="game-container"></div>
 
-      <section id="start" class="overlay">
-        <div class="card">
-          <div class="crest-row" aria-hidden="true">
-            <svg class="crest"><use href="#tile-blue" /></svg>
-            <svg class="crest"><use href="#tile-red" /></svg>
-            <svg class="crest"><use href="#tile-gold" /></svg>
-            <svg class="crest"><use href="#tile-green" /></svg>
+      <section id="start" class="overlay sheet" aria-labelledby="start-title">
+        <div class="card sheet-card" id="start-card">
+          <div class="sheet-panes">
+            <div class="pane hidden" id="pane-howto" role="region" aria-label="How to play">
+              <ul class="howto">
+                <li>Tap a column to hop. You have 45 seconds.</li>
+                <li>The next crate follows you, locks onto your column and drops: hop away.</li>
+                <li>Match 3 touching crates to pop them. Falls can chain.</li>
+                <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
+                <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
+              </ul>
+              <p class="pane-note">Same garden for everyone. You race their real hops.</p>
+              <p class="pane-note">Bugs? Post them in Garden Gossip.</p>
+            </div>
+            <div class="pane hidden" id="pane-today" role="region" aria-label="Today">
+              <p class="pane-twist"><strong id="twist-name">Sunny Day</strong> <span id="twist-blurb"></span></p>
+              <p class="goal" id="start-goal"></p>
+              <p class="pane-note hidden" id="start-from"></p>
+              <p class="pane-note hidden" id="start-yesterday"></p>
+            </div>
+            <div class="pane hidden" id="pane-log" role="region" aria-label="Carrot Log">
+              <div id="start-board" class="board"></div>
+            </div>
           </div>
-          <h1>Clover's Crate Rain</h1>
-          <p class="sub" id="start-sub">Someone holds the Golden Carrot. Their chains fall on you as acorns. 45 seconds to beat that score.</p>
-          <p class="fair">Same garden for everyone. You race their real hops.</p>
-          <div class="twist">
-            <strong><span id="start-day">Today</span>: <span id="twist-name">Sunny Day</span></strong>
-            <span class="blurb" id="twist-blurb"></span>
+          <div class="sheet-head">
+            <p class="day-chip"><span><span id="start-day">Today</span>: <span id="twist-chip">Sunny Day</span></span></p>
+            <h1 id="start-title">Clover's Crate Rain</h1>
+            <p class="beat" id="start-beat">Beat <img class="beat-avatar hidden" id="s-champ-avatar" alt="" /><b id="s-champ">Bramble the fox</b>'s <b id="s-champ-score">0</b> in 45 seconds</p>
           </div>
-          <p class="goal" id="start-goal"></p>
-          <p class="yesterday hidden" id="start-from"></p>
-          <p class="yesterday hidden" id="start-yesterday"></p>
-          <dl class="stats strip">
-            <div class="champ-cell">
-              <dt>Top Hopper</dt>
-              <dd class="avatar hidden" id="s-champ-avatar-cell"><img id="s-champ-avatar" alt="" /></dd>
-              <dd class="name" id="s-champ"></dd>
-              <dd class="note" id="s-champ-score"></dd>
-            </div>
-            <div class="hidden" id="s-total-cell">
-              <dt>Runs today</dt>
-              <dd id="s-total"></dd>
-            </div>
-            <div class="hidden" id="s-streak-cell">
-              <dt>Your streak</dt>
-              <dd id="s-streak"></dd>
-              <dd class="note" id="s-best"></dd>
-            </div>
-          </dl>
-          <ul class="howto">
-            <li>Hop. The next crate follows you, locks onto your column and drops: move away.</li>
-            <li>Match 3 touching crates to pop them. Falls can chain.</li>
-            <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
-            <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
-          </ul>
-          <p class="rule-line">Hop away from the locked crate. Match 3. Pops crack acorns.</p>
+          <p class="msg hidden" id="start-msg" role="status"></p>
           <button id="start-btn" class="btn" disabled>Start hopping</button>
-          <p class="msg hidden" id="start-msg"></p>
-          <div class="practice hidden" id="unranked">
-            <span>Unranked. Scores won't count.</span>
-            <button id="signin-btn" class="btn-link" type="button">Sign in to compete</button>
+          <p class="status-row" id="start-status">
+            <span class="hidden" id="s-streak-cell">Your streak <b id="s-streak"></b><span class="note" id="s-best"></span></span>
+            <span class="hidden" id="s-total-cell"><b id="s-total"></b> runs today</span>
+            <span class="hidden" id="unranked">Unranked <button id="signin-btn" class="btn-link inline" type="button">Sign in to compete</button></span>
+            <span class="hidden" id="practice">Offline practice, not ranked <button id="retry-conn-btn" class="btn-link inline" type="button">Retry</button></span>
+          </p>
+          <div class="pills" role="group" aria-label="More">
+            <button class="pill" type="button" aria-expanded="false" aria-controls="pane-howto">How to play</button>
+            <button class="pill" type="button" aria-expanded="false" aria-controls="pane-today">Today's goal</button>
+            <button class="pill hidden" id="start-log" type="button" aria-expanded="false" aria-controls="pane-log">Carrot Log</button>
           </div>
-          <div class="practice hidden" id="practice">
-            <span>Practice mode</span>
-            <button id="retry-conn-btn" class="btn-link" type="button">Retry connection</button>
-          </div>
-          <p class="practice-note hidden" id="practice-note">Couldn't reach the server. Practice runs aren't ranked.</p>
-          <details class="log hidden" id="start-log">
-            <summary>Today's Golden Carrot</summary>
-            <div id="start-board" class="board"></div>
-          </details>
-          <p class="credit" id="credit"></p>
-          <p class="author">Bugs? Post them in Garden Gossip.</p>
-          <button id="feed-btn-start" class="btn-link hidden" type="button">Back to feed</button>
+          <p class="foot"><span class="credit" id="credit"></span><button id="feed-btn-start" class="btn-link inline hidden" type="button">Back to feed</button></p>
         </div>
       </section>
 

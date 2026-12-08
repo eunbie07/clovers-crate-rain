@@ -37,6 +37,8 @@ body {
 }
 
 #app {
+  /* The start sheet and its wide-panel variant follow the app's own box (an inset webview too). */
+  container: app / size;
   position: relative;
   width: 100%;
   height: 100vh;
@@ -228,7 +230,7 @@ body {
 
 /* "Your rival: Old Garran" under their score: who you raced, distinct from today's holder. */
 .versus .foe .who {
-  max-width: 150px;
+  max-width: 100%;
   font-size: 13px;
   font-weight: 600;
   color: var(--g-ink-soft);
@@ -773,12 +775,11 @@ details.log .howto {
   }
   /* Garden view: during a run the log would cover the HUD column beside the planter, so it only
      shows with the start or result card. */
-  #app[data-view='garden']:has(#start.hidden):has(#result.hidden) #side {
+  #app[data-view='garden']:has(#result.hidden) #side {
     display: none;
   }
   /* Start / result cards sit over the board so the Golden Carrot log stays readable beside them
      (online only: offline the narrow sheet is centred and so are the cards). */
-  #app:not(.offline) #start,
   #app:not(.offline) #result {
     justify-content: flex-start;
     padding-left: calc(50vw + 270 * var(--u) - 190px);
@@ -802,30 +803,6 @@ details.log .howto {
   .card h1 {
     margin-top: 0;
     font-size: 24px;
-  }
-  #start .crest-row {
-    display: none;
-  }
-  #start .sub {
-    margin-bottom: 8px;
-  }
-  #start .card .twist {
-    margin-bottom: 8px;
-    padding-top: 5px;
-    padding-bottom: 6px;
-  }
-  #start .card .howto {
-    display: none;
-  }
-  #start .rule-line {
-    display: block;
-  }
-  /* Room for the fairness line: bug reports are still invited from the Garden Gossip itself. */
-  #start .author {
-    display: none;
-  }
-  #start .fair {
-    margin-bottom: 8px;
   }
   /* Third-siege result card: room for the siege-number line without pushing Share off the card. */
   #result .tomorrow {
@@ -1021,4 +998,428 @@ details.log .howto {
 
 .board .row-avatar.hidden {
   display: none;
+}
+
+/* ---------------------------------------------------------------- result card over the HUD
+   The in-play HUD bars sit behind the result card: hide them so no corners poke out around it. */
+#app:has(#result:not(.hidden)) .garden-view #hud {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* "Your rival: <name>" takes the room it needs and is cut only when the card cannot fit it;
+   your own column never gives up its label for it. */
+#result .versus .you {
+  flex: none;
+}
+
+#result .versus .foe {
+  flex: 0 1 auto;
+  max-width: 60%;
+}
+
+/* ---------------------------------------------------------------- start sheet
+   The app opens onto the live garden: Clover plays an attract loop above a compact sheet anchored
+   to the bottom (title, the score to beat, today's twist, Start, one status line). Everything else
+   waits behind pill rows that open one pane at a time, growing the sheet upward. */
+#start.sheet {
+  --reserve: 1;
+  align-items: flex-end;
+  padding: 8px 0 0;
+  background: none;
+  pointer-events: none;
+}
+
+.sheet-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: 100%;
+  padding: 12px 16px max(10px, env(safe-area-inset-bottom));
+  border-bottom: 0;
+  border-radius: 28px 28px 0 0;
+  box-shadow:
+    0 -3px 0 rgba(90, 52, 23, 0.16),
+    0 -18px 40px rgba(36, 92, 58, 0.18);
+  overflow: hidden;
+  pointer-events: auto;
+  animation: sheet-in 0.48s cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(105%);
+  }
+}
+
+.sheet-card > * {
+  flex: none;
+}
+
+/* Panes sit above the head: opening one grows the sheet upward and scrolls inside it. */
+.sheet-panes {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet-panes:not(:has(> .pane:not(.hidden))) {
+  display: none;
+}
+
+.pane {
+  margin: 2px 0 10px;
+  padding: 10px 12px;
+  border: 2px solid var(--g-leaf);
+  border-radius: 16px;
+  background: var(--g-leaf-tint);
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: left;
+  animation: pane-in 0.22s ease-out both;
+}
+
+@keyframes pane-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.pane .howto {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.pane p {
+  margin: 0 0 6px;
+}
+
+.pane p:last-child {
+  margin-bottom: 0;
+}
+
+.pane .pane-note {
+  font-size: 13px;
+  color: var(--g-ink-soft);
+}
+
+.pane .pane-twist strong {
+  color: var(--g-leaf-dark);
+}
+
+.pane .goal {
+  margin: 0 0 6px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.pane .board {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.sheet-head {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+
+.day-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 3px 12px 3px 9px;
+  border: 2px solid var(--g-leaf);
+  border-radius: 999px;
+  background: var(--g-leaf-tint);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--g-leaf-dark);
+}
+
+.day-chip::before {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--g-sun);
+  box-shadow: 0 0 0 2px var(--g-carrot-dark);
+}
+
+#start h1 {
+  margin: 2px 0 0;
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.beat {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--g-ink-soft);
+}
+
+.beat b {
+  font-weight: 700;
+  color: var(--g-ink);
+}
+
+.beat #s-champ-score {
+  color: var(--g-carrot-dark);
+}
+
+.beat-avatar {
+  width: 22px;
+  height: 22px;
+  margin: 0 4px 0 2px;
+  border-radius: 50%;
+  border: 2px solid var(--g-carrot-dark);
+  vertical-align: -5px;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+
+.beat-avatar.hidden {
+  display: none;
+}
+
+#start .msg {
+  margin: 8px 0 0;
+}
+
+#start-btn {
+  margin-top: 10px;
+  padding: 13px 16px;
+}
+
+#start-btn:not(:disabled) {
+  animation: cta-breathe 2.4s ease-in-out 0.6s infinite;
+}
+
+@keyframes cta-breathe {
+  50% {
+    background: #ff9a44;
+    box-shadow:
+      0 4px 0 var(--g-ink),
+      0 0 0 5px rgba(255, 138, 42, 0.22);
+  }
+}
+
+/* One quiet line under Start: streak and runs today, or why the run is unranked. */
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 0;
+  min-height: 18px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--g-ink-soft);
+}
+
+.status-row > .hidden {
+  display: none;
+}
+
+.status-row > span:not(.hidden) ~ span:not(.hidden)::before {
+  content: '·';
+  margin: 0 8px;
+}
+
+.status-row b {
+  color: var(--g-ink);
+}
+
+.status-row .note {
+  color: var(--g-ink-soft);
+}
+
+.btn-link.inline {
+  display: inline;
+  min-width: 0;
+  min-height: 0;
+  margin: 0 0 0 4px;
+  padding: 2px 2px;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--g-sky-dark);
+}
+
+.btn-link.inline.hidden {
+  display: none;
+}
+
+.pills {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px 0 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 2px solid rgba(90, 52, 23, 0.35);
+  border-radius: 999px;
+  background: var(--g-cream-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--g-ink);
+  cursor: pointer;
+}
+
+.pill.hidden {
+  display: none;
+}
+
+/* Chevron: up while closed (the pane opens upward), down once open. */
+.pill::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin-top: 3px;
+  border-left: 2px solid var(--g-carrot-dark);
+  border-top: 2px solid var(--g-carrot-dark);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+.pill[aria-expanded='true'] {
+  border-color: var(--g-leaf);
+  background: var(--g-leaf-tint);
+}
+
+.pill[aria-expanded='true']::after {
+  margin-top: -3px;
+  transform: rotate(-135deg);
+}
+
+.pill:focus-visible {
+  outline: 3px solid var(--g-sky-dark);
+  outline-offset: 2px;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: 10px;
+  margin: 6px 0 0;
+  font-size: 11.5px;
+  color: var(--g-ink-soft);
+}
+
+.foot .credit {
+  margin: 0;
+  font-size: inherit;
+}
+
+/* Narrow views (an inset webview about 315 px wide): tighter pills, the same order. */
+@container app (max-width: 360px) {
+  .sheet-card {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  #start h1 {
+    font-size: 23px;
+  }
+  .beat {
+    font-size: 15px;
+  }
+  .pills {
+    gap: 4px;
+  }
+  .pill {
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+}
+
+/* Short views (375 x 600 and below): a tighter rhythm keeps Start and the planter both in view. */
+@container app (max-height: 700px) {
+  .sheet-card {
+    padding-top: 10px;
+  }
+  #start h1 {
+    font-size: 23px;
+  }
+  .beat {
+    font-size: 15px;
+  }
+  #start-btn {
+    margin-top: 8px;
+    padding: 11px 14px;
+  }
+  .status-row,
+  .pills {
+    margin-top: 6px;
+  }
+  .pill {
+    min-height: 32px;
+  }
+}
+
+/* Wide views: the sheet becomes a panel beside the planter. The garden view widens to the left
+   by the panel's width, so the planter centres in the space the panel leaves and the scenery
+   still fills the window behind it. */
+@container app (min-width: 880px) and (min-aspect-ratio: 5/4) {
+  #start.sheet {
+    --reserve: 0;
+    --panel: clamp(330px, 30cqw, 390px);
+    align-items: center;
+    justify-content: flex-end;
+    padding: 16px 20px;
+  }
+  #app:has(#start:not(.hidden)) #game-container {
+    --panel: clamp(330px, 30cqw, 390px);
+    width: calc(100% + var(--panel));
+    margin-left: calc(-1 * var(--panel));
+  }
+  .sheet-card {
+    width: var(--panel);
+    max-height: 100%;
+    padding: 16px 18px 12px;
+    border-bottom: 4px solid var(--g-ink);
+    border-radius: 26px;
+    box-shadow:
+      0 6px 0 var(--g-ink),
+      0 18px 40px rgba(36, 92, 58, 0.22);
+    animation-name: panel-in;
+  }
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translateX(40px);
+    }
+  }
+  .pills {
+    gap: 5px;
+  }
+  .pill {
+    padding: 4px 9px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet-card,
+  .pane,
+  #start-btn:not(:disabled) {
+    animation: none;
+  }
 }

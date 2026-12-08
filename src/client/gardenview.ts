@@ -8,6 +8,7 @@ import './garden/host.css';
 import * as THREE from 'three';
 import { maxHeight, columnHeight } from '../shared/engine/board';
 import { getTimeline, type GameState } from '../shared/engine/game';
+import { inLastStand } from '../shared/engine/rules';
 import type { Timeline, TimelineEvent } from '../shared/engine/timeline';
 import { HOUSE_LABEL } from '../shared/api';
 import { TWIST_INFO } from '../shared/twists';
@@ -148,6 +149,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   const hud = new Hud();
   const duel = new Duel(gardenDay(today, rival.ghost, rival.ghostName), wall, siege, fx, hud, world.rig, rabbit);
   world.scene.add(duel.cue.group);
+  // Garden sundown (the last seconds on r3 days): the host hears about it once per run.
+  let sundownSent = false;
 
   const showDay = (): void => {
     const d = gardenDay(today, rival.ghost, rival.ghostName);
@@ -215,6 +218,9 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   siege.setCamera(world.camera);
   const arcProbe = new THREE.Vector3();
   let ins = hud.insets();
+  /** Start sheet up: the attract loop plays and the HUD is hidden; px of the view the sheet covers at the bottom. */
+  let attract = false;
+  let attractReserve = 0;
   const layout = (): void => {
     const cw = root.clientWidth;
     const ch = root.clientHeight;
@@ -222,6 +228,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     w = cw;
     h = ch;
     ins = hud.insets();
+    // The HUD is hidden behind the start sheet: frame the planter in the space the sheet leaves.
+    if (attract) ins = { top: 10, bottom: Math.max(10, Math.min(h * 0.6, attractReserve)), dock: ins.dock };
     hud.remeasure();
     world.resize(w, h, ins);
     const minY = world.rig.layout === 'docked' ? 6 : ins.top + 4;
@@ -433,6 +441,10 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       const step = duel.paused ? 0 : dt;
       duel.update(step);
       if (live() && maxHeight(duel.s.board) >= duel.s.rules.rows - 2) dangerHit = true;
+      if (live() && !sundownSent && !duel.s.over && inLastStand(duel.s.rules, duel.s.t)) {
+        sundownSent = true;
+        host.onSundown?.();
+      }
       world.update(step);
       fx.update(step, world.pointScale);
       placeCallouts();
@@ -469,9 +481,12 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       duel.setOpponent(rival.ghost, rivalLabel(rival.ghostName));
       showDay();
       dangerHit = false;
+      sundownSent = false;
       reported = false;
       unlockAudio();
       suspendAudio(false);
+      attract = false;
+      attractReserve = 0;
       duel.start();
       hostPaused = false;
       lossPaused = contextLost;
@@ -493,6 +508,15 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       canvas.focus({ preventScroll: true });
     },
     relayout: () => layout(),
+    setAttract: (on: boolean, reserveBottom: number) => {
+      if (destroyed || failed || live()) return;
+      const r = on ? Math.round(reserveBottom) : 0;
+      if (on === attract && r === attractReserve) return;
+      attract = on;
+      attractReserve = r;
+      duel.setAttract(on);
+      layout();
+    },
     restart: (next: HostToday) => {
       if (destroyed || failed) return;
       today = next;
@@ -507,6 +531,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       destroyed = true;
       // Never report from here: a torn-down run does not count.
       reported = true;
+      duel.setAttract(false);
       duel.onFinish = null;
       cancelAnimationFrame(raf);
       window.clearTimeout(lostTimer);

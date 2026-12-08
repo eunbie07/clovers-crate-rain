@@ -6,7 +6,7 @@ import { advance, applyInput, createGame, type GameEvent, type GameState } from 
 import { attackStonesFor, comboMultHundredths, inLastStand } from '../../shared/engine/rules';
 import { botAct, createBot, PERSONAS, type RabbitBot } from '../../rabbit/bot';
 import { TICK_MS, createRun, input as runInput, rabbitCol, step as runStep, stunned, warnMs, type RabbitEvent, type RabbitInput, type RabbitRun } from '../../rabbit/run';
-import { readStore, sfx, writeStore } from './audio';
+import { readStore, sfx as liveSfx, writeStore } from './audio';
 import { duelOutcome, recordDaily, shareLine } from './daily';
 import { GARDEN_TWISTS, TITLE } from './markup';
 import { twistForDay } from '../../shared/engine/rules';
@@ -22,7 +22,17 @@ import { COLS, FACE_Z, ROWS, cellX, cellY, type Bed as Wall } from './bed';
 import type { CameraRig } from './lib/world';
 import * as THREE from 'three';
 
-type Mode = 'idle' | 'playing' | 'ended';
+type Mode = 'idle' | 'playing' | 'ended' | 'attract';
+
+/** True while the start sheet's attract loop plays: every sound is skipped (it is a silent preview). */
+let quiet = false;
+const noop = (): void => undefined;
+/** The garden's sounds, silenced during the attract loop. */
+const sfx = new Proxy(liveSfx, { get: (t, k, r): unknown => (quiet ? noop : Reflect.get(t, k, r)) });
+/** The attract loop starts over after this long (or as soon as its throwaway run is over). */
+const ATTRACT_LOOP_S = 32;
+/** Bot persona for the attract loop: hops with purpose, steps aside when a crate locks on him. */
+const ATTRACT_PERSONA = 'average';
 /** Which game: Classic (tap a column to drop) or Rabbit Run (crests drop on the rabbit). */
 export type GameKind = 'classic' | 'rabbit';
 
@@ -175,6 +185,9 @@ export class Duel {
   }
 
   start(): void {
+    // A real run never inherits anything from the attract loop: the attract flag goes first, then
+    // prepare() rebuilds the run, board, rabbit, fox and HUD from today's seed.
+    this.setAttractFlag(false);
     if (this.mode !== 'idle') this.prepare();
     this.mode = 'playing';
     this.runStartV = this.vclock;
@@ -195,6 +208,53 @@ export class Duel {
   setBot(persona: string | null): void {
     const p = persona ? PERSONAS[persona] : undefined;
     this.bot = p ? createBot(p, this.today.seed) : null;
+  }
+
+  /**
+   * Start sheet only: Clover plays a silent, throwaway run under a bot on a private seed, looping,
+   * so the garden is alive behind the sheet. Presentation only: it never reaches mode 'ended',
+   * never calls onFinish, takes no input, and start() / setAttract(false) rebuild a clean idle state.
+   */
+  setAttract(on: boolean): void {
+    if (on === this.attract || this.mode === 'playing') return;
+    this.setAttractFlag(on);
+    // On: the next update() begins the loop from a fresh board. Off: back to today's idle board.
+    this.prepare();
+  }
+
+  /** Whether the attract loop is on (it may be between loops for a frame). */
+  get attracting(): boolean {
+    return this.attract;
+  }
+
+  private attract = false;
+  private attractBot: RabbitBot | null = null;
+  private attractN = 0;
+
+  private setAttractFlag(on: boolean): void {
+    this.attract = on;
+    quiet = on;
+    if (!on) this.attractBot = null;
+  }
+
+  /** One attract loop: a throwaway run on its own seed (not today's crates), raced by the bot. */
+  private beginAttract(): void {
+    const { rules, seed, ghost } = this.today;
+    const p = PERSONAS[ATTRACT_PERSONA];
+    if (this.game !== 'rabbit' || !p) return;
+    this.prepare();
+    const aseed = `${seed}:attract:${this.attractN++ % 4}`;
+    this.run = createRun(rules, aseed, { opponent: ghost });
+    this.s = this.run.game;
+    this.wall.reset(this.s.board.cells);
+    this.rabbit.reset(this.run.rabbit.x, this.wall.surfaceY(Math.round(this.run.rabbit.x)));
+    this.crestX = cellX(Math.round(this.run.rabbit.x));
+    this.attractBot = createBot(p, aseed);
+    this.mode = 'attract';
+    this.runStartV = this.vclock;
+    this.runClock = 0;
+    this.siege.reset(this.s.attacks.map((a) => this.runStartV + a.arriveT / 1000));
+    this.hud.showHud(false);
   }
 
   setPaused(p: boolean): void {
@@ -247,12 +307,16 @@ export class Duel {
     if (this.paused) return;
     this.vclock += dt;
     const now = this.vclock;
+    if (this.attract && (this.mode === 'idle' || (this.mode === 'attract' && (this.s.over || this.runClock > ATTRACT_LOOP_S)))) this.beginAttract();
     if (this.mode === 'playing') {
       this.runClock += dt;
       const t = Math.floor(this.runClock * 1000);
       if (this.run) this.stepRabbit(t);
       else this.handle(advance(this.s, t));
       this.updateHud(Math.min(t, this.s.rules.durationMs));
+    } else if (this.mode === 'attract') {
+      this.runClock += dt;
+      this.stepRabbit(Math.floor(this.runClock * 1000));
     }
     if (this.mode === 'ended' && this.rivalEnd.to >= 0 && this.ghostScore !== this.rivalEnd.to) {
       const u = Math.min(1, (now - this.rivalEnd.v) / 0.9);
@@ -262,7 +326,7 @@ export class Duel {
     if (this.mode === 'ended' && !this.resultShown && now - this.endV > 1.8) this.showResult();
 
     for (let c = 0; c < COLS; c++) this.heights[c] = columnHeight(this.s.board, c);
-    const playing = this.mode === 'playing' && !this.s.over;
+    const playing = (this.mode === 'playing' || this.mode === 'attract') && !this.s.over;
     if (this.run) this.updateRabbit(now, dt, playing);
     const lane = playing ? (this.run ? this.rabbitLane() : this.laneCol) : null;
     this.wall.setLane(lane);
@@ -284,9 +348,10 @@ export class Duel {
     const run = this.run;
     if (!run) return;
     const evs: RabbitEvent[] = [];
-    if (this.bot) {
+    const bot = this.mode === 'attract' ? this.attractBot : this.bot;
+    if (bot) {
       while (run.t + TICK_MS <= t && !run.game.over) {
-        botAct(this.bot, run);
+        botAct(bot, run);
         for (const e of runStep(run, run.t + TICK_MS)) evs.push(e);
       }
     } else {
