@@ -33,7 +33,7 @@ Also current (re-shot on the r3 day; those after `cue-1..5-*.png` were not opene
 
 Round 3 QA evidence (not for the gallery; scratch stub, signed in as u/tester who holds the Golden Carrot):
 `self-start-390x844.png` (Beat your own record: 1,130), `self-loss-result-320x568.png` (Your record stands,
-tile Your record), `feed-self-400x320.png` (button Beat your own 1,130), `sundown-chip-390x844.png` and
+tile Your record), `feed-self-400x320.png` and `feed-self-320x300.png` (You hold the Golden Carrot: 1,130; button Beat your own 1,130 where it fits; now from `feed.mjs`), `sundown-chip-390x844.png` and
 `sundown-chip-320x568.png` (Sound button re-placed under the Sundown chip), `sundown-chip-stale-320x568.png`
 (the same with the relayout hook switched off: --top-h stayed 97 px under a 134 px header).
 

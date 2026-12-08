@@ -19,7 +19,8 @@ how-to icons, the 3D crates and the Now/Next icons show only these three. r2 day
 |---|---|---|
 | Headline, before data | Someone holds the Golden Carrot. Beat their score in 45 seconds. | Take the Golden Carrot in 45 seconds. |
 | Headline, live | u/X holds the Golden Carrot with 850. Beat it in 45 seconds. | u/X holds the Golden Carrot: 850 |
-| Twist line | Day 3: Mole Day | (same), with today's rule as one plain line under it (the twist blurb, e.g. The soil rises every 6 seconds.) |
+| Headline, you hold the carrot | u/you holds the Golden Carrot: 850 | You hold the Golden Carrot: 850 |
+| Twist line | Day 3: Mole Day | (same), with one plain line under it: Crates chase you. Hop away. (the twist blurb moved to the start sheet only) |
 | Button, out of runs | See today's Golden Carrot | See the Golden Carrot |
 | Button, a player holds the carrot | Start hopping | Beat u/X (only when it fits: at most 60% of the row and nothing else cut; else Start hopping) |
 | Button, you hold the carrot | Beat u/X (your own name) | Beat your own 1,130 (same fit rule) |

@@ -16,8 +16,9 @@ const today = Math.floor(Date.now() / 86_400_000);
 if (twistEl) {
   const info = TWIST_INFO[twistForDay(today).id];
   twistEl.textContent = `Day ${dayNumber(today)}: ${info.name}`;
+  // The card's one rule line states the hook (the twist name stays above it; its blurb is on the start sheet).
   const ruleEl = document.getElementById('rule');
-  if (ruleEl) ruleEl.textContent = info.blurb;
+  if (ruleEl) ruleEl.textContent = 'Crates chase you. Hop away.';
 }
 
 /**
@@ -34,11 +35,12 @@ const showLive = async (): Promise<void> => {
   if (holder && text) {
     // A Reddit user reads as "u/name" (as on the start sheet); the House is Bramble the fox.
     const user = data.champion.username;
-    const name = user === HOUSE_NAME ? displayName(user) : `u/${user}`;
+    // The viewer who holds it reads "You hold", not their own name.
+    const name = data.self ? 'You' : user === HOUSE_NAME ? displayName(user) : `u/${user}`;
     holder.textContent = name;
     holder.title = name;
     holder.classList.remove('hidden');
-    text.textContent = ` holds the Golden Carrot: ${data.champion.score.toLocaleString('en-US')}`;
+    text.textContent = ` ${data.self ? 'hold' : 'holds'} the Golden Carrot: ${data.champion.score.toLocaleString('en-US')}`;
   }
   if (startButton && data.playsLeft <= 0) startButton.textContent = 'See the Golden Carrot';
   else if (startButton && data.self) await challenge(startButton, `Beat your own ${data.champion.score.toLocaleString('en-US')}`);
