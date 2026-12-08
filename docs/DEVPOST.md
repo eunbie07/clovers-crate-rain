@@ -1,59 +1,83 @@
 # Clover's Crate Rain: Devpost text
 
-## Pitch
+Paste each block into the matching Devpost field.
 
-You are Clover, a rabbit standing on a stack of crates in a garden planter. In your first ten seconds you tap a column to hop. The next crate follows Clover, locks onto his column and falls after a short warning. You place crates with your own body, then hop out of the way. The rival is the current Top Hopper's real recorded run, shown as Bramble the fox on the planter rim. Beat their score in 45 seconds and you hold the Golden Carrot, and your run is the one everyone else races. It is a Reddit game because the rival is a redditor and the comments keep score.
+## Tagline options (pick one, each under 60 characters)
 
-## How to play
+1. You're not dropping the crates. You're the target.
+2. Dodge the crates. Beat the last player's run.
+3. A rabbit, falling crates, and a rival from Reddit.
 
-1. Tap a column to hop there. The next crate hangs above Clover, follows him and locks onto his column.
-2. Leave before it lands, or get bonked (one second stunned, combo lost).
-3. Three or more matching crates that touch pop, and falls can chain.
-4. Bramble's chains arrive as acorns. Your own chains crack them first.
-5. Higher score at 45 seconds wins. The last 10 seconds score x1.5.
+## Elevator pitch
 
-## What makes it Reddit-y
+You are Clover the rabbit on a stack of garden crates, and the crates home in on you: lure one, dodge it, and match what lands for chains. Beat today's holder of the Golden Carrot and your recorded run becomes the next player's rival.
 
-- You race a real person's recorded run. Each day starts with a bot run held by Bramble, so the first player has someone to beat.
-- A stickied Garden Gossip comment sits on each post. The app replies when the Golden Carrot changes hands (first 5 a day, then at most one an hour), when the day's run count hits 5, 10, 25, 50, 100, 250, 500 or 1000, and at day close (02:05 UTC).
-- Post to comments puts a one-line result under Garden Gossip from your account, only on press. The server writes the line from what it recorded.
-- Today's holder gets the flair "Top Hopper". It comes off when a new day starts.
-- Streaks count UTC days: Sprout at 3, Gardener at 7, Harvest Keeper at 14.
+## Inspiration
 
-## Daily content
+Most falling-block games give you the crate. I wanted to flip that: you are the one being aimed at, and you use that. The idea that a post can hold a rival you actually meet came from Reddit itself. The holder is a real username, and the person after you will race what you just did.
 
-- A new post at 00:05 UTC, with one seed for everyone.
-- A twist on a 5-day cycle: Sunny Day, Mole Day, Lazy Mole Day, Acorn Season, Messy Shed.
-- A small optional goal, 3 ranked runs a day, and a Hall of Hoppers for each day's Top Hopper.
+## What it does
 
-## How it was built
+- **Lure and dodge.** You do not place crates. Tap a column and Clover hops there. The next crate follows him, locks on after a short warning, and drops. You hop away and it lands where he was. Three or more matching crates that touch pop, and what sits above falls and can chain. A chain sends acorns at your rival.
+- **Beat today's holder and your run becomes the next player's rival.** The rival is the holder's recorded chain events: their score pace, and the acorns their chains send at you. It is not a full input replay. Beat their score in 45 seconds and you hold the Golden Carrot.
+- **Daily.** A new post every day at 00:05 UTC with one seed for everyone. A twist on a 5-day cycle (Sunny Day, Mole Day, Lazy Mole Day, Acorn Season, Messy Shed). 3 ranked runs a day. A streak counted in UTC days (Sprout at 3, Gardener at 7, Harvest Keeper at 14). Sundown: the last 10 seconds score x1.5 for you and the rival.
+- **Reddit features that are implemented:**
+  - The holder is shown as u/name on the feed card, and with their avatar on the start sheet.
+  - Post to comments puts a one-line result under the day's Garden Gossip comment from your own account, only when you press it. It names the player you beat.
+  - The app replies in a pinned (stickied) Garden Gossip thread when the Golden Carrot changes hands, at run-count milestones and at day close.
+  - The current holder gets the "Top Hopper" flair.
+  - The daily post is created automatically by a scheduled job.
 
-Devvit Web, Hono, Redis, TypeScript. The server and the deterministic engine (`src/shared/engine`) come from Throne of Chains (scoring, daily seeds, ghost storage, comment logic). A ghost is a short list of chain events, not taps.
+| Judging criterion | What answers it |
+|---|---|
+| Delightful UX | You are the target, so the first ten seconds teach themselves. Crates differ in shape as well as color. The warning and lock cue is shown beside the column. |
+| Polish | Three.js garden with code-drawn characters, synthesized music that builds across the run, pop effects that grow with chain length, a result card with an honest loss state. |
+| Reddit-y | Real usernames as rivals, avatar, Top Hopper flair, Garden Gossip thread, one-tap post to comments. |
+| Daily content | New post and seed each day, 5-day twist cycle, 3 ranked runs, streaks, Sundown. |
 
-New here:
-- **Input model.** `src/rabbit/run.ts` sits over the engine. A crate commits to the rabbit's column and lands at least 0.7 s later. Acorns follow him until just before impact. The engine still scores every landing.
-- **3D view.** Three.js, with art drawn in code and synthesized sound. It needs WebGL and has no 2D fallback. Without WebGL it shows a card saying so.
+## How we built it
 
-## Challenges
+Devvit Web with a Hono server and Redis. The game view is Three.js, and everything in it (models, characters, textures) is drawn in code. Music and sound are generated with Web Audio. There are no external assets and no AI-generated images in the submission. The engine in `src/shared/engine` is deterministic and uses integer scoring, so the same rules and seed give the same planter on every phone. The rabbit layer in `src/rabbit/run.ts` sits on top of the engine and handles homing, the lock and the hop.
 
-- **Fair homing.** Crates and acorns that always track you cannot be dodged. I added a guaranteed warning and a lock moment, and tuned both with bot players. I have no real-player data yet.
-- **Trust.** The server does not replay inputs. It checks that a timeline is possible: rules version, times and scores that only rise, event spacing, chain and score ceilings, and a final score matching the last event. A determined cheater could pass these checks.
+## How this relates to my other entry
 
-Checks: 124 unit tests pass. A 14-check server self-test runs on my dev subreddit.
+I am also submitting Throne of Chains (r/throne_of_chains_dev), a 2D game. The two share the match and chain engine and the server design for the holder takeover. They differ in how you play: in Throne of Chains you place crates; here you place nothing, the crates home in on the rabbit, and you lure and dodge them. The run layer, the 3D view, the characters, the music and the rules tuning are new in this entry.
+
+## Challenges we ran into
+
+- **Fair homing.** Crates that always track you cannot be dodged. I added a guaranteed warning and a lock moment, and tuned them with bot players.
+- **Too few pops for beginners.** See the playtest notes below.
+- **Trust.** Server validation is plausibility checking, not re-simulation of the run. A determined cheater could pass it.
+
+## Playtest notes
+
+First-time players understood the controls but wanted more pops. So the rules from Dec 9 (version r3) use three crate kinds instead of four and a 2.0 second crate beat. In a bot model of a slow beginner, pops per run went from about 7 to about 12, and mindless play (random hops) scores under 30% of a simple matching player. These numbers come from bot models, not from human players.
+
+## Accomplishments that we're proud of
+
+- A rival that is a real person's run, with a daily loop around it, working end to end on a live subreddit.
+- A full 3D game, characters and music, all generated in code.
+- A server that handles the takeover, the flair, the comment thread and the daily post without a moderator doing anything by hand.
+
+## What we learned
+
+- Telling players they are the target is a better tutorial than text.
+- Tuning against bots finds balance problems fast, but only real players show whether it feels fun.
+- On Reddit, a name and an avatar next to a score make people care about beating it.
 
 ## What's next
 
-- Server-side re-simulation of runs. This is the main gap.
-- The app is on my test subreddit only, unpublished.
+- Re-simulate runs on the server instead of checking plausibility.
+- More rival types and twists.
+- Publish the app beyond my test subreddit.
 
-## How it differs from my other entry
+## Built with
 
-- Throne of Chains is 2D, and you tap a column to drop a piece. Here you are the piece: you hop, and the crate follows you.
-- The server and engine are shared. The input model, view, theme and rival are new.
+Devvit Web, Hono, Redis (Devvit), three.js, Web Audio API, TypeScript, Vite.
 
-## Links
+## Links (owner fills the TBD items before submitting)
 
-- App listing: TBD
-- Subreddit / post: TBD
-- Video: TBD
-- Repo: TBD
+- App listing: https://developers.reddit.com/apps/crate-rain
+- Demo post in r/crate_rain_dev: TBD (paste the link of the Day post)
+- Video: TBD (paste the YouTube Unlisted URL)
+- Repository: https://github.com/eunbie07/throne-of-chains/tree/garden
