@@ -6,7 +6,7 @@ real run could reach. Nothing here was deleted; stale files stay in the folder f
 
 ## Approved for the submission gallery (best 6, in order)
 
-Re-shot on Dec 9, 2026 (round 2: HUD scores with thousands separators, new control line) after the review fixes (live lead line and combo, clover crate on r3, Time's up,
+Re-shot on Dec 9, 2026 (round 3: HUD label Bonks, was Hits; smoke puffs with soft round edges, no beige square over Bramble; round 2: HUD scores with thousands separators, new control line) after the review fixes (live lead line and combo, clover crate on r3, Time's up,
 "2 days" streak tile). One rival everywhere: u/sproutqueen holds the Golden Carrot with today's house
 run, 1,130 (her score shows from 3.5 s). r3 day 20796 = Dec 9, Day 2: Lazy Mole Day. Made with
 `firstrun.mjs gallery` (shots 1 to 5) and `DAY=20796 feed.mjs` (shot 6). Each was opened and checked:
@@ -30,6 +30,12 @@ Also current (re-shot on the r3 day; those after `cue-1..5-*.png` were not opene
 `copy-howto-390x844.png`, `copy-today-390x844.png`, `result-shared-390x844.png`,
 `result-lastrun-390x844.png`, `crate-hud-390x844.png`, `feed-320x300.png`, `feed-343x250.png`,
 `feed-600x400.png`.
+
+Round 3 QA evidence (not for the gallery; scratch stub, signed in as u/tester who holds the Golden Carrot):
+`self-start-390x844.png` (Beat your own record: 1,130), `self-loss-result-320x568.png` (Your record stands,
+tile Your record), `feed-self-400x320.png` (button Beat your own 1,130), `sundown-chip-390x844.png` and
+`sundown-chip-320x568.png` (Sound button re-placed under the Sundown chip), `sundown-chip-stale-320x568.png`
+(the same with the relayout hook switched off: --top-h stayed 97 px under a 134 px header).
 
 ## Do not use
 
