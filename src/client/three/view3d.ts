@@ -21,7 +21,7 @@ import { Fx } from './fx';
 import { Hud3D } from './hud3d';
 import { Siege } from './siege';
 import { COLS, FACE_Z, ROWS, cellX, cellY, Wall, type PopInfo } from './wall';
-import { World } from './world';
+import { isMobileish, World } from './world';
 
 const TIP_KEY = 'toc-tip-smash';
 /** How long a lost WebGL context may take to come back before the run moves to 2D. */
@@ -71,6 +71,9 @@ const markDirty = (root: THREE.Object3D): void => {
 export const createView3D: PlayViewFactory = (container, initialToday, host) => {
   const debug = debugFlag(location.search);
   const slowMs = debug ? Math.max(0, Number(new URLSearchParams(location.search).get('slow3d')) || 0) : 0;
+  /** Debug only: `throw3d=first` throws in the first frame, `throw3d=end` on the tick the run ends. */
+  const throwAt = debug ? new URLSearchParams(location.search).get('throw3d') : null;
+  const mobile = isMobileish() || navigator.maxTouchPoints > 0;
 
   const root = document.createElement('div');
   root.className = 'v3-root';
@@ -89,7 +92,7 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
     throw err;
   }
   const renderer = world.renderer;
-  renderer.setPixelRatio(pixelRatioFor('full', window.devicePixelRatio));
+  renderer.setPixelRatio(pixelRatioFor('full', window.devicePixelRatio, mobile));
 
   const fx = new Fx();
   const wall = new Wall();
@@ -126,6 +129,8 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
   let lostInRun = 0;
   let lostTimer = 0;
   let pausedByLoss = false;
+  /** game.ts asked to resume while the context was lost: offer the resume once it is back. */
+  let resumeWanted = false;
   let particles = true;
   let raf = 0;
   let lastFrame = performance.now();
@@ -206,11 +211,11 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
     if (reported) return;
     reported = true;
     const res = driver.result();
-    sfx.fanfare(res.win);
     host.onRunEnd(res);
+    sfx.fanfare(res.win);
   };
 
-  const fail = (reason: 'slow-frames' | 'context-lost'): void => {
+  const fail = (reason: 'slow-frames' | 'context-lost' | 'error'): void => {
     if (failed || destroyed) return;
     if (driver.s.over && driver.mode !== 'idle' && !reported) {
       // Never lose a finished run: report it; a later check switches views once it is idle.
@@ -390,7 +395,7 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
   // ------------------------------------------------------------------ quality
 
   const applyStep = (step: QualityStep): void => {
-    renderer.setPixelRatio(pixelRatioFor(step, window.devicePixelRatio));
+    renderer.setPixelRatio(pixelRatioFor(step, window.devicePixelRatio, mobile));
     const shadows = shadowsFor(step);
     if (renderer.shadowMap.enabled !== shadows) {
       renderer.shadowMap.enabled = shadows;
@@ -408,6 +413,11 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
   };
 
   // ------------------------------------------------------------------ context loss
+
+  /** The restore deadline only runs while the page is visible (hidden pages restore on return). */
+  const armLostTimer = (): void => {
+    if (!document.hidden) lostTimer = window.setTimeout(giveUpContext, RESTORE_MS);
+  };
 
   const giveUpContext = (): void => {
     window.clearTimeout(lostTimer);
@@ -429,13 +439,25 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
       e.preventDefault();
       if (destroyed) return;
       contextLost = true;
-      lostInRun++;
+      // Browsers drop contexts of background pages routinely: only visible losses count as unstable.
+      if (!document.hidden) lostInRun++;
       const wasPaused = driver.paused;
       pausedByLoss = driver.pause() && !wasPaused;
       hud.showNotice('Graphics reset. Restoring...');
       window.clearTimeout(lostTimer);
+      lostTimer = 0;
       if (lostInRun >= 2) giveUpContext();
-      else lostTimer = window.setTimeout(giveUpContext, RESTORE_MS);
+      else armLostTimer();
+    },
+    on,
+  );
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (!contextLost || destroyed || failed) return;
+      window.clearTimeout(lostTimer);
+      lostTimer = 0;
+      armLostTimer();
     },
     on,
   );
@@ -449,7 +471,9 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
       contextLost = false;
       ladder.reset();
       relayout();
-      if (pausedByLoss && runLive()) {
+      const offer = (pausedByLoss || resumeWanted) && runLive() && driver.paused;
+      resumeWanted = false;
+      if (offer) {
         hud.showNotice('Graphics restored.', {
           label: 'Tap to resume',
           onClick: () => {
@@ -516,70 +540,87 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
     const raw = nowMs - lastFrame;
     lastFrame = nowMs;
     if (destroyed || failed || contextLost) return;
-    if (slowMs > 0) {
-      const until = performance.now() + slowMs;
-      while (performance.now() < until) {
-        // Debug only: simulate an expensive frame.
+    try {
+      if (slowMs > 0) {
+        const until = performance.now() + slowMs;
+        while (performance.now() < until) {
+          // Debug only: simulate an expensive frame.
+        }
       }
-    }
-    const dt = Math.min(0.1, Math.max(0, raw) / 1000);
+      const dt = Math.min(0.1, Math.max(0, raw) / 1000);
 
-    const out = driver.tick();
-    const paused = driver.paused;
-    if (driver.mode === 'playing' && !paused) vclock = Math.max(vclock, v(driver.now()));
-    else if (!paused) vclock += dt;
-    const step = paused ? 0 : dt;
-    lastT = out.t;
-    handle(out.events);
-    for (const c of out.callouts) showCallout(c);
-    if (out.done) finish();
+      if (throwAt === 'first' && readyPending) throw new Error('forced frame error before ready (debug)');
+      const out = driver.tick();
+      const paused = driver.paused;
+      if (driver.mode === 'playing' && !paused) vclock = Math.max(vclock, v(driver.now()));
+      else if (!paused) vclock += dt;
+      const step = paused ? 0 : dt;
+      lastT = out.t;
+      handle(out.events);
+      if (throwAt === 'end' && out.done) throw new Error('forced frame error on the last tick (debug)');
+      for (const c of out.callouts) showCallout(c);
+      if (out.done) finish();
 
-    const h = driver.hud(lastT);
-    hud.update(h);
-    const s = driver.s;
-    for (let c = 0; c < COLS; c++) heights[c] = columnHeight(s.board, c);
-    const live = runLive();
-    if (touchLaneT > 0 && nowMs - touchLaneT > 350) {
-      touchLaneT = 0;
-      hoverLane = null;
-    }
-    const lane = live ? (hoverLane ?? h.hintCol) : null;
-    wall.setLane(lane);
-    const landRow = lane !== null && (heights[lane] ?? ROWS) < ROWS ? (heights[lane] ?? 0) : null;
-    wall.setHand(live ? (s.queue[0] ?? null) : null, landRow);
-    wall.setDanger(live ? heights : [], vclock);
+      const h = driver.hud(lastT);
+      hud.update(h);
+      const s = driver.s;
+      for (let c = 0; c < COLS; c++) heights[c] = columnHeight(s.board, c);
+      const live = runLive();
+      if (touchLaneT > 0 && nowMs - touchLaneT > 350) {
+        touchLaneT = 0;
+        hoverLane = null;
+      }
+      const lane = live ? (hoverLane ?? h.hintCol) : null;
+      wall.setLane(lane);
+      const landRow = lane !== null && (heights[lane] ?? ROWS) < ROWS ? (heights[lane] ?? 0) : null;
+      wall.setHand(live ? (s.queue[0] ?? null) : null, landRow);
+      wall.setDanger(live ? heights : [], vclock);
 
-    // Damage on both sides from the lead and the hits taken (display only).
-    const lead = h.score - h.ghostScore;
-    const scale = Math.max(250, driver.setup.ghost.final.score * 0.45);
-    siege.setDamage(Math.min(1, Math.max(0, lead / scale)));
-    wall.setDamage(s.endReason === 'KO' ? 1 : Math.min(1, Math.max(0, -lead / scale) * 0.75 + Math.min(0.5, taken * 0.07)));
+      // Damage on both sides from the lead and the hits taken (display only).
+      const lead = h.score - h.ghostScore;
+      const scale = Math.max(250, driver.setup.ghost.final.score * 0.45);
+      siege.setDamage(Math.min(1, Math.max(0, lead / scale)));
+      wall.setDamage(s.endReason === 'KO' ? 1 : Math.min(1, Math.max(0, -lead / scale) * 0.75 + Math.min(0.5, taken * 0.07)));
 
-    hud.setMarks(
-      Array.from({ length: COLS }, (_, c) => (h.oldest?.cols.includes(c) ? local(cellX(c), ROWS + 0.4, FACE_Z) : null)),
-    );
+      hud.setMarks(
+        Array.from({ length: COLS }, (_, c) => (h.oldest?.cols.includes(c) ? local(cellX(c), ROWS + 0.4, FACE_Z) : null)),
+      );
 
-    wall.update(vclock, step);
-    siege.update(vclock, step, heights, live);
-    world.rig.update(step);
-    world.update(step);
-    if (particles) fx.update(step, world.pointScale);
-    world.render();
-    if (debug) {
-      dbgIntervals.push(raw);
-      dbgWork.push(performance.now() - nowMs);
-      if (dbgIntervals.length > 600) dbgIntervals.shift();
-      if (dbgWork.length > 600) dbgWork.shift();
-    }
+      wall.update(vclock, step);
+      siege.update(vclock, step, heights, live);
+      world.rig.update(step);
+      world.update(step);
+      if (particles) fx.update(step, world.pointScale);
+      world.render();
+      if (debug) {
+        dbgIntervals.push(raw);
+        dbgWork.push(performance.now() - nowMs);
+        if (dbgIntervals.length > 600) dbgIntervals.shift();
+        if (dbgWork.length > 600) dbgWork.shift();
+      }
 
-    if (readyPending) {
-      readyPending = false;
-      host.onReady();
-    }
-    if (!document.hidden && !paused) {
-      const act = ladder.frame(raw);
-      if (act.kind === 'lower') applyStep(act.step);
-      else if (act.kind === 'fallback') fail('slow-frames');
+      if (readyPending) {
+        readyPending = false;
+        host.onReady();
+      }
+      // Judge frame times only during play: idle cards say little about a busy siege.
+      if (!document.hidden && !paused && runLive()) {
+        const act = ladder.frame(raw);
+        if (act.kind === 'lower') applyStep(act.step);
+        else if (act.kind === 'fallback') fail('slow-frames');
+      }
+    } catch (err) {
+      // One broken frame must not leave the start button dead or a finished run unreported.
+      console.warn('3D frame failed:', err);
+      if (driver.s.over && driver.mode !== 'idle' && !reported) {
+        try {
+          finish();
+        } catch (e) {
+          console.warn('3D run report failed:', e);
+        }
+      }
+      // Stops this loop (failed) and hands over to 2D; a live run restarts there.
+      fail('error');
     }
   };
 
@@ -634,6 +675,7 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
       reported = false;
       lostInRun = 0;
       pausedByLoss = false;
+      resumeWanted = false;
       resetVisuals();
       runStartV = vclock;
       siege.reset(driver.s.attacks.map((a) => runStartV + a.arriveT / 1000));
@@ -642,7 +684,11 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
     },
     pauseRun: () => (contextLost ? false : driver.pause()),
     resumeRun: () => {
-      if (contextLost || pausedByLoss) return;
+      if (contextLost) {
+        resumeWanted = true;
+        return;
+      }
+      if (pausedByLoss) return;
       driver.resume();
       ladder.reset();
     },
@@ -653,6 +699,7 @@ export const createView3D: PlayViewFactory = (container, initialToday, host) => 
       reported = false;
       lostInRun = 0;
       pausedByLoss = false;
+      resumeWanted = false;
       resetVisuals();
       host.onReady();
     },

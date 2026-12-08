@@ -1,7 +1,7 @@
-// Frame-time watchdog for the 3D view: pure logic (unit tested). Fed one frame time per rendered
-// frame; every WINDOW frames it judges the average and steps the quality ladder down
+// Frame-time watchdog for the 3D view: pure logic (unit tested). Fed one frame time per frame of
+// play (not on the idle cards); every WINDOW frames it judges the average and steps the quality ladder down
 // (pixel ratio -> shadows -> particles). If the average is still too slow at the lowest step it
-// asks for the 2D fallback.
+// asks for the 2D fallback, but only until one window has been good (settled).
 
 export type QualityStep = 'full' | 'lowDpr' | 'noShadows' | 'noParticles';
 export const QUALITY_STEPS: readonly QualityStep[] = ['full', 'lowDpr', 'noShadows', 'noParticles'];
@@ -30,7 +30,7 @@ export const SEVERE_MS = 120;
 
 export class QualityLadder {
   step: QualityStep = 'full';
-  /** Once the view has proved itself (a good window at some step) it stops asking for 2D. */
+  /** Once the view has proved itself (a good window at some step) it may still step down, never ask for 2D. */
   private settled = false;
   private skip = SETTLE;
   private skipMs = 0;
@@ -45,13 +45,13 @@ export class QualityLadder {
     this.n = 0;
   }
 
-  /** Stop judging for good (the view looked fine long enough). */
+  /** The view looked fine once: from now on it only steps down, never asks for 2D. */
   get done(): boolean {
     return this.settled;
   }
 
   frame(ms: number): QualityAction {
-    if (this.settled || !(ms > 0)) return { kind: 'none' };
+    if (!(ms > 0)) return { kind: 'none' };
     if (ms >= GAP_MS) {
       this.reset();
       return { kind: 'none' };
@@ -72,17 +72,18 @@ export class QualityLadder {
     }
     const i = QUALITY_STEPS.indexOf(this.step);
     const next = QUALITY_STEPS[i + 1];
-    if (next && avg <= SEVERE_MS) {
+    // Settled: frames got slow later (busy siege): step down, but never ask for 2D again.
+    if (next && (avg <= SEVERE_MS || this.settled)) {
       this.step = next;
       return { kind: 'lower', step: next };
     }
-    return { kind: 'fallback', avgMs: avg };
+    return this.settled ? { kind: 'none' } : { kind: 'fallback', avgMs: avg };
   }
 }
 
-/** Pixel ratio for a quality step (capped at 2 at full, 1 once lowered). */
-export const pixelRatioFor = (step: QualityStep, devicePixelRatio: number): number =>
-  step === 'full' ? Math.min(2, Math.max(1, devicePixelRatio || 1)) : 1;
+/** Pixel ratio for a quality step (capped at 2 at full, 1.5 on touch / small screens, 1 once lowered). */
+export const pixelRatioFor = (step: QualityStep, devicePixelRatio: number, mobile = false): number =>
+  step === 'full' ? Math.min(mobile ? 1.5 : 2, Math.max(1, devicePixelRatio || 1)) : 1;
 
 export const shadowsFor = (step: QualityStep): boolean => step === 'full' || step === 'lowDpr';
 export const particlesFor = (step: QualityStep): boolean => step !== 'noParticles';

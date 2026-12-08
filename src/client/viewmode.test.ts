@@ -90,8 +90,23 @@ void test('quality ladder: moderately slow frames still step down first', () => 
   assert.deepEqual(feed(q, 60, SETTLE + WINDOW).map((a) => (a.kind === 'lower' ? a.step : a.kind)), ['lowDpr']);
 });
 
+void test('quality ladder: after settling, slow frames step down but never fall back', () => {
+  const q = new QualityLadder();
+  feed(q, 16, SETTLE + WINDOW);
+  assert.equal(q.done, true);
+  const acts = feed(q, 300, (SETTLE + WINDOW) * 6);
+  assert.deepEqual(
+    acts.map((a) => (a.kind === 'lower' ? a.step : a.kind)),
+    ['lowDpr', 'noShadows', 'noParticles']
+  );
+  assert.equal(q.step, 'noParticles');
+});
+
 void test('quality step settings', () => {
   assert.equal(pixelRatioFor('full', 3), 2);
+  assert.equal(pixelRatioFor('full', 3, true), 1.5);
+  assert.equal(pixelRatioFor('full', 1.25, true), 1.25);
+  assert.equal(pixelRatioFor('lowDpr', 3, true), 1);
   assert.equal(pixelRatioFor('lowDpr', 3), 1);
   assert.equal(shadowsFor('noShadows'), false);
   assert.equal(shadowsFor('lowDpr'), true);
