@@ -378,7 +378,7 @@ void test('siegeNumberLine: count, distance to the next milestone, milestone wor
   for (const n of [1, 24, 25, 501, 999, 1000, 123_456]) assert.ok(siegeNumberLine(n).length <= 56, siegeNumberLine(n));
 });
 
-test('twist blurbs: every day reads as a deliberate mode (Classic is pure rules, never "nothing")', () => {
+void test('twist blurbs: every day reads as a deliberate mode (Classic is pure rules, never "nothing")', () => {
   assert.equal(TWIST_INFO.classic.blurb, 'Pure rules, no modifiers. The cleanest scores.');
   for (const { name, blurb } of Object.values(TWIST_INFO)) {
     assert.ok(blurb.length > 0 && blurb.length <= 60, name);
