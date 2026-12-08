@@ -34,6 +34,7 @@ import {
   milestoneText,
   nextStreak,
   parseStreak,
+  shareRival,
   shareText,
   type Comeback,
   type Streak,
@@ -640,6 +641,7 @@ api.post('/run/submit', async (c) => {
       bestStreak: streak?.best ?? 0,
       playersToday: card,
       ...(siegeNumber ? { siegeNumber } : {}),
+      ...(took && prev ? { prev } : {}),
     };
     await redis.hSet(keys.run(runId), { done: JSON.stringify(response) });
     // The result is recorded; flair + dethrone / milestone replies come after, at most once each,
@@ -747,16 +749,18 @@ api.post('/share', async (c) => {
     const endT = Number(h.endT);
     // Read-only: the streak as it stands now (any recorded run counts for its UTC day).
     const streak = liveStreak(await getStreak(username), dayIndexOf(Date.now()));
+    const take = parseTakeResult(h.take);
+    const opponent = shareRival(h.result, { name: h.opp || HOUSE_NAME, score: run.opponentScore }, take?.took ? take.prev : undefined);
     const input = {
       dayIndex: run.dayIndex,
       score,
       result: h.result,
-      opponent: { name: h.opp || HOUSE_NAME, score: run.opponentScore },
+      opponent,
       endT: Number.isFinite(endT) ? endT : 0,
       goalMet: h.goal === '1',
       streak,
       comeback: isComeback(h.comeback) ? h.comeback : null,
-      self: h.opp === username,
+      self: opponent.name === username,
     };
     // The comment body is escaped for Reddit markdown; the response keeps the plain text for the UI.
     const text = shareText(input);

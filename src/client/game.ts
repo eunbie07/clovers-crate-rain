@@ -29,7 +29,7 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { comebackOf, dayNumber, formatCountdown, msUntilNextUtcDay, shareText, streakNudge, streakTitle } from '../shared/social';
+import { comebackOf, dayNumber, formatCountdown, msUntilNextUtcDay, shareRival, shareText, streakNudge, streakTitle } from '../shared/social';
 import type { Timeline } from '../shared/engine/timeline';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
@@ -736,16 +736,17 @@ const boot = async (): Promise<void> => {
       showServerResult(r.data, today.day);
       // The same words the server posts (shared/social.ts shareText, from the recorded result); the
       // server's own text replaces it once posted.
+      const rival = shareRival(r.data.result, { name: p.result.ghostName, score: p.result.ghostScore }, r.data.prev);
       showPreview(
         shareText({
           dayIndex: today.day,
           score: p.result.score,
           result: r.data.result,
-          opponent: { name: p.result.ghostName, score: p.result.ghostScore },
+          opponent: rival,
           endT: p.result.timeline.final.endT,
           streak: r.data.streak,
           comeback: p.ghost ? comebackOf(p.result.timeline, p.ghost, today.rules) : null,
-          self: isMe(p.result.ghostName),
+          self: isMe(rival.name),
         })
       );
       setText('result-msg', null);

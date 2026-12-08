@@ -129,6 +129,8 @@ export type SubmitResponse = {
   playersToday?: number;
   /** The day's run count after this run (this run's place in it). Absent from older servers. */
   siegeNumber?: number;
+  /** On a takeover: the holder actually dethroned (may differ from the ghost fought). Absent from older servers. */
+  prev?: Champion;
 };
 
 export type ShareRequest = { runId: string };

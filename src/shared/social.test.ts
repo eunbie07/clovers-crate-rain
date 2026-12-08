@@ -35,6 +35,7 @@ import {
   nextStreak,
   parseStreak,
   recapText,
+  shareRival,
   shareText,
   shouldAnnounceDethrone,
   siegeLogText,
@@ -441,4 +442,28 @@ void test('comment texts escape names only when md is set', () => {
   const s = { dayIndex: 5, score: 2000, result: 'took_throne' as const, opponent: { name: 'u/a_b', score: 1500 }, endT: 45000 };
   assert.match(shareText(s), /from a_b by 500/);
   assert.match(shareText(s, true), /from a\\_b by 500/);
+});
+
+void test('shareRival: a takeover names the holder actually dethroned, not the ghost fought at start', () => {
+  const D2 = DISPLAY_DAY_ONE_INDEX + 11;
+  const alice = { name: 'Alice', score: 1000 };
+  const bob = { username: 'Bob', score: 1300, ver: 3 };
+  const line = (name: string, prev: typeof bob | undefined, self = false) => {
+    const opponent = shareRival('took_throne', { ...alice, name }, prev);
+    return shareText({ dayIndex: D2, endT: 60_000, score: 1500, result: 'took_throne', opponent, self: self || opponent.name === 'me' });
+  };
+  // Server (plain name) and client ("u/" name) agree; the margin is over Bob's score.
+  assert.match(line('Alice', bob), /took the Golden Carrot from Bob by 200\./);
+  assert.equal(line('u/Alice', bob), line('Alice', bob));
+  // Old run records / responses without prev keep the start-time ghost.
+  assert.match(line('Alice', undefined), /from Alice by 500\./);
+  // The player had taken it back meanwhile: own-record wording against their own score.
+  assert.match(line('Alice', { username: 'me', score: 1450, ver: 4 }), /raised my own record by 50\./);
+  // Bramble took over (fresh day / reset): house wording unchanged.
+  assert.doesNotMatch(line('Alice', { username: HOUSE_NAME, score: 900, ver: 0 }), /from/);
+  // Markdown escaping still applies to the real holder.
+  const esc = shareText({ dayIndex: D2, endT: 0, score: 1500, result: 'took_throne', opponent: shareRival('took_throne', alice, { username: '__x__', score: 1300 }) }, true);
+  assert.match(esc, /from \\_\\_x\\_\\_ by 200/);
+  // Non-takeover results keep the ghost fought.
+  assert.deepEqual(shareRival('defended', alice, bob), alice);
 });

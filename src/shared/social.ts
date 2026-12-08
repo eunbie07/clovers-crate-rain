@@ -89,6 +89,17 @@ export type ShareInput = {
   self?: boolean;
 };
 
+/**
+ * The rival a share line measures against: on a takeover, the holder actually dethroned (the Golden
+ * Carrot may have changed hands since the run started); otherwise the ghost fought.
+ */
+export const shareRival = (
+  result: SubmitResult,
+  ghost: { name: string; score: number },
+  prev?: { username: string; score: number }
+): { name: string; score: number } =>
+  result === 'took_throne' && prev ? { name: prev.username, score: prev.score } : ghost;
+
 /** Close finish: within 50 points or within 3% of the rival's score, whichever is larger. */
 export const isClose = (margin: number, rivalScore: number): boolean => {
   const m = Math.abs(margin);
