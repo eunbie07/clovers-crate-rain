@@ -36,7 +36,7 @@ const open = async (w, h, api, init) => {
   if (init) await ctx.addInitScript(init);
   const page = await ctx.newPage();
   const tag = `${w}x${h}`;
-  page.on('console', (m) => { if (m.type() === 'error' && !(api === null && /Failed to load resource.*503/.test(m.text()))) errors.push(`[${tag}] ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/forced frame error/.test(m.text()) && !(api === null && /Failed to load resource.*503/.test(m.text()))) errors.push(`[${tag}] ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[${tag}] pageerror ${e.message}`));
   const posts = [];
   const scripts = [];
@@ -296,6 +296,75 @@ try {
     const submits = posts.filter((p) => p.path === '/api/run/submit');
     const v = submits[0] ? validateTimeline(submits[0].body.timeline, rules) : null;
     results.h = { before, after, startUp, t1, starts: runN, submits: submits.length, valid: v?.ok, resultTitle: await page.textContent('#result-title') };
+    await ctx.close();
+  }
+  // (i) a frame throws on the start sheet (attract loop), and teardown hits a second throw (a GL
+  // buffer delete): Try again still leaves one canvas, one live WebGL context and no extra
+  // document/window listeners. Debug counters come from the init script (no app code).
+  if (want('i')) {
+    const counters = () => {
+      const live = new Map();
+      const add = EventTarget.prototype.addEventListener;
+      const rem = EventTarget.prototype.removeEventListener;
+      const key = (t, type, fn) => `${t === document ? 'doc' : 'win'}:${type}:${String(fn).length}:${live.size}`;
+      const ids = new WeakMap();
+      EventTarget.prototype.addEventListener = function (type, fn, opts) {
+        if ((this === document || this === window) && fn) {
+          let id = ids.get(fn);
+          if (!id) ids.set(fn, (id = key(this, type, fn)));
+          const k = `${this === document ? 'doc' : 'win'}|${type}|${id}`;
+          if (!live.has(k)) {
+            live.set(k, type);
+            opts?.signal?.addEventListener('abort', () => live.delete(k));
+          }
+        }
+        return add.call(this, type, fn, opts);
+      };
+      EventTarget.prototype.removeEventListener = function (type, fn, opts) {
+        if ((this === document || this === window) && fn && ids.has(fn)) live.delete(`${this === document ? 'doc' : 'win'}|${type}|${ids.get(fn)}`);
+        return rem.call(this, type, fn, opts);
+      };
+      window.__listeners = () => [...live.keys()].map((k) => k.split('|').slice(0, 2).join(':')).sort().join(' ');
+      const gls = [];
+      const get = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (k, ...a) {
+        const c = get.call(this, k, ...a);
+        if (c && /webgl/.test(k) && !gls.includes(c)) gls.push(c);
+        return c;
+      };
+      window.__liveGl = () => gls.filter((g) => !g.isContextLost()).length;
+      const draw = WebGL2RenderingContext.prototype.drawElements;
+      WebGL2RenderingContext.prototype.drawElements = function (...a) {
+        if (window.__throwDraw) {
+          window.__throwDraw = false;
+          throw new Error('forced frame error');
+        }
+        return draw.apply(this, a);
+      };
+      const del = WebGL2RenderingContext.prototype.deleteBuffer;
+      WebGL2RenderingContext.prototype.deleteBuffer = function (...a) {
+        if (window.__throwDelete) {
+          window.__throwDelete = false;
+          throw new Error('forced teardown error');
+        }
+        return del.apply(this, a);
+      };
+    };
+    const { ctx, page } = await open(390, 844, null, counters);
+    await startEnabled(page);
+    await page.waitForTimeout(1500);
+    // The music's one-shot first-gesture listeners go first, so the counts compare like for like.
+    await page.evaluate(() => window.dispatchEvent(new Event('pointerdown')));
+    const before = await page.evaluate(() => ({ listeners: window.__listeners(), gl: window.__liveGl(), canvases: document.querySelectorAll('canvas#scene').length }));
+    const forced = [];
+    page.on('console', (m) => { if (/forced (frame|teardown) error/.test(m.text())) forced.push(m.type()); });
+    await page.evaluate(() => { window.__throwDraw = true; window.__throwDelete = true; });
+    await page.locator('.webgl-card').waitFor({ timeout: 8000 });
+    await page.click('.webgl-card button');
+    await startEnabled(page);
+    await page.waitForTimeout(1500);
+    const after = await page.evaluate(() => ({ listeners: window.__listeners(), gl: window.__liveGl(), canvases: document.querySelectorAll('canvas#scene').length, deleteThrew: window.__throwDelete === false }));
+    results.i = { before, after, forced, ok: after.canvases === 1 && after.gl === 1 && after.listeners === before.listeners };
     await ctx.close();
   }
 } catch (err) {

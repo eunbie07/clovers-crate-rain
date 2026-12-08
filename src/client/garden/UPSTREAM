@@ -71,4 +71,5 @@ Local edits inside copied files (beyond the import rewrite):
   world.ts     path ribbon follows the drawn meadow mesh, 4 strips across, half-unit steps, to z -64; stronger polygon offset.
   terrain.ts   meadowHeight levels a pad under Bramble's picnic blanket (rawHeight is the old function).
   garden.css   @container max-width 360px / 329px rules for the bottom stats.
+  duel.ts      clearAttract(): drops the attract flag without prepare() (view teardown).
 New files (not upstream): day.ts, host.css, UPSTREAM.

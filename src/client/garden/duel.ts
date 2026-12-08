@@ -222,6 +222,11 @@ export class Duel {
     this.prepare();
   }
 
+  /** Teardown only: drops the attract flag (sounds back on) without rebuilding anything. */
+  clearAttract(): void {
+    this.setAttractFlag(false);
+  }
+
   /** Whether the attract loop is on (it may be between loops for a frame). */
   get attracting(): boolean {
     return this.attract;

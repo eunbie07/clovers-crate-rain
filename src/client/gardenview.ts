@@ -531,21 +531,28 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       destroyed = true;
       // Never report from here: a torn-down run does not count.
       reported = true;
-      duel.setAttract(false);
       duel.onFinish = null;
       cancelAnimationFrame(raf);
       window.clearTimeout(lostTimer);
-      ac.abort();
-      ro?.disconnect();
-      hud.clearCallouts();
-      try {
-        disposeScene(world.scene);
-        world.renderer.dispose();
-        world.renderer.forceContextLoss();
-      } catch (err) {
-        console.warn('Garden teardown:', err);
+      // Each step on its own: a frame may already have thrown, and one failure must not leave
+      // listeners live or the WebGL context leaked. clearAttract() only drops the flag (no rebuild).
+      const steps: (() => void)[] = [
+        () => duel.clearAttract(),
+        () => ac.abort(),
+        () => ro?.disconnect(),
+        () => hud.clearCallouts(),
+        () => disposeScene(world.scene),
+        () => world.renderer.dispose(),
+        () => world.renderer.forceContextLoss(),
+        () => root.remove(),
+      ];
+      for (const s of steps) {
+        try {
+          s();
+        } catch (err) {
+          console.warn('Garden teardown:', err);
+        }
       }
-      root.remove();
     },
   };
 };
