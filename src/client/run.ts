@@ -25,6 +25,10 @@ export type RunResult = {
   dangerHit: boolean;
   /** Best combo multiplier used by a pop, in hundredths (130 = ×1.30). */
   bestCombo: number;
+  /** Game ms with a column in the danger zone (garden view; absent from the older views). */
+  dangerMs?: number;
+  /** Resolutions that started with a combo (garden view; absent from the older views). */
+  combos?: number;
   ghostScore: number;
   ghostName: string;
   win: boolean;

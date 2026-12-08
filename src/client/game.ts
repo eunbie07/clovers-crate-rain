@@ -244,6 +244,9 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     chains3: chains3Of(r.timeline),
     dangerHit: r.dangerHit,
     bestCombo: r.bestCombo,
+    // Older views do not measure these: never a goal they did not see.
+    dangerMs: r.dangerMs ?? (r.dangerHit ? Infinity : 0),
+    combos: r.combos ?? 0,
   });
   shown = { r, houseScore, goal, goalOk };
   nudge = null;

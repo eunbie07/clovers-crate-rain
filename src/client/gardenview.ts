@@ -187,6 +187,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
 
   let reported = true;
   let dangerHit = false;
+  /** Game ms with a column in the danger zone (r3 goal). */
+  let dangerMs = 0;
   let failed = false;
   let destroyed = false;
   let readySent = false;
@@ -210,7 +212,9 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       maxChain: st.maxChain,
       stonesBlocked: st.smashed,
       dangerHit,
+      dangerMs,
       bestCombo: st.bestCombo,
+      combos: st.combos,
       ghostScore,
       ghostName: rival.ghostName,
       win: !ko && s.score > ghostScore,
@@ -598,7 +602,10 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       }
       const step = duel.paused ? 0 : dt;
       duel.update(step);
-      if (live() && maxHeight(duel.s.board) >= duel.s.rules.rows - 2) dangerHit = true;
+      if (live() && maxHeight(duel.s.board) >= duel.s.rules.rows - 2) {
+        dangerHit = true;
+        dangerMs += step * 1000;
+      }
       if (teaching && live() && duel.stats.taken > 0) teach('acorns');
       if (cueEl) placeCue();
       if (live() && !sundownSent && !duel.s.over && inLastStand(duel.s.rules, duel.s.t)) {
@@ -641,6 +648,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       duel.setOpponent(rival.ghost, rivalLabel(rival.ghostName));
       showDay();
       dangerHit = false;
+      dangerMs = 0;
       sundownSent = false;
       reported = false;
       unlockAudio();

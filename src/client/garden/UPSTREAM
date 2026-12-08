@@ -210,3 +210,5 @@ Beginner pass (not upstream):
   garden.css   #you-score.punch / @keyframes score-punch (off with prefers-reduced-motion).
   rabbit.ts    acorn target ring: locked colour red 0xe8352a (was orange 0xff8a10, read the same as the amber
                tracking ring); a locked ring draws without depth test, so it shows over Clover standing there.
+Goals r3 (not upstream):
+  duel.ts      stats getter adds `combos` (pops that start a resolution with comboStacks > 0), reset per run.

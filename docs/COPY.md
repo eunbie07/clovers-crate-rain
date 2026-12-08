@@ -67,6 +67,16 @@ there is one): 3 to 4.
 | Yesterday: u/X held the Golden Carrot with 1,234 | Yesterday: u/X, 1,234 |
 | Words: 33 | 20 |
 
+### Daily goal (src/shared/goal.ts; r3 days from 2026-12-09, r2 days keep theirs)
+
+| r2 | r3 |
+|---|---|
+| Make a 4-chain | (same) |
+| Make two 3+ chains | Make a 3-chain and reach 800 pts |
+| Reach 600 pts | Reach 900 pts |
+| Never let a column reach the danger zone | Spend under 5s in the danger zone |
+| Hit a ×1.30 combo or more | Get 2 combos |
+
 ## Twists (src/shared/twists.ts, garden/markup.ts GARDEN_TWISTS; ids unchanged)
 
 | Id | Before | After |

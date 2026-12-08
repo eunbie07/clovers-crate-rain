@@ -77,6 +77,7 @@ export class Duel {
   private smashed = 0;
   private taken = 0;
   private bestCombo = 100;
+  private combos = 0;
   private popStacks = 0;
   private leadSign = 0;
   private leadCalloutT = -10;
@@ -170,6 +171,7 @@ export class Duel {
     this.smashed = 0;
     this.taken = 0;
     this.bestCombo = 100;
+    this.combos = 0;
     this.popStacks = 0;
     this.leadSign = 0;
     this.leadCalloutT = -10;
@@ -597,6 +599,7 @@ export class Duel {
         case 'pop':
           this.wall.pop(e.cells, e.stones, e.falls, e.step, now);
           this.bestCombo = Math.max(this.bestCombo, comboMultHundredths(this.s.rules, e.comboStacks));
+          if (e.step === 1 && e.comboStacks > 0) this.combos++;
           if (e.comboStacks > this.popStacks) {
             sfx.comboUp(e.comboStacks);
             this.hud.callout(`Combo x${comboMultHundredths(this.s.rules, e.comboStacks) / 100}`, 'small', PRIO.info);
@@ -734,8 +737,8 @@ export class Duel {
   }
 
   /** Run stats the host submits. */
-  get stats(): { maxChain: number; smashed: number; bestCombo: number; ko: boolean; taken: number } {
-    return { maxChain: this.maxChain, smashed: this.smashed, bestCombo: this.bestCombo, ko: this.ko, taken: this.taken };
+  get stats(): { maxChain: number; smashed: number; bestCombo: number; combos: number; ko: boolean; taken: number } {
+    return { maxChain: this.maxChain, smashed: this.smashed, bestCombo: this.bestCombo, combos: this.combos, ko: this.ko, taken: this.taken };
   }
 
   /** The last result's plain-text share line. */
