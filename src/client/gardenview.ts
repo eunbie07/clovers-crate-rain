@@ -31,6 +31,8 @@ import type { Today } from './garden/day';
 const DAY_MS = 86_400_000;
 /** How long a lost WebGL context may take to come back (visible page) before the view gives up. */
 const RESTORE_MS = 3000;
+/** Frame spacing when no real run is live (~30 fps; a little under 33.3 ms so 60 Hz keeps every other frame). */
+const IDLE_FRAME_MS = 1000 / 30 - 4;
 
 /** Only the in-play HUD of the garden markup: game.ts has the cards. */
 const HUD_MARKUP = GARDEN_MARKUP.slice(0, Math.max(0, GARDEN_MARKUP.indexOf('<section id="card-start"')));
@@ -432,6 +434,12 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     if (destroyed || failed) return;
     try {
       const t = performance.now();
+      // No real run (start sheet attract loop, result card): about 30 fps. dt spans the skipped
+      // display frames, so the animation runs at the same speed on 60 and 120 Hz screens.
+      if (!live() && t - last < IDLE_FRAME_MS) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
       const dt = Math.min(0.1, (t - last) / 1000);
       last = t;
       if (contextLost) {
