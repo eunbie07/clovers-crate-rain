@@ -25,7 +25,7 @@ await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=metal'] });
 
 /** `store`: localStorage set before the page loads (null: a fresh device, the first run). */
-const open = async (w, h, { store = null, opponent = house, muted = false } = {}) => {
+const open = async (w, h, { store = null, opponent = house, muted = false, submit = null, submitDelay = 0 } = {}) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2 });
   await ctx.addInitScript({ content: `${BOT}\nwindow.__rbot = __rbot;` });
   if (store || muted) {
@@ -48,7 +48,10 @@ const open = async (w, h, { store = null, opponent = house, muted = false } = {}
     if (url.pathname === '/api/today') res = { type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed: `day-${DAY}`, rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 1, bestStreak: 2, threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null };
     else if (url.pathname === '/api/log') res = { type: 'log', day: '', log: [], leaderboard: [], hall: [] };
     else if (url.pathname === '/api/run/start') res = { type: 'runStart', runId: 'r1', opponent, opponentName: 'House Champion', ver: 0, playsLeft: 2 };
-    else if (url.pathname === '/api/run/submit') {
+    else if (url.pathname === '/api/run/submit' && submit) {
+      await new Promise((r) => setTimeout(r, submitDelay));
+      res = submit(body.timeline.final.score);
+    } else if (url.pathname === '/api/run/submit') {
       const s = body.timeline.final.score;
       res = { type: 'submit', result: 'defended', beatOpponent: false, yourScore: s, throneScore: opponent.final.score, rank: 3, champion: { username: 'House Champion', score: opponent.final.score, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 2, playersToday: 4, siegeNumber: 13 };
     } else return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
@@ -149,6 +152,51 @@ try {
       const sheet = `${process.env.TMP ?? OUT}fox-pose-${w}x${h}`;
       for (let i = 0; i < shots.length; i++) (await import('node:fs')).writeFileSync(`${sheet}-${i}.png`, shots[i]);
       results[`fox-${w}`] = { clip, frames: shots.length };
+      await ctx.close();
+    }
+  }
+  if (want('touch')) {
+    // Two fingers: the first one down steers; a second touch is ignored until the first lifts.
+    const { ctx, page } = await open(390, 844, { store: { 'crate-rain-hinted': '1' } });
+    await page.click('#start-btn');
+    await page.waitForFunction(() => window.__duel?.mode === 'playing', null, { timeout: 15000 });
+    results.touch = await page.evaluate(async () => {
+      const duel = window.__duel;
+      const root = document.querySelector('.garden-view');
+      const canvas = root.querySelector('canvas');
+      const r = root.getBoundingClientRect();
+      const xs = root.dataset.cols.split(',').map(Number);
+      const ev = (type, id, col) => canvas.dispatchEvent(new PointerEvent(type, { clientX: r.left + xs[col], clientY: r.top + r.height * 0.55, pointerId: id, bubbles: true, isPrimary: id === 1, pointerType: 'touch' }));
+      const goal = () => duel.run.rabbit.goal;
+      const out = [];
+      ev('pointerdown', 1, 0); out.push(['finger 1 down col 1', goal(), 0]);
+      ev('pointerdown', 2, 5); out.push(['finger 2 down col 6', goal(), 0]);
+      ev('pointermove', 2, 4); out.push(['finger 2 moves col 5', goal(), 0]);
+      ev('pointermove', 1, 2); out.push(['finger 1 moves col 3', goal(), 2]);
+      ev('pointerup', 2, 4); ev('pointermove', 1, 1); out.push(['finger 2 up, finger 1 col 2', goal(), 1]);
+      ev('pointerup', 1, 1); ev('pointerdown', 3, 5); out.push(['finger 1 up, finger 3 down col 6', goal(), 5]);
+      ev('pointerup', 3, 5);
+      return out.map(([what, got, want]) => ({ what, got, want, ok: got === want }));
+    });
+    await ctx.close();
+  }
+  if (want('win')) {
+    // A won run: before the server answers the card claims the duel only; then it follows the server.
+    const weak = { ...house, events: [], final: { ...house.final, score: 0 } };
+    const took = (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 2, playersToday: 4 });
+    const outrun = () => ({ type: 'submit', result: 'defended', beatOpponent: true, yourScore: 1, throneScore: 9_999, rank: 2, champion: { username: 'sproutqueen', score: 9_999, ver: 2 }, playsLeft: 2, streak: 2, bestStreak: 2, playersToday: 4 });
+    for (const [name, submit] of [['took', took], ['outrun', outrun]]) {
+      const { ctx, page } = await open(390, 844, { store: { 'crate-rain-hinted': '1' }, opponent: weak, submit, submitDelay: 3000 });
+      await page.click('#start-btn');
+      drive(page, 'novice').catch(() => {});
+      await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
+      const card = () => page.evaluate(() => ({ title: document.getElementById('result-title').textContent, carrot: !document.getElementById('result-carrot').classList.contains('hidden'), margin: document.getElementById('result-margin').textContent }));
+      const before = await card();
+      await page.screenshot({ path: `${OUT}win-${name}-before-390x844.png` });
+      await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});
+      await page.waitForTimeout(800);
+      results[`win-${name}`] = { before, after: await card() };
+      await page.screenshot({ path: `${OUT}win-${name}-after-390x844.png` });
       await ctx.close();
     }
   }

@@ -454,10 +454,16 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   };
   canvas.addEventListener('pointerup', endSteer, on);
   canvas.addEventListener('pointercancel', endSteer, on);
+  canvas.addEventListener('lostpointercapture', endSteer, on);
+  // Uncaptured pointers (capture refused) may lift outside the canvas: never leave steering stuck on them.
+  window.addEventListener('pointerup', endSteer, on);
+  window.addEventListener('pointercancel', endSteer, on);
   canvas.addEventListener(
     'pointerdown',
     (e) => {
       unlockAudio();
+      // One finger steers: a second touch (or a palm) is ignored until the first lifts.
+      if (steerId !== null && steerId !== e.pointerId) return;
       steerId = e.pointerId;
       try {
         canvas.setPointerCapture(e.pointerId);
