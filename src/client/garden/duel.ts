@@ -61,6 +61,7 @@ export class Duel {
   private lastLandT = 0;
   private lockV = -10;
   private locks = 0;
+  private lockCueShown = false;
   /** The next crate's badge, landing ring and drop line. */
   readonly cue = new CrateCue();
   private rings: RingView[] = [];
@@ -163,6 +164,7 @@ export class Duel {
     this.lastLandT = 0;
     this.lockV = -10;
     this.locks = 0;
+    this.lockCueShown = false;
     this.mode = 'idle';
     this.paused = false;
     this.runClock = 0;
@@ -412,8 +414,10 @@ export class Duel {
         this.locks++;
         // Teach by doing: the first few times a crate locks onto him, one word says what to do.
         if (this.run && e.col === rabbitCol(this.run)) {
-          if (this.onTeach && this.locks === 1) this.onTeach('lock');
-          else if (this.locks <= 3) this.hud.callout('Hop!', '', PRIO.danger);
+          if (this.onTeach && !this.lockCueShown) {
+            this.lockCueShown = true;
+            this.onTeach('lock');
+          } else if (this.locks <= 3) this.hud.callout('Hop!', '', PRIO.danger);
         }
         this.wall.flashLane(e.col);
         break;

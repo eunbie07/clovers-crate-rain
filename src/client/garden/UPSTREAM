@@ -157,6 +157,8 @@ Lead callout (not upstream):
                callout (it was, nearly always, so "Passed <name>!" never showed).
   rabbit.ts    FRONT_Z (mochi 0.24): Clover and his shadow stand a little in front of the crates'
                middle plane, so the larger head is not cut by a taller neighbour column.
+  duel.ts      the first-run "Locked" cue fires on the first crate lock on Clover's column (own flag,
+               lockCueShown), not only when it is the first lock overall.
 Clover crate scenery (not upstream):
   world.ts     Clover's veg patch grows four-leaf clover sprigs where it had cabbages (the green
                crate is a clover now).
