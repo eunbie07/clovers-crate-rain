@@ -1,8 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { rulesForTwist } from '../../shared/engine/rules.ts';
+import { getTimeline } from '../../shared/engine/game.ts';
+import { R3_START_DAY_INDEX, TWIST_IDS, rulesForTwist, twistForDay } from '../../shared/engine/rules.ts';
 import { maxResolutionGain, type Timeline } from '../../shared/engine/timeline.ts';
 import { generateHouseTimeline } from '../../shared/gen/bot.ts';
+import { PERSONAS, botAct, createBot } from '../../rabbit/bot.ts';
+import { createNaive, naiveAct } from '../../rabbit/naive.ts';
+import { TICK_MS, createRun, step } from '../../rabbit/run.ts';
 import {
   MAX_EVENTS,
   checkSubmission,
@@ -136,4 +140,41 @@ void test('parseDoneResponse replays a stored submit response only', () => {
   assert.equal(parseDoneResponse(undefined), null);
   assert.equal(parseDoneResponse('{'), null);
   assert.equal(parseDoneResponse(JSON.stringify({ ...done, type: 'today' })), null);
+});
+
+void test('r3 Rabbit Runs (naive and sharp, every twist) pass checkSubmission; forged and wrong-day ones do not', () => {
+  for (let d = R3_START_DAY_INDEX; d < R3_START_DAY_INDEX + TWIST_IDS.length; d++) {
+    const { rules: r3 } = twistForDay(d);
+    assert.equal(r3.colors, 3);
+    const seed = `day-${d}`;
+    const ghost = generateHouseTimeline(r3, seed);
+    assert.equal(checkSubmission(ghost, r3, START, AFTER).ok, true, `${r3.ver} house`);
+    for (const who of ['naive', 'sharp'] as const) {
+      const run = createRun(r3, seed, { opponent: ghost });
+      const naive = createNaive(seed);
+      const persona = PERSONAS['sharp'];
+      assert.ok(persona);
+      const bot = createBot(persona, seed);
+      while (!run.game.over) {
+        if (who === 'naive') naiveAct(naive, run);
+        else botAct(bot, run);
+        step(run, run.t + TICK_MS);
+      }
+      const timeline = JSON.parse(JSON.stringify(getTimeline(run.game))) as Timeline;
+      assert.ok(timeline.events.length > 0, `${r3.ver} ${who} popped`);
+      assert.deepEqual(checkSubmission(timeline, r3, START, AFTER), { ok: true, timeline }, `${r3.ver} ${who}`);
+      const last = timeline.events.at(-1);
+      assert.ok(last);
+      const forged: Timeline = {
+        ...timeline,
+        events: [...timeline.events.slice(0, -1), { ...last, scoreAfter: last.scoreAfter + maxResolutionGain(r3, last.chain) }],
+        final: { ...timeline.final, score: timeline.final.score + maxResolutionGain(r3, last.chain) },
+      };
+      assert.deepEqual(checkSubmission(forged, r3, START, AFTER), { ok: false, error: 'score gain too large' });
+      assert.deepEqual(checkSubmission(timeline, twistForDay(R3_START_DAY_INDEX - 1).rules, START, AFTER), {
+        ok: false,
+        error: 'version mismatch',
+      });
+    }
+  }
 });

@@ -401,7 +401,7 @@ void test('siegeNumberLine: count, distance to the next milestone, milestone wor
 
 void test('twist blurbs: every day reads as a deliberate mode in six words or fewer', () => {
   assert.equal(TWIST_INFO.classic.blurb, 'Plain rules. Cleanest scores.');
-  assert.equal(TWIST_INFO.calm.name, 'Three Kinds Day');
+  assert.equal(TWIST_INFO.calm.name, 'Lazy Mole Day');
   for (const { name, blurb } of Object.values(TWIST_INFO)) {
     assert.ok(blurb.length > 0 && blurb.split(/\s+/).length <= 6, name);
     assert.doesNotMatch(blurb, /nothing|veg|cabbage|\u2014/i, name);

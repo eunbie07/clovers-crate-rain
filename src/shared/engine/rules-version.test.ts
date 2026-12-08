@@ -217,6 +217,17 @@ void test('Day 1 and Day 2 keep the exact r2 rules; Dec 9 on is r3', () => {
   const r3 = twistForDay(L + 2).rules;
   assert.equal(r3.ver, 'r3-calm');
   assert.equal(r3.colors, 3);
+  // r3 pop-frequency tuning: three kinds and a 2 s crate beat every day; calm is slower soil instead.
+  assert.equal(r3.riseIntervalMs, 10000);
+  for (const id of ['classic', 'rush', 'calm', 'heavy', 'deepStart'] as const) {
+    const r = rulesForTwist(id, 'r3');
+    assert.equal(r.colors, 3, id);
+    assert.equal(r.beatMs, 2000, id);
+    assert.equal(rulesForTwist(id).beatMs, undefined, id);
+  }
+  assert.equal(rulesForTwist('rush', 'r3').riseIntervalMs, 6000);
+  assert.equal(rulesForTwist('classic', 'r3').riseIntervalMs, 7000);
+  assert.equal(rulesForTwist('deepStart', 'r3').startRows, 4);
   assert.equal(r3.lastStandMs, 10000);
   assert.equal(r3.lastStandMultHundredths, 150);
   assert.equal(r3.smashPerStep, true);

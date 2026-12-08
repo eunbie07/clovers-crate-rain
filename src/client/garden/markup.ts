@@ -124,7 +124,7 @@ export const GARDEN_MARKUP = `
 export const GARDEN_TWISTS: Record<string, { name: string; blurb: string }> = {
   classic: { name: 'Sunny Day', blurb: 'Plain rules. Cleanest scores.' },
   rush: { name: 'Mole Day', blurb: 'The soil rises every 6 seconds.' },
-  calm: { name: 'Three Kinds Day', blurb: 'Three crate kinds: easier matches.' },
+  calm: { name: 'Lazy Mole Day', blurb: 'The soil rises every 10 seconds.' },
   heavy: { name: 'Acorn Season', blurb: 'One more acorn per throw.' },
   deepStart: { name: 'Messy Shed', blurb: 'The planter starts four rows full.' },
 };

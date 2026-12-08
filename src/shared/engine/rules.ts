@@ -42,6 +42,12 @@ export type Rules = {
   lastStandMultHundredths?: number;
   /** r3 only: each chain step smashes `step` incoming boulders (1, then 2, ...) instead of one per popped crest. */
   smashPerStep?: boolean;
+  /**
+   * r3 only: crate beat of the Rabbit Run layer (landing to landing, ms, Sundown included). Absent on r2,
+   * which keeps the layer's own RABBIT_TUNING beat. The server never simulates the beat (validation is
+   * timeline plausibility), but it lives here so a day's rules are one versioned value everywhere.
+   */
+  beatMs?: number;
 };
 
 export const DEFAULT_RULES: Rules = {
@@ -84,12 +90,24 @@ export const TWIST_OVERRIDES: Record<TwistId, Partial<Rules>> = {
 /**
  * What r3 changes on top of DEFAULT_RULES (twist overrides still apply after these). Volleys are
  * lighter because a plain match now smashes only one boulder (tuned with tools/house-bot-eval.ts).
+ * Three crate kinds and a slower crate beat make pops come about twice as often for a slow, greedy
+ * first-time player (tuned with tools/pop-sim.ts against src/rabbit/naive.ts).
  */
 export const R3_OVERRIDES: Partial<Rules> = {
+  colors: 3,
+  beatMs: 2000,
   lastStandMs: 10000,
   lastStandMultHundredths: 150,
   smashPerStep: true,
   attackStones: [0, 0, 1, 2, 4],
+};
+
+/**
+ * r3 twist overrides, applied after TWIST_OVERRIDES. Three kinds is the r3 base, so 'calm' (the id
+ * stays for stored keys) becomes Lazy Mole Day: the soil rises every 10 s instead of every 7.
+ */
+export const R3_TWIST_OVERRIDES: Partial<Record<TwistId, Partial<Rules>>> = {
+  calm: { riseIntervalMs: 10000 },
 };
 
 /** Rules for a twist under a rules version. Prefer twistForDay(dayIndex): it picks the version for the day. */
@@ -97,6 +115,7 @@ export const rulesForTwist = (id: TwistId, version: RulesVersion = RULES_VERSION
   ...DEFAULT_RULES,
   ...(version === RULES_VERSION_R3 ? R3_OVERRIDES : {}),
   ...TWIST_OVERRIDES[id],
+  ...(version === RULES_VERSION_R3 ? R3_TWIST_OVERRIDES[id] : {}),
   ver: `${version}-${id}`,
 });
 

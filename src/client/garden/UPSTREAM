@@ -179,3 +179,6 @@ Judges' clarity pass (not upstream):
                .side-info (display none; docked: a panel right of the planter mirroring the left one).
 Review fixes (not upstream):
   rabbit.ts / fox.ts  console.info("[skin] clover 48ms") once per skin build (buildSkin's own ms).
+Pop frequency, r3 rules (not upstream):
+  markup.ts    GARDEN_TWISTS calm is 'Lazy Mole Day' / 'The soil rises every 10 seconds.' (r3 has three
+               crate kinds every day, so calm now means slower soil; same text as TWIST_INFO).

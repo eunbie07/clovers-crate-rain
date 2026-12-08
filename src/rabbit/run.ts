@@ -183,9 +183,9 @@ export const input = (run: RabbitRun, cmd: RabbitInput): void => {
   }
 };
 
-/** Current beat (landing to landing), faster in the Last Stand. */
+/** Current beat (landing to landing): the day's rules beat (r3), else the tuning's, which may differ in the Last Stand. */
 export const beatAt = (run: RabbitRun, t: number): number =>
-  inLastStand(run.game.rules, t) ? run.tun.lastStandBeatMs : run.tun.beatMs;
+  run.game.rules.beatMs ?? (inLastStand(run.game.rules, t) ? run.tun.lastStandBeatMs : run.tun.beatMs);
 
 const bonk = (run: RabbitRun, t: number, col: number, cause: BonkCause, out: RabbitEvent[]): void => {
   const r = run.rabbit;

@@ -23,7 +23,7 @@ You are Clover, a rabbit standing on a stack of crates in a garden planter. In y
 ## Daily content
 
 - A new post at 00:05 UTC, with one seed for everyone.
-- A twist on a 5-day cycle: Sunny Day, Mole Day, Three Kinds Day, Acorn Season, Messy Shed.
+- A twist on a 5-day cycle: Sunny Day, Mole Day, Lazy Mole Day, Acorn Season, Messy Shed.
 - A small optional goal, 3 ranked runs a day, and a Hall of Hoppers for each day's Top Hopper.
 
 ## How it was built

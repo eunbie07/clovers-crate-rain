@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createBoard, type Board } from '../shared/engine/board.ts';
-import { DEFAULT_RULES, type Rules } from '../shared/engine/rules.ts';
+import { DEFAULT_RULES, rulesForTwist, type Rules } from '../shared/engine/rules.ts';
 import type { Timeline } from '../shared/engine/timeline.ts';
 import { PERSONAS, botAct, createBot } from './bot.ts';
 import {
@@ -83,6 +83,18 @@ void test('the beat repeats every beatMs from landing to landing', () => {
   const ev = step(run, T.firstLockMs + T.fallMs + 3 * T.beatMs);
   const lands = of(ev, 'crestLand').map((e) => e.t);
   assert.deepEqual(lands, [0, 1, 2, 3].map((k) => T.firstLockMs + T.fallMs + k * T.beatMs));
+});
+
+void test('r3 rules carry the beat (2 s, Sundown too); r2 keeps the tuning beat', () => {
+  const lands = (rules: Rules): number[] => {
+    const run = createRun({ ...rules, riseIntervalMs: 1e9 }, 'rabbit-test', { board: empty(), queue: queue() }, T, 2);
+    // Keep out of the crest's way so no bonk shifts anything.
+    input(run, { kind: 'hold', dir: 1 });
+    return of(finishRun(run), 'crestLand').map((e) => e.t);
+  };
+  const gaps = (ts: number[]): Set<number> => new Set(ts.slice(1).map((t, i) => t - (ts[i] ?? 0)));
+  assert.deepEqual(gaps(lands(rulesForTwist('classic', 'r3'))), new Set([2000]));
+  assert.deepEqual(gaps(lands(rulesForTwist('classic'))), new Set([T.beatMs]));
 });
 
 void test('a crest landing on the rabbit bonks him: stunned, combo reset, never a knock-out', () => {
