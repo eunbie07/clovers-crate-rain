@@ -46,7 +46,7 @@ const open = async (w, h, api, init) => {
     if (!api) return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
     const body = route.request().postData();
     if (route.request().method() === 'POST') posts.push({ path: url.pathname, body: body ? JSON.parse(body) : null });
-    const res = api(url.pathname, body ? JSON.parse(body) : null);
+    const res = await api(url.pathname, body ? JSON.parse(body) : null);
     return route.fulfill({ status: res.status ?? 200, contentType: 'application/json', body: JSON.stringify(res.body ?? res) });
   });
   await page.goto(BASE);
@@ -191,6 +191,111 @@ try {
     }
     await shot(page, `f-${w}x${h}-inset-container`);
     results[`f ${w}x${h}`] = { got, ok: got.every(([a, b]) => a === b) };
+    await ctx.close();
+  }
+  // Page visibility and WebGL context helpers for (g) / (h).
+  const setHidden = (page, on) => page.evaluate((v) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => v });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, on);
+  const lose = (page) => page.evaluate(() => {
+    window.__lc = document.querySelector('.garden-view canvas').getContext('webgl2').getExtension('WEBGL_lose_context');
+    window.__lc.loseContext();
+  });
+  const restore = (page) => page.evaluate(() => window.__lc.restoreContext());
+  const clock = (page) => page.textContent('.garden-view #time');
+
+  // (g) pause sources: 2a hide -> pause -> context lost while hidden -> back -> Resume before the
+  // restore -> restore inside 3 s -> runs after the countdown; keys work after the resume.
+  // 2b loss mid-play -> hide -> back -> restore with the pause card up -> stays paused until Resume.
+  if (want('g')) {
+    const { ctx, page } = await open(390, 844, null);
+    await startEnabled(page);
+    await page.click('#start-btn');
+    await hop(page, 3000);
+    await setHidden(page, true);
+    await page.waitForTimeout(200);
+    await lose(page);
+    await page.waitForTimeout(500);
+    await setHidden(page, false);
+    await page.click('#resume-btn');
+    await page.waitForTimeout(1000);
+    await restore(page);
+    await page.waitForTimeout(1800);
+    const a1 = await clock(page);
+    await page.waitForTimeout(1200);
+    const a2 = await clock(page);
+    const colA = await page.evaluate(() => document.querySelector('.garden-view').dataset.col);
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.down(colA === '0' ? 'ArrowRight' : 'ArrowLeft');
+      await page.waitForTimeout(250);
+      await page.keyboard.up(colA === '0' ? 'ArrowRight' : 'ArrowLeft');
+    }
+    await page.waitForTimeout(400);
+    const colB = await page.evaluate(() => document.querySelector('.garden-view').dataset.col);
+    results.g_2a = { a1, a2, runs: a1 !== a2, card: await page.locator('.webgl-card').count(), pause: await page.locator('#pause:not(.hidden)').count(), keys: { colA, colB, moved: colA !== colB }, focus: await page.evaluate(() => document.activeElement?.id) };
+    // 2b on the same run
+    await lose(page);
+    await page.waitForTimeout(400);
+    await setHidden(page, true);
+    await page.waitForTimeout(3500);
+    await setHidden(page, false);
+    await page.waitForTimeout(500);
+    await restore(page);
+    const b1 = await clock(page);
+    await page.waitForTimeout(1500);
+    const b2 = await clock(page);
+    const pauseUp = await page.locator('#pause:not(.hidden)').count();
+    await page.click('#resume-btn');
+    await page.waitForTimeout(2600);
+    const b3 = await clock(page);
+    await page.waitForTimeout(1000);
+    const b4 = await clock(page);
+    results.g_2b = { b1, b2, frozenWhileCardUp: b1 === b2, pauseUp, b3, b4, runsAfterResume: b3 !== b4, card: await page.locator('.webgl-card').count() };
+    await ctx.close();
+  }
+
+  // (h) the view fails while POST /api/run/start is in flight: the play is spent, the card says so,
+  // and Try again gives a working start card (a full run to the result card on the new view).
+  if (want('h')) {
+    let runN = 0;
+    let release;
+    const api = async (path, body) => {
+      if (path === '/api/today') return todayBody();
+      if (path === '/api/log') return { type: 'log', day: '', log: [], leaderboard: [], hall: [] };
+      if (path === '/api/run/start') {
+        runN++;
+        if (runN === 1) await new Promise((r) => (release = r));
+        return { type: 'runStart', runId: `r${runN}`, opponent: house, opponentName: 'House Champion', ver: 0, playsLeft: 3 - runN };
+      }
+      if (path === '/api/run/submit') {
+        const s = body.timeline.final.score;
+        return { type: 'submit', result: 'defended', beatOpponent: false, yourScore: s, throneScore: house.final.score, rank: 2, champion: { username: 'House Champion', score: house.final.score, ver: 0 }, playsLeft: 1, streak: 1, bestStreak: 2, playersToday: 4, siegeNumber: 13 };
+      }
+      return { status: 404, body: { status: 'error', code: 'not_found', message: 'nope' } };
+    };
+    const { ctx, page, posts } = await open(390, 844, api);
+    await startEnabled(page);
+    await page.click('#start-btn');
+    await page.waitForTimeout(300);
+    await lose(page);
+    await page.locator('.webgl-card').waitFor({ timeout: 8000 });
+    const before = await page.textContent('.webgl-card');
+    release();
+    await page.waitForTimeout(600);
+    await shot(page, 'e-390x844-start-race');
+    const after = await page.textContent('.webgl-card');
+    const startUp = await page.locator('#start:not(.hidden)').count();
+    await page.click('.webgl-card button');
+    await startEnabled(page);
+    await page.click('#start-btn');
+    await page.waitForTimeout(1500);
+    const t1 = await clock(page);
+    await hop(page, 47000);
+    await page.locator('#result:not(.hidden)').waitFor({ timeout: 15000 });
+    const submits = posts.filter((p) => p.path === '/api/run/submit');
+    const v = submits[0] ? validateTimeline(submits[0].body.timeline, rules) : null;
+    results.h = { before, after, startUp, t1, starts: runN, submits: submits.length, valid: v?.ok, resultTitle: await page.textContent('#result-title') };
     await ctx.close();
   }
 } catch (err) {
