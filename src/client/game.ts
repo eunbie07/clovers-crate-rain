@@ -249,12 +249,14 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   nudge = null;
   // Its panes start closed on every result (an open list overflowed the card on phones).
   openPane(null, 'result');
+  // A win is only over the rival raced until the server says the Golden Carrot moved (someone may
+  // have set a higher score meanwhile): showServerResult upgrades it, carrot and all.
   el('result-title').textContent = r.ko
     ? 'Planter overflowed'
     : r.win
-      ? 'You took the Golden Carrot!'
+      ? `You beat ${titleName(r.ghostName)}!`
       : `${titleName(r.ghostName)} held on`;
-  showCell('result-carrot', !r.ko && r.win);
+  showCell('result-carrot', false);
   setText('share-preview', null);
   setText('result-sub', null);
   setText('result-margin', marginLine(r, brag));

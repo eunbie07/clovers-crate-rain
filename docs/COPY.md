@@ -110,7 +110,7 @@ Row full!, Combo x1.3 (was x1.30), Popped 3!, 2 acorns in, Planter full!, 3 chai
 
 | Item | Before | After |
 |---|---|---|
-| Title | You took the Golden Carrot! / u/X held on / Planter overflowed | (same) |
+| Title | You took the Golden Carrot! / u/X held on / Planter overflowed | (same), but a won run first reads You beat u/X! (no carrot) until the server confirms the Golden Carrot (then the title and the carrot pop); an unranked win stays You beat u/X! |
 | Margin, loss (no Golden Carrot) | Lost by 40. | Leads with the first true one of: New best! / Best today! / +120 from last run. / 4 chain! (3 or more) / Lasted all 45s., then Lost by 40. (or Tied.). From this device's past scores (localStorage crate-rain-runs) and the run; none true: unchanged. After an overflow: the brag, then Column 3 filled at 36.2s. (the title says the loss). Wins unchanged. |
 | Margin, KO | Column 3 filled up at 36.2s. | Column 3 filled at 36.2s. |
 | Took it | Everyone today now races your run. | Everyone now races your run. |
