@@ -1,5 +1,23 @@
 @import './fonts-game.css';
 
+:root {
+  --g-ink: #5a3417;
+  --g-ink-soft: #7a5233;
+  --g-cream: #fff8e8;
+  --g-cream-2: #f6e8c8;
+  --g-leaf: #5cc05a;
+  --g-leaf-tint: #e4f4d6;
+  --g-leaf-dark: #2b7a2a;
+  --g-sky: #6cc4ff;
+  --g-sky-bg: #8fd3ff;
+  --g-sky-dark: #1b64a8;
+  --g-carrot: #ff8a2a;
+  --g-carrot-dark: #b8540c;
+  --g-berry: #b3262f;
+  --g-sun: #ffd23a;
+  --g-font: 'Fredoka', 'Arial Rounded MT Bold', 'Nunito', system-ui, sans-serif;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -10,9 +28,9 @@ body {
   padding: 0;
   height: 100%;
   overflow: hidden;
-  background: #3c352f;
-  color: #3a2a1a;
-  font-family: Alegreya, Georgia, 'Times New Roman', serif;
+  background: var(--g-sky-bg);
+  color: var(--g-ink);
+  font-family: var(--g-font);
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
@@ -39,7 +57,7 @@ body {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  background: rgba(42, 28, 14, 0.55);
+  background: rgba(36, 92, 58, 0.3);
   z-index: 10;
 }
 
@@ -50,12 +68,10 @@ body {
 .card {
   width: min(380px, 100%);
   padding: 24px 22px 22px;
-  border-radius: 14px;
-  background: #efe0bd;
-  border: 4px solid #5a5148;
-  box-shadow:
-    0 0 0 2px #3c352f,
-    0 12px 30px rgba(0, 0, 0, 0.45);
+  border-radius: 26px;
+  background: var(--g-cream);
+  border: 4px solid var(--g-ink);
+  box-shadow: 0 6px 0 var(--g-ink);
   text-align: center;
   max-height: 100%;
   overflow-y: auto;
@@ -63,37 +79,41 @@ body {
 
 .card h1 {
   margin: 6px 0 4px;
-  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-family: var(--g-font);
   font-size: 28px;
+  font-weight: 700;
   letter-spacing: 0;
+  color: var(--g-ink);
 }
 
 .sub {
   margin: 0 0 12px;
-  color: #6b5639;
-  font-style: italic;
+  color: var(--g-ink-soft);
+  font-style: normal;
 }
 
-/* Today's twist on a swallow-tailed pennant. */
+/* Today's twist: a leaf-green pill sticker. */
 .twist {
   display: flex;
   flex-direction: column;
   gap: 1px;
   margin: 0 auto 14px;
-  padding: 7px 26px 8px;
-  background: linear-gradient(#8e2219, #7a1d16);
-  color: #fff4dc;
-  clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%, 14px 50%);
+  padding: 7px 20px 8px;
+  border-radius: 18px;
+  background: var(--g-leaf-tint);
+  border: 3px solid var(--g-leaf);
+  color: var(--g-ink);
 }
 
 .twist strong {
   font-size: 18px;
-  color: #ffe08a;
+  font-weight: 600;
+  color: var(--g-leaf-dark);
 }
 
 .twist .blurb {
   font-size: 14px;
-  font-style: italic;
+  font-style: normal;
 }
 
 .howto {
@@ -110,31 +130,32 @@ body {
   padding-left: 18px;
 }
 
-/* Small gilt lozenge instead of a default disc bullet. */
+/* A little clover-green dot instead of a default disc bullet. */
 .howto li::before {
   content: '';
   position: absolute;
   left: 3px;
   top: 0.55em;
-  width: 7px;
-  height: 7px;
-  background: #b3261e;
-  border: 1px solid #7a1d16;
-  transform: rotate(45deg);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--g-leaf);
+  border: 2px solid var(--g-leaf-dark);
 }
 
 .btn {
   width: 100%;
   padding: 14px 16px;
   border: none;
-  border-radius: 10px;
-  background: #b3261e;
-  box-shadow: inset 0 -4px 0 #7a1d16;
-  color: #fff4dc;
-  font-family: Cinzel, Georgia, 'Times New Roman', serif;
-  font-size: 18px;
-  letter-spacing: 0.5px;
-  font-weight: bold;
+  border-radius: 18px;
+  background: var(--g-carrot);
+  border: 3px solid var(--g-ink);
+  box-shadow: 0 4px 0 var(--g-ink);
+  color: var(--g-ink);
+  font-family: var(--g-font);
+  font-size: 19px;
+  letter-spacing: 0.3px;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -144,8 +165,8 @@ body {
 }
 
 .btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: inset 0 -2px 0 #7a1d16;
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--g-ink);
 }
 
 .sprite {
@@ -162,9 +183,19 @@ body {
 }
 
 .crest {
-  width: 30px;
-  height: 30px;
-  filter: drop-shadow(0 2px 0 rgba(42, 28, 14, 0.35));
+  width: 44px;
+  height: 44px;
+  filter: drop-shadow(0 2px 0 rgba(90, 52, 23, 0.3));
+  animation: crate-bob 2.4s ease-in-out infinite;
+}
+
+.crest:nth-child(2) { animation-delay: 0.3s; }
+.crest:nth-child(3) { animation-delay: 0.6s; }
+.crest:nth-child(4) { animation-delay: 0.9s; }
+
+@keyframes crate-bob {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -3px; }
 }
 
 .crest:nth-child(even) {
@@ -189,7 +220,7 @@ body {
 .versus .label {
   font-size: 13px;
   text-transform: uppercase;
-  color: #5a4426;
+  color: var(--g-ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -199,40 +230,40 @@ body {
 .versus .foe .who {
   max-width: 150px;
   font-size: 13px;
-  font-weight: bold;
-  color: #5a4426;
+  font-weight: 600;
+  color: var(--g-ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .versus .you strong {
-  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-family: var(--g-font);
   font-size: 34px;
   line-height: 1.05;
-  color: #173a7a;
+  color: var(--g-sky-dark);
 }
 
 .versus .foe strong {
-  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-family: var(--g-font);
   font-size: 20px;
   line-height: 1.3;
-  color: #7a1d16;
+  color: var(--g-carrot-dark);
 }
 
 .versus .vs {
   padding-bottom: 6px;
-  font-style: italic;
-  color: #5c4830;
+  font-style: normal;
+  color: var(--g-ink-soft);
 }
 
 /* "Won by 1,307. You led from 31.4s." */
 .margin {
   margin: -4px 0 8px;
   font-size: 15px;
-  font-weight: bold;
+  font-weight: 600;
   font-variant-numeric: lining-nums;
-  color: #3a2a1a;
+  color: var(--g-ink);
 }
 
 .margin.hidden {
@@ -244,10 +275,10 @@ body {
   margin: 0 0 12px;
   padding: 4px 12px;
   border-radius: 999px;
-  background: #e3d0a3;
+  background: var(--g-leaf-tint);
   font-size: 15px;
-  font-weight: bold;
-  color: #3a2a1a;
+  font-weight: 600;
+  color: var(--g-ink);
 }
 
 .progress.hidden {
@@ -263,43 +294,43 @@ body {
 
 .stats div {
   padding: 8px 4px;
-  border-radius: 8px;
-  background: #e3d0a3;
+  border-radius: 14px;
+  background: var(--g-leaf-tint);
 }
 
 .stats dt {
   font-size: 13px;
   text-transform: uppercase;
-  color: #5a4426;
+  color: var(--g-ink-soft);
 }
 
 .stats .you dd {
-  color: #173a7a;
+  color: var(--g-sky-dark);
 }
 
 .stats .foe dd {
-  color: #7a1d16;
+  color: var(--g-carrot-dark);
 }
 
 .stats dd {
-  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-family: var(--g-font);
   margin: 2px 0 0;
   font-size: 24px;
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .throne-line {
   margin: 0 0 14px;
   font-size: 15px;
-  font-weight: bold;
-  color: #7a1d16;
+  font-weight: 600;
+  color: var(--g-carrot-dark);
 }
 
 .msg {
   margin: 10px 0 0;
   font-size: 14px;
-  font-style: italic;
-  color: #7a1d16;
+  font-style: normal;
+  color: var(--g-carrot-dark);
 }
 
 .hidden {
@@ -309,19 +340,19 @@ body {
 .board {
   margin: 0 0 14px;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: #e3d0a3;
+  border-radius: 14px;
+  background: var(--g-leaf-tint);
   text-align: left;
   font-size: 13px;
   line-height: 1.4;
 }
 
 .board h2 {
-  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-family: var(--g-font);
   margin: 0 0 4px;
   font-size: 13px;
   text-transform: uppercase;
-  color: #5a4426;
+  color: var(--g-ink-soft);
 }
 
 .board ol,
@@ -337,7 +368,7 @@ body {
 
 .board .empty {
   margin: 0 0 6px;
-  font-style: italic;
+  font-style: normal;
 }
 
 /* ---------------------------------------------------------------- start / result essentials */
@@ -391,7 +422,7 @@ body {
   margin: 0;
   font-size: 13px;
   font-weight: normal;
-  color: #5c4830;
+  color: var(--g-ink-soft);
 }
 
 .stats dd.note:empty {
@@ -411,15 +442,15 @@ body {
   margin: 10px 0 0;
   font-size: 13px;
   white-space: pre-line;
-  color: #5c4830;
+  color: var(--g-ink-soft);
 }
 
 .author {
   margin: 2px 0 0;
   font-size: 12px;
-  font-style: italic;
+  font-style: normal;
   line-height: 1.3;
-  color: #5c4830;
+  color: var(--g-ink-soft);
 }
 
 .actions {
@@ -431,15 +462,16 @@ body {
 
 .btn-alt {
   padding: 10px 12px;
-  background: #efe0bd;
-  border: 2px solid #5a5148;
-  box-shadow: inset 0 -3px 0 #c9b083;
-  color: #3a2a1a;
+  background: var(--g-cream);
+  border: 3px solid var(--g-ink);
+  box-shadow: 0 3px 0 var(--g-ink);
+  color: var(--g-ink);
   font-size: 15px;
 }
 
 .btn-alt:active:not(:disabled) {
-  box-shadow: inset 0 -1px 0 #c9b083;
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--g-ink);
 }
 
 .btn-alt.hidden {
@@ -456,7 +488,7 @@ body {
   border: 0;
   font: inherit;
   font-size: 14px;
-  color: #5c4830;
+  color: var(--g-ink-soft);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -466,21 +498,21 @@ body {
 }
 
 .btn-link:focus-visible {
-  outline: 3px solid #e5b22a;
+  outline: 3px solid var(--g-sky-dark);
   outline-offset: 2px;
 }
 
 .btn:focus-visible {
-  outline: 3px solid #e5b22a;
+  outline: 3px solid var(--g-sky-dark);
   outline-offset: 2px;
 }
 
 /* Collapsed sections are framed rows with a chevron: they read as something to tap, not stray text. */
 details.log {
   margin-top: 10px;
-  border: 2px solid #cdb68a;
-  border-radius: 10px;
-  background: #e3d0a3;
+  border: 2px solid var(--g-leaf);
+  border-radius: 16px;
+  background: var(--g-leaf-tint);
   text-align: left;
   overflow: hidden;
 }
@@ -503,9 +535,9 @@ details.log summary {
   cursor: pointer;
   list-style: none;
   font-size: 15px;
-  font-weight: bold;
+  font-weight: 600;
   line-height: 1.2;
-  color: #3a2a1a;
+  color: var(--g-ink);
 }
 
 details.log summary::-webkit-details-marker {
@@ -519,8 +551,8 @@ details.log summary::after {
   width: 8px;
   height: 8px;
   margin: -4px 2px 0 0;
-  border-right: 2.5px solid #7a1d16;
-  border-bottom: 2.5px solid #7a1d16;
+  border-right: 2.5px solid var(--g-carrot-dark);
+  border-bottom: 2.5px solid var(--g-carrot-dark);
   transform: rotate(45deg);
   transition: transform 0.15s ease;
 }
@@ -531,33 +563,36 @@ details.log[open] summary::after {
 }
 
 details.log[open] summary {
-  border-bottom: 1px solid #cdb68a;
+  border-bottom: 1px solid var(--g-leaf);
 }
 
 details.log summary:active {
-  background: #d9c393;
+  background: #d3ecbd;
 }
 
 details.log .board {
   margin: 0;
   border-radius: 0;
-  background: #ead8b0;
+  background: var(--g-cream);
 }
 
 details.log summary:focus-visible {
-  outline: 3px solid #e5b22a;
+  outline: 3px solid var(--g-sky-dark);
   outline-offset: -3px;
 }
 
 details.log .howto {
   margin: 0;
   padding: 8px 12px 10px;
-  background: #ead8b0;
+  background: var(--g-cream);
 }
 
 @media (prefers-reduced-motion: reduce) {
   details.log summary::after {
     transition: none;
+  }
+  .crest {
+    animation: none;
   }
 }
 
@@ -574,8 +609,8 @@ details.log .howto {
   gap: 4px;
   margin-top: 8px;
   font-size: 14px;
-  font-style: italic;
-  color: #5c4830;
+  font-style: normal;
+  color: var(--g-ink-soft);
 }
 
 .practice.hidden {
@@ -590,7 +625,7 @@ details.log .howto {
 .practice-note {
   margin: -6px 0 0;
   font-size: 12px;
-  color: #5c4830;
+  color: var(--g-ink-soft);
 }
 
 .practice-note.hidden {
@@ -601,9 +636,9 @@ details.log .howto {
 .next-siege {
   margin: 10px 0 0;
   font-size: 15px;
-  font-weight: bold;
+  font-weight: 600;
   font-variant-numeric: tabular-nums lining-nums;
-  color: #5c4830;
+  color: var(--g-ink-soft);
 }
 
 .next-siege.hidden {
@@ -625,11 +660,11 @@ details.log .howto {
 /* Opaque while paused and during the 3-2-1 countdown so the frozen board can't be studied. */
 .overlay.pause {
   z-index: 20;
-  background: #3c352f;
+  background: var(--g-sky-bg);
 }
 
 .overlay.pause.counting {
-  background: #3c352f;
+  background: var(--g-sky-bg);
 }
 
 .overlay.pause.counting .card {
@@ -638,26 +673,26 @@ details.log .howto {
 
 .overlay.pause.counting::after {
   content: attr(data-count);
-  font-family: Cinzel, Georgia, 'Times New Roman', serif;
+  font-family: var(--g-font);
   font-size: 96px;
-  font-weight: bold;
-  color: #efe0bd;
-  text-shadow: 0 4px 0 #1a0f06;
+  font-weight: 600;
+  color: var(--g-cream);
+  text-shadow: 0 4px 0 var(--g-ink);
 }
 
 /* Daily side goal + yesterday's champion on the start card. */
 .goal {
   margin: -4px 0 10px;
   font-size: 15px;
-  font-weight: bold;
-  color: #3a2a1a;
+  font-weight: 600;
+  color: var(--g-ink);
 }
 
 .yesterday {
   margin: -6px 0 10px;
   font-size: 13px;
-  font-style: italic;
-  color: #5c4830;
+  font-style: normal;
+  color: var(--g-ink-soft);
 }
 
 .yesterday.hidden {
@@ -678,18 +713,18 @@ details.log .howto {
 .earned li {
   padding: 3px 10px;
   border-radius: 999px;
-  background: #e3d0a3;
+  background: var(--g-leaf-tint);
   font-size: 14px;
-  font-weight: bold;
-  color: #175c32;
+  font-weight: 600;
+  color: var(--g-leaf-dark);
 }
 
 .earned li.miss {
-  color: #5c4830;
+  color: var(--g-ink-soft);
   font-weight: normal;
 }
 
-/* Desktop: Throne Log + top 10 under the HUD, in the left column of the wide play sheet. */
+/* Desktop: Golden Carrot log + top 10 under the HUD, in the left column of the wide play sheet. */
 .side {
   display: none;
 }
@@ -712,9 +747,9 @@ details.log .howto {
   .side .board {
     margin: 0;
     padding: 12px 16px;
-    border: 3px solid #5a5148;
-    border-radius: 10px;
-    background: #efe0bd;
+    border: 4px solid var(--g-ink);
+    border-radius: 22px;
+    background: var(--g-cream);
     font-size: 15px;
   }
   .side .board h2 {
@@ -722,10 +757,10 @@ details.log .howto {
   }
   .side .board .empty {
     margin: 0 0 6px;
-    font-style: italic;
-    color: #5c4830;
+    font-style: normal;
+    color: var(--g-ink-soft);
   }
-  /* Start / result cards sit over the board so the Throne Log stays readable beside them
+  /* Start / result cards sit over the board so the Golden Carrot log stays readable beside them
      (online only: offline the narrow sheet is centred and so are the cards). */
   #app:not(.offline) #start,
   #app:not(.offline) #result {
@@ -739,9 +774,9 @@ details.log .howto {
   display: none;
   margin: 0 0 10px;
   font-size: 13px;
-  font-weight: bold;
+  font-weight: 600;
   line-height: 1.3;
-  color: #3a2a1a;
+  color: var(--g-ink);
 }
 
 @media (max-height: 700px) {
@@ -769,7 +804,7 @@ details.log .howto {
   #start .rule-line {
     display: block;
   }
-  /* Room for the fairness line: bug reports are still invited from the Siege Log itself. */
+  /* Room for the fairness line: bug reports are still invited from the Garden Gossip itself. */
   #start .author {
     display: none;
   }
@@ -787,36 +822,36 @@ details.log .howto {
 .fair {
   margin: -6px 0 10px;
   font-size: 13px;
-  font-weight: bold;
-  color: #173a7a;
+  font-weight: 600;
+  color: var(--g-sky-dark);
 }
 
 /* Result card: a restarted streak, never framed as a loss. */
 .streak-line {
   margin: -8px 0 12px;
   font-size: 14px;
-  font-weight: bold;
-  color: #3a2a1a;
+  font-weight: 600;
+  color: var(--g-ink);
 }
 
 /* Result card: this run's place in the day's siege count (ranked online runs only). */
 .siege-line {
   margin: -10px 0 8px;
   font-size: 12px;
-  font-style: italic;
+  font-style: normal;
   line-height: 1.25;
-  color: #5c4830;
+  color: var(--g-ink-soft);
 }
 
 /* After the day's last ranked siege: what tomorrow brings. */
 .tomorrow {
   margin: 0 0 12px;
   padding: 8px 12px;
-  border-radius: 8px;
-  background: #e3d0a3;
+  border-radius: 14px;
+  background: var(--g-leaf-tint);
   font-size: 14px;
   line-height: 1.35;
-  color: #3a2a1a;
+  color: var(--g-ink);
 }
 
 .tomorrow p {
@@ -824,18 +859,18 @@ details.log .howto {
 }
 
 .tomorrow .t-done {
-  font-weight: bold;
+  font-weight: 600;
 }
 
 .tomorrow .t-blurb,
 .tomorrow .t-time {
-  font-style: italic;
-  color: #5c4830;
+  font-style: normal;
+  color: var(--g-ink-soft);
 }
 
 /* ---------------------------------------------------------------- result card rhythm
    One red primary (Share once a ranked run is recorded, otherwise Play again); every other button
-   is the same quiet outlined bar, and the Siege Log / feed links sit together as plain text. */
+   is the same quiet outlined bar, and the Garden Gossip / feed links sit together as plain text. */
 #result .card {
   padding-top: 18px;
 }
@@ -951,8 +986,8 @@ details.log .howto {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 2px solid #7a1d16;
-  background: #f3e5c4;
+  border: 2px solid var(--g-carrot-dark);
+  background: var(--g-cream);
   object-fit: cover;
   object-position: 50% 0;
 }
@@ -963,7 +998,7 @@ details.log .howto {
   margin-right: 5px;
   border-radius: 50%;
   vertical-align: -4px;
-  background: #f3e5c4;
+  background: var(--g-cream);
   object-fit: cover;
   object-position: 50% 0;
 }
