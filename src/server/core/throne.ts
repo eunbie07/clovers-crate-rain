@@ -33,6 +33,8 @@ export const keys = {
   dethrone: (d: string) => `day:${d}:dethrone`,
   /** Hourly dethrone-reply slot (SET NX with a 1h expiry). */
   dethroneSlot: (d: string) => `day:${d}:dethrone:slot`,
+  /** Siege Log milestone replies claimed today: hash milestone -> ms (HSETNX, once each). */
+  milestones: (d: string) => `day:${d}:milestones`,
   /** Cached permalink of a Siege Log comment. */
   threadUrl: (commentId: string) => `thread:${commentId}:url`,
   /** Set once the day-close finale reply has been posted. */
@@ -47,6 +49,21 @@ export const keys = {
   subscribed: (user: string) => `user:${user}:sub`,
   /** Username currently wearing the app-set champion flair. */
   flairHolder: 'flair:champion',
+};
+
+export type OnceStore = {
+  hSetNX: (key: string, field: string, value: string) => Promise<number>;
+  expire: (key: string, seconds: number) => Promise<void>;
+};
+
+/**
+ * Claims milestone `n` in the day's milestones hash. HSETNX is atomic, so of any number of
+ * concurrent callers exactly one gets true; the hash keeps the day TTL.
+ */
+export const claimMilestone = async (store: OnceStore, key: string, n: number, ttlS: number): Promise<boolean> => {
+  const won = (await store.hSetNX(key, String(n), String(Date.now()))) === 1;
+  if (won) await store.expire(key, ttlS);
+  return won;
 };
 
 export type Run = {

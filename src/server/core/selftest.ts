@@ -4,16 +4,16 @@ import { twistForDay } from '../../shared/engine/rules';
 import type { Timeline } from '../../shared/engine/timeline';
 import { generateHouseTimeline } from '../../shared/gen/bot';
 import { CREATOR, HOUSE_NAME } from '../../shared/api';
-import { dethroneText } from '../../shared/social';
+import { dethroneText, milestoneReached, milestoneText } from '../../shared/social';
 import { setChampionFlair } from './flair';
 import { createPost } from './post';
-import { checkSubmission, dayIndexOf, dayString, keys, seedForDay } from './throne';
+import { checkSubmission, claimMilestone, dayIndexOf, dayString, keys, seedForDay } from './throne';
 import { hallEntryFor, hallFromHash, writeHallEntry } from './hall';
 import { safeAvatarUrl } from './avatar';
 
 /** Only our private test sub. Never runs on a real community. */
 const SELFTEST_SUB = 'throne_of_chains_dev';
-const K = { str: 'selftest:str', throne: 'selftest:throne', hall: 'selftest:hall' };
+const K = { str: 'selftest:str', throne: 'selftest:throne', hall: 'selftest:hall', milestones: 'selftest:milestones' };
 
 type Summary = { passed: number; failed: number };
 
@@ -185,6 +185,27 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
     return { ok: text === want && !text.includes('u/'), detail: { text } };
   });
 
+  // The submit path's once-only guard (claimMilestone) against real Redis: two racing claims and a
+  // late retry for the same milestone; exactly the first wins. Throwaway key, 10 min TTL.
+  await check('milestone:once', async () => {
+    await redis.del(K.milestones);
+    const n = milestoneReached(25);
+    if (n === null) throw new Error('25 is not a milestone');
+    const [a, b] = await Promise.all([
+      claimMilestone(redis, K.milestones, n, 600),
+      claimMilestone(redis, K.milestones, n, 600),
+    ]);
+    const again = await claimMilestone(redis, K.milestones, n, 600);
+    const other = await claimMilestone(redis, K.milestones, 50, 600);
+    const fields = Object.keys(await redis.hGetAll(K.milestones)).sort();
+    await redis.del(K.milestones);
+    const text = milestoneText({ user: 'Alice', count: n, holder: HOUSE_NAME, score: 1063 });
+    return {
+      ok: Number(a) + Number(b) === 1 && !again && other && fields.join(',') === '25,50' && !text.includes('u/'),
+      detail: { racing: [a, b], again, other, fields, text },
+    };
+  });
+
   await check('flair', async () => {
     const sub = context.subredditName;
     const user = await reddit.getUserByUsername(CREATOR);
@@ -229,7 +250,7 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
       await redis.del(keys.postThread(postId));
       done.push('post');
     }
-    await redis.del(K.str, K.throne, K.hall);
+    await redis.del(K.str, K.throne, K.hall, K.milestones);
     done.push('redis');
     return { ok: true, detail: { done } };
   });

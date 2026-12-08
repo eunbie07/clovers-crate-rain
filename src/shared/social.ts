@@ -2,6 +2,8 @@
 // so client, server and node --test can all use them.
 
 import { HOUSE_LABEL, HOUSE_NAME, type SubmitResult } from './api.ts';
+import type { Rules } from './engine/rules.ts';
+import type { Timeline } from './engine/timeline.ts';
 
 const DAY_MS = 86_400_000;
 
@@ -74,14 +76,60 @@ export type ShareInput = {
   goalMet?: boolean;
   /** Live day streak; shown from 2 days on, with its title from 3. */
   streak?: number;
+  /** Server-derived from the run's timeline vs the ghost's (see comebackOf). */
+  comeback?: Comeback | null;
+};
+
+/** Close finish: within 50 points or within 3% of the rival's score, whichever is larger. */
+export const isClose = (margin: number, rivalScore: number): boolean => {
+  const m = Math.abs(margin);
+  return m <= 50 || m * 100 <= rivalScore * 3;
 };
 
 const outcome = (o: ShareInput): string => {
-  if (o.result === 'took_throne') return 'Took the throne.';
+  const d = o.score - o.opponent.score;
+  if (o.result === 'took_throne')
+    return d > 0 && isClose(d, o.opponent.score) ? `Stole the throne by ${fmt(d)}.` : 'Took the throne.';
   if (o.result === 'lost') return `Walls breached at ${Math.round(o.endT / 1000)}s.`;
   // Held: either the ghost won, or we beat it but the throne had already moved higher.
-  return o.score > o.opponent.score ? 'Won the duel, but the throne had moved on.' : 'The champion held.';
+  if (d > 0) return 'Won the duel, but the throne had moved on.';
+  return d < 0 && isClose(d, o.opponent.score) ? `Fell ${fmt(-d)} short of the throne.` : 'The champion held.';
 };
+
+/** Where a winning run was behind its ghost: at the Last Stand's start, or else at the 30 s mark. */
+export type Comeback = 'last_stand' | 'checkpoint';
+export const COMEBACK_CHECKPOINT_MS = 30_000;
+
+export const isComeback = (v: unknown): v is Comeback => v === 'last_stand' || v === 'checkpoint';
+
+/** Score a timeline shows at game time `t` (its last event at or before t). */
+export const scoreAt = (tl: Timeline, t: number): number => {
+  let s = 0;
+  for (const e of tl.events) {
+    if (e.t > t) break;
+    s = e.scoreAfter;
+  }
+  return s;
+};
+
+/**
+ * Came from behind: `run` beat `ghost` (no KO) but trailed it when the Last Stand began (rules with
+ * a Last Stand) or, failing that, at the 30 s checkpoint. Both timelines are server-held (validated
+ * run, house or throne ghost), so the claim never rests on the client's word.
+ */
+export const comebackOf = (run: Timeline, ghost: Timeline, rules: Rules): Comeback | null => {
+  if (run.final.reason === 'KO' || run.final.score <= ghost.final.score) return null;
+  const ls = rules.lastStandMs ?? 0;
+  if (ls > 0) {
+    const t = rules.durationMs - ls;
+    if (scoreAt(run, t) < scoreAt(ghost, t)) return 'last_stand';
+  }
+  const t = COMEBACK_CHECKPOINT_MS;
+  return scoreAt(run, t) < scoreAt(ghost, t) ? 'checkpoint' : null;
+};
+
+const comebackPart = (c: Comeback | null | undefined): string =>
+  c === 'last_stand' ? ' Came from behind in the Last Stand.' : c === 'checkpoint' ? ' Trailed at 30 seconds and came back.' : '';
 
 const signed = (d: number): string => (d > 0 ? `+${fmt(d)}` : d < 0 ? `-${fmt(-d)}` : 'even');
 
@@ -96,7 +144,32 @@ const streakPart = (n: number | undefined): string => {
  * "Throne of Chains Day 3: 2,123 vs 1,980 (+143). Took the throne. Streak 4, Besieger."
  */
 export const shareText = (o: ShareInput): string =>
-  `Throne of Chains Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} vs ${fmt(o.opponent.score)} (${signed(o.score - o.opponent.score)}). ${outcome(o)}${o.goalMet ? ' Goal met.' : ''}${streakPart(o.streak)}`;
+  `Throne of Chains Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} vs ${fmt(o.opponent.score)} (${signed(o.score - o.opponent.score)}). ${outcome(o)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}${o.goalMet ? ' Goal met.' : ''}${streakPart(o.streak)}`;
+
+/** Day siege totals the Siege Log marks with an app reply (and the result card counts toward). */
+export const MILESTONES = [5, 10, 25, 50, 100, 250, 500, 1000] as const;
+
+/** The milestone `total` (the day's siege count after this run) hits exactly, else null. */
+export const milestoneReached = (total: number): number | null =>
+  MILESTONES.find((m) => m === total) ?? null;
+
+/** Next milestone above `total` (null past the last one). */
+export const nextMilestone = (total: number): number | null => MILESTONES.find((m) => m > total) ?? null;
+
+/** App reply under the Siege Log when the day's siege count reaches a milestone. */
+export const milestoneText = (o: { user: string; count: number; holder: string; score: number }): string =>
+  `${displayName(o.user)} just fought siege number ${fmt(o.count)} of the day, and the throne room is filling up. ${displayName(o.holder)} holds the throne with ${fmt(o.score)}.`;
+
+/**
+ * Result-card line: this run's place in the day's siege count, and how far the next milestone is.
+ * Kept to one line on a 375 px card (the result card has no spare height).
+ */
+export const siegeNumberLine = (n: number): string => {
+  if (milestoneReached(n) !== null) return `Siege number ${fmt(n)} today. The Siege Log has marked it.`;
+  const next = nextMilestone(n);
+  const first = `You fought siege ${fmt(n)} today.`;
+  return next === null ? first : `${first} ${fmt(next - n)} more to milestone ${fmt(next)}.`;
+};
 
 /** App reply under the Siege Log when the throne changes hands. */
 export const dethroneText = (o: {

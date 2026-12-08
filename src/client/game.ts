@@ -34,7 +34,7 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { dayNumber, formatCountdown, msUntilNextUtcDay, startTagline, streakTitle } from '../shared/social';
+import { dayNumber, formatCountdown, msUntilNextUtcDay, siegeNumberLine, startTagline, streakTitle } from '../shared/social';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
@@ -271,6 +271,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   showCell('r-rank-cell', false);
   showCell('r-streak-cell', false);
   setText('result-streak', null);
+  setText('result-siege', null);
   el('result-tomorrow').classList.add('hidden');
   const p: Progress = {
     score: r.score,
@@ -327,6 +328,9 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   el('r-rank').textContent = s.rank === null ? '' : `#${s.rank}`;
   showCell('r-rank-cell', s.rank !== null);
   showStreak(s.streak, s.bestStreak);
+  // Optional field (older servers omit it): only a real positive count gets a line.
+  const n = s.siegeNumber;
+  setText('result-siege', typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? siegeNumberLine(n) : null);
   if (shown) {
     const p: Progress = {
       score: s.yourScore,

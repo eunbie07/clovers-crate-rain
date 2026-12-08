@@ -24,13 +24,18 @@ import {
   dayNumber,
   DETHRONE_FREE_PER_DAY,
   DETHRONE_THROTTLE_MS,
+  comebackOf,
   dethroneText,
   encodeStreak,
+  isComeback,
   isSubmitResult,
   liveStreak,
+  milestoneReached,
+  milestoneText,
   nextStreak,
   parseStreak,
   shareText,
+  type Comeback,
   type Streak,
 } from '../../shared/social';
 import { dailyGoal, goalMetByTimeline } from '../../shared/goal';
@@ -41,6 +46,7 @@ import { AVATAR_BUDGET_MS, AVATAR_TTL_S, NO_AVATAR, avatarKey, parseAvatarCache,
 import {
   MAX_RUN_AGE_MS,
   checkSubmission,
+  claimMilestone,
   dayIndexOf,
   dayString,
   decideThrone,
@@ -231,6 +237,44 @@ const announceDethrone = async (
     await reddit.submitComment({ id: threadId, text, runAs: 'APP' });
   } catch (error) {
     console.warn('dethrone reply failed', error);
+  }
+};
+
+/**
+ * Best effort app reply under the day's Siege Log when the day's siege count reaches milestone `n`.
+ * Claimed with HSETNX per (day, milestone) before posting, so it goes out at most once. Never throws.
+ */
+const announceMilestone = async (d: Day, n: number, text: string): Promise<void> => {
+  try {
+    const threadId = await getThreadId(d);
+    if (!isT1(threadId)) return;
+    if (!(await claimMilestone(redis, keys.milestones(d.str), n, DAY_TTL_S))) return;
+    await reddit.submitComment({ id: threadId, text, runAs: 'APP' });
+    console.log(`milestone reply posted: ${d.str} siege ${n}`);
+  } catch (error) {
+    console.warn('milestone reply failed', error);
+  }
+};
+
+/**
+ * Whether a winning run came from behind against the ghost it fought, from server-held timelines
+ * only: the house ghost (version 0) or the throne still at the version fought. Null when that ghost
+ * is no longer known (the throne moved on) or on any read failure.
+ */
+const comebackFor = async (d: Day, tl: Timeline, opponentVer: number, opponentScore: number): Promise<Comeback | null> => {
+  try {
+    if (tl.final.reason === 'KO' || tl.final.score <= opponentScore) return null;
+    let ghost: Timeline | null = null;
+    if (opponentVer === 0) ghost = await getHouse(d);
+    else {
+      const throne = await getThrone(d);
+      if (throne?.ver === opponentVer) ghost = throne.timeline;
+    }
+    if (!ghost || ghost.final.score !== opponentScore) return null;
+    return comebackOf(tl, ghost, d.rules);
+  } catch (error) {
+    console.warn('comeback check failed', error);
+    return null;
   }
 };
 
@@ -536,6 +580,8 @@ api.post('/run/submit', async (c) => {
     }
     // A retry after a failed attempt reuses the remembered CAS outcome instead of re-contesting.
     let take = parseTakeResult(runHash.take);
+    // Before the contest: taking the throne replaces the ghost this run fought.
+    const comeback = take ? null : await comebackFor(d, tl, run.opponentVer, run.opponentScore);
     if (!take) {
       take = await contestThrone(d, username, tl, await getHouse(d));
       await redis.hSet(keys.run(runId), { take: JSON.stringify(take) });
@@ -549,6 +595,8 @@ api.post('/run/submit', async (c) => {
     const goalMet = goalMetByTimeline(dailyGoal(d.index), tl) === true;
     // Community extras never fail a recorded siege.
     let streak: Streak | null = null;
+    // The day's siege count after this run: the value incrBy returned (remembered on the run for a retry).
+    let siegeNumber: number | undefined = Number(runHash.siege) || undefined;
     try {
       // Remembered on the run so "Share to the Siege Log" can only post what the server recorded.
       await redis.hSet(keys.run(runId), {
@@ -557,13 +605,14 @@ api.post('/run/submit', async (c) => {
         endT: String(tl.final.endT),
         result,
         goal: goalMet ? '1' : '0',
+        ...(comeback ? { comeback } : {}),
       });
       const totalKey = keys.total(d.str);
-      if (
-        (await redis.hSetNX(keys.run(runId), 'counted', '1')) === 1 &&
-        (await redis.incrBy(totalKey, 1)) === 1
-      )
-        await redis.expire(totalKey, DAY_TTL_S);
+      if ((await redis.hSetNX(keys.run(runId), 'counted', '1')) === 1) {
+        siegeNumber = await redis.incrBy(totalKey, 1);
+        if (siegeNumber === 1) await redis.expire(totalKey, DAY_TTL_S);
+        await redis.hSet(keys.run(runId), { siege: String(siegeNumber) });
+      }
       streak = nextStreak(await getStreak(username), d.index);
       await redis.hSet(keys.streak(username), encodeStreak(streak));
     } catch (error) {
@@ -586,22 +635,36 @@ api.post('/run/submit', async (c) => {
       streak: liveStreak(streak, dayIndexOf(now)),
       bestStreak: streak?.best ?? 0,
       playersToday: card,
+      ...(siegeNumber ? { siegeNumber } : {}),
     };
     await redis.hSet(keys.run(runId), { done: JSON.stringify(response) });
-    // The result is recorded; flair + dethrone reply come after, at most once per run, best effort
-    // and capped in time so a slow Reddit write never holds or changes the response.
+    // The result is recorded; flair + dethrone / milestone replies come after, at most once each,
+    // best effort and capped in time so a slow Reddit write never holds or changes the response.
+    const social: Promise<void>[] = [];
     if (took) {
-      const social = (async () => {
-        if ((await redis.hSetNX(keys.run(runId), 'crowned', '1')) !== 1) return;
-        await crownFlair(d, username);
-        if (prev)
-          await announceDethrone(
-            d,
-            dethroneText({ user: username, prev: prev.username, score, prevScore: prev.score, maxChain })
-          );
-      })().catch((error: unknown) => console.warn('crown extras failed', error));
-      await Promise.race([social, new Promise((resolve) => setTimeout(resolve, SOCIAL_BUDGET_MS))]);
+      social.push(
+        (async () => {
+          if ((await redis.hSetNX(keys.run(runId), 'crowned', '1')) !== 1) return;
+          await crownFlair(d, username);
+          if (prev)
+            await announceDethrone(
+              d,
+              dethroneText({ user: username, prev: prev.username, score, prevScore: prev.score, maxChain })
+            );
+        })().catch((error: unknown) => console.warn('crown extras failed', error))
+      );
     }
+    const milestone = siegeNumber === undefined ? null : milestoneReached(siegeNumber);
+    if (milestone !== null)
+      social.push(
+        announceMilestone(
+          d,
+          milestone,
+          milestoneText({ user: username, count: milestone, holder: champion.username, score: champion.score })
+        )
+      );
+    if (social.length > 0)
+      await Promise.race([Promise.all(social), new Promise((resolve) => setTimeout(resolve, SOCIAL_BUDGET_MS))]);
     return c.json<SubmitResponse>(response);
   } catch (error) {
     console.error('run/submit failed', error);
@@ -699,6 +762,7 @@ api.post('/share', async (c) => {
       endT: Number.isFinite(endT) ? endT : 0,
       goalMet: h.goal === '1',
       streak,
+      comeback: isComeback(h.comeback) ? h.comeback : null,
     });
     await reddit.submitComment({ id: threadId, text, runAs: 'USER' });
     return c.json<ShareResponse>({ type: 'share', text });

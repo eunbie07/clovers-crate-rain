@@ -714,6 +714,11 @@ details.log .howto {
   #start .fair {
     margin-bottom: 8px;
   }
+  /* Third-siege result card: room for the siege-number line without pushing Share off the card. */
+  #result .tomorrow {
+    padding: 5px 10px;
+    line-height: 1.2;
+  }
 }
 
 /* Start card: why the race is fair. */
@@ -730,6 +735,15 @@ details.log .howto {
   font-size: 14px;
   font-weight: bold;
   color: #3a2a1a;
+}
+
+/* Result card: this run's place in the day's siege count (ranked online runs only). */
+.siege-line {
+  margin: -10px 0 8px;
+  font-size: 12px;
+  font-style: italic;
+  line-height: 1.25;
+  color: #5c4830;
 }
 
 /* After the day's last ranked siege: what tomorrow brings. */

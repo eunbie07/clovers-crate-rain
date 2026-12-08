@@ -125,6 +125,8 @@ export type SubmitResponse = {
   streak: number;
   bestStreak: number;
   playersToday?: number;
+  /** The day's siege count after this run (this run's place in it). Absent from older servers. */
+  siegeNumber?: number;
 };
 
 export type ShareRequest = { runId: string };

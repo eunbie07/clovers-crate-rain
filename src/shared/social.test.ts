@@ -1,7 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HOUSE_NAME } from './api.ts';
+import { RULES_VERSION, RULES_VERSION_R3, rulesForTwist } from './engine/rules.ts';
+import type { Timeline } from './engine/timeline.ts';
 import {
+  COMEBACK_CHECKPOINT_MS,
+  MILESTONES,
+  comebackOf,
+  isClose,
+  isComeback,
+  milestoneReached,
+  milestoneText,
+  nextMilestone,
+  scoreAt,
+  siegeNumberLine,
   DETHRONE_FREE_PER_DAY,
   DETHRONE_THROTTLE_MS,
   LAUNCH_DAY_INDEX,
@@ -216,4 +228,151 @@ void test('countdown to next UTC midnight', () => {
   assert.equal(msUntilNextUtcDay(midnight - 1000), 1000);
   assert.equal(formatCountdown(msUntilNextUtcDay(midnight - (5 * 3600 + 12 * 60 + 33) * 1000)), '5:12:33');
   assert.equal(formatCountdown(0), '0:00:00');
+});
+
+void test('isClose: within 50 points or 3% of the rival score, whichever is larger', () => {
+  assert.equal(isClose(50, 100), true);
+  assert.equal(isClose(51, 100), false);
+  assert.equal(isClose(-50, 100), true);
+  assert.equal(isClose(-51, 100), false);
+  // 3% of 2,000 = 60 beats the 50 floor.
+  assert.equal(isClose(60, 2000), true);
+  assert.equal(isClose(61, 2000), false);
+  assert.equal(isClose(-60, 2000), true);
+  assert.equal(isClose(-61, 2000), false);
+});
+
+void test('shareText close win: Stole the throne by N (boundary included)', () => {
+  const base = { dayIndex: D, endT: 45_000, result: 'took_throne' as const };
+  assert.equal(
+    shareText({ ...base, score: 1112, opponent: { name: 'Alice', score: 1100 } }),
+    'Throne of Chains Day 12: 1,112 vs 1,100 (+12). Stole the throne by 12.'
+  );
+  assert.match(shareText({ ...base, score: 150, opponent: { name: 'A', score: 100 } }), /Stole the throne by 50\.$/);
+  assert.match(shareText({ ...base, score: 151, opponent: { name: 'A', score: 100 } }), /\(\+51\)\. Took the throne\.$/);
+  assert.match(shareText({ ...base, score: 2060, opponent: { name: 'A', score: 2000 } }), /Stole the throne by 60\.$/);
+  assert.match(shareText({ ...base, score: 2061, opponent: { name: 'A', score: 2000 } }), /Took the throne\.$/);
+  assert.match(
+    shareText({ ...base, score: 41_200, opponent: { name: 'A', score: 40_000 } }),
+    /Stole the throne by 1,200\.$/
+  );
+});
+
+void test('shareText close loss: Fell N short of the throne, only for a held throne you lost to', () => {
+  const base = { dayIndex: D, endT: 45_000, result: 'defended' as const };
+  assert.equal(
+    shareText({ ...base, score: 1088, opponent: { name: 'Alice', score: 1100 } }),
+    'Throne of Chains Day 12: 1,088 vs 1,100 (-12). Fell 12 short of the throne.'
+  );
+  assert.match(shareText({ ...base, score: 50, opponent: { name: 'A', score: 100 } }), /Fell 50 short of the throne\.$/);
+  assert.match(shareText({ ...base, score: 49, opponent: { name: 'A', score: 100 } }), /The champion held\.$/);
+  assert.match(shareText({ ...base, score: 1940, opponent: { name: 'A', score: 2000 } }), /Fell 60 short of the throne\.$/);
+  assert.match(shareText({ ...base, score: 1939, opponent: { name: 'A', score: 2000 } }), /The champion held\.$/);
+  // A tie, a KO, and a won duel keep their wording.
+  assert.match(shareText({ ...base, score: 100, opponent: { name: 'A', score: 100 } }), /\(even\)\. The champion held\.$/);
+  assert.match(shareText({ ...base, result: 'lost', endT: 36_000, score: 90, opponent: { name: 'A', score: 100 } }), /Walls breached at 36s\.$/);
+  assert.match(shareText({ ...base, score: 110, opponent: { name: 'A', score: 100 } }), /Won the duel, but the throne had moved on\.$/);
+});
+
+const tl = (events: [number, number][], score: number, reason: 'TIME' | 'KO' = 'TIME'): Timeline => ({
+  ver: 'x',
+  events: events.map(([t, scoreAfter]) => ({ t, chain: 1, scoreAfter })),
+  final: { score, endT: reason === 'KO' ? 20_000 : 45_000, reason },
+});
+const R2 = rulesForTwist('classic', RULES_VERSION);
+const R3 = rulesForTwist('classic', RULES_VERSION_R3);
+
+void test('scoreAt: last event at or before t', () => {
+  const t = tl([[1000, 10], [30_000, 50], [40_000, 90]], 90);
+  assert.equal(scoreAt(t, 0), 0);
+  assert.equal(scoreAt(t, 29_999), 10);
+  assert.equal(scoreAt(t, 30_000), 50);
+  assert.equal(scoreAt(t, 45_000), 90);
+});
+
+void test('comebackOf: behind at the Last Stand start (r3), else at 30 s, and won', () => {
+  const lsStart = R3.durationMs - (R3.lastStandMs ?? 0);
+  const ghost = tl([[10_000, 100], [lsStart, 300]], 400);
+  // Behind at the Last Stand start (300 vs 299), won at the end.
+  const late = tl([[lsStart, 299], [44_000, 500]], 500);
+  assert.equal(comebackOf(late, ghost, R3), 'last_stand');
+  // Level at the Last Stand start is not behind; behind at 30 s still is.
+  const level = tl([[COMEBACK_CHECKPOINT_MS, 50], [lsStart, 300], [44_000, 500]], 500);
+  assert.equal(comebackOf(level, ghost, R3), 'checkpoint');
+  // Ahead at both checkpoints: no comeback.
+  const ahead = tl([[5_000, 200], [lsStart, 301], [44_000, 500]], 500);
+  assert.equal(comebackOf(ahead, ghost, R3), null);
+  // r2 has no Last Stand: only the 30 s checkpoint counts.
+  assert.equal(comebackOf(late, ghost, R2), 'checkpoint');
+  assert.equal(comebackOf(tl([[COMEBACK_CHECKPOINT_MS, 100], [44_000, 500]], 500), ghost, R2), null);
+  // Not a win (tie, loss, KO): never a comeback.
+  assert.equal(comebackOf(tl([[44_000, 400]], 400), ghost, R3), null);
+  assert.equal(comebackOf(tl([[44_000, 300]], 300), ghost, R3), null);
+  assert.equal(comebackOf(tl([[19_000, 900]], 900, 'KO'), ghost, R3), null);
+  assert.equal(isComeback('last_stand'), true);
+  assert.equal(isComeback('checkpoint'), true);
+  assert.equal(isComeback('1'), false);
+  assert.equal(isComeback(undefined), false);
+});
+
+void test('shareText comeback: only on a won duel, after the outcome, still one line', () => {
+  const base = { dayIndex: D, endT: 45_000, streak: 4, goalMet: true };
+  assert.equal(
+    shareText({ ...base, score: 1112, result: 'took_throne', opponent: { name: 'A', score: 1100 }, comeback: 'last_stand' }),
+    'Throne of Chains Day 12: 1,112 vs 1,100 (+12). Stole the throne by 12. Came from behind in the Last Stand. Goal met. Streak 4, Besieger.'
+  );
+  assert.equal(
+    shareText({ ...base, streak: 0, goalMet: false, score: 2000, result: 'took_throne', opponent: { name: 'A', score: 1000 }, comeback: 'checkpoint' }),
+    'Throne of Chains Day 12: 2,000 vs 1,000 (+1,000). Took the throne. Trailed at 30 seconds and came back.'
+  );
+  assert.match(
+    shareText({ ...base, score: 1500, result: 'defended', opponent: { name: 'A', score: 1000 }, comeback: 'last_stand' }),
+    /Won the duel, but the throne had moved on\. Came from behind in the Last Stand\./
+  );
+  // A stored flag never decorates a loss.
+  for (const result of ['defended', 'lost'] as const) {
+    assert.doesNotMatch(
+      shareText({ ...base, score: 900, result, opponent: { name: 'A', score: 1000 }, comeback: 'last_stand' }),
+      /behind|came back/i
+    );
+  }
+  for (const c of ['last_stand', 'checkpoint'] as const) {
+    const t = shareText({ ...base, score: 1112, result: 'took_throne', opponent: { name: 'Bob', score: 1100 }, comeback: c });
+    assert.doesNotMatch(t, /—|\n|u\/|Bob/);
+    assert.equal(emojiCount(t), 0);
+  }
+});
+
+void test('milestoneReached: exactly on a milestone only', () => {
+  assert.deepEqual([...MILESTONES], [5, 10, 25, 50, 100, 250, 500, 1000]);
+  for (const m of MILESTONES) assert.equal(milestoneReached(m), m);
+  for (const n of [0, 1, 4, 6, 24, 26, 999, 1001, 5000]) assert.equal(milestoneReached(n), null);
+  assert.equal(nextMilestone(0), 5);
+  assert.equal(nextMilestone(5), 10);
+  assert.equal(nextMilestone(12), 25);
+  assert.equal(nextMilestone(999), 1000);
+  assert.equal(nextMilestone(1000), null);
+});
+
+void test('milestoneText: plain names, holder and score, no em dash or mention', () => {
+  const t = milestoneText({ user: 'Alice', count: 25, holder: HOUSE_NAME, score: 1063 });
+  assert.equal(
+    t,
+    'Alice just fought siege number 25 of the day, and the throne room is filling up. Old Garran holds the throne with 1,063.'
+  );
+  assert.match(milestoneText({ user: 'Bob', count: 1000, holder: 'Bob', score: 12_345 }), /siege number 1,000 of the day.*Bob holds the throne with 12,345\.$/);
+  assert.doesNotMatch(t, /—|u\//);
+  assert.equal(emojiCount(t), 0);
+});
+
+void test('siegeNumberLine: count, distance to the next milestone, milestone wording, past the last one', () => {
+  assert.equal(siegeNumberLine(12), 'You fought siege 12 today. 13 more to milestone 25.');
+  assert.equal(siegeNumberLine(1), 'You fought siege 1 today. 4 more to milestone 5.');
+  assert.equal(siegeNumberLine(24), 'You fought siege 24 today. 1 more to milestone 25.');
+  assert.equal(siegeNumberLine(25), 'Siege number 25 today. The Siege Log has marked it.');
+  assert.equal(siegeNumberLine(1000), 'Siege number 1,000 today. The Siege Log has marked it.');
+  assert.equal(siegeNumberLine(1001), 'You fought siege 1,001 today.');
+  assert.equal(siegeNumberLine(600), 'You fought siege 600 today. 400 more to milestone 1,000.');
+  // One line on the result card: the longest forms stay short.
+  for (const n of [1, 24, 25, 501, 999, 1000, 123_456]) assert.ok(siegeNumberLine(n).length <= 56, siegeNumberLine(n));
 });
