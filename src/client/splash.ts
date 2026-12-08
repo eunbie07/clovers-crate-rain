@@ -41,6 +41,19 @@ const showLive = async (): Promise<void> => {
     text.textContent = ` holds the Golden Carrot: ${data.champion.score.toLocaleString('en-US')}`;
   }
   if (startButton && data.playsLeft <= 0) startButton.textContent = 'See the Golden Carrot';
+  else if (startButton && data.champion.username !== HOUSE_NAME) await challenge(startButton, `Beat u/${data.champion.username}`);
+};
+
+/** A real holder: the button names them when that fits (no wider than 60% of the row, nothing else cut), else stays "Start hopping". */
+const challenge = async (btn: HTMLElement, text: string): Promise<void> => {
+  await document.fonts.ready;
+  const row = btn.parentElement;
+  const cut = (): number =>
+    [...document.querySelectorAll<HTMLElement>('.twist, .rule')].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
+  const before = cut();
+  const old = btn.textContent;
+  btn.textContent = text;
+  if (!row || btn.offsetWidth > row.clientWidth * 0.6 || cut() > before) btn.textContent = old;
 };
 
 void showLive().catch(() => undefined);
