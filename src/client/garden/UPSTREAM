@@ -72,4 +72,5 @@ Local edits inside copied files (beyond the import rewrite):
   terrain.ts   meadowHeight levels a pad under Bramble's picnic blanket (rawHeight is the old function).
   garden.css   @container max-width 360px / 329px rules for the bottom stats.
   duel.ts      clearAttract(): drops the attract flag without prepare() (view teardown).
+  hud.ts       showHud(false) sets aria-hidden on #callouts (the attract loop stays silent for screen readers).
 New files (not upstream): day.ts, host.css, UPSTREAM.

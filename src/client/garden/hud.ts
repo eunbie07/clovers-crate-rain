@@ -134,6 +134,8 @@ export class Hud {
 
   showHud(on: boolean): void {
     this.hud.classList.toggle('hidden-hud', !on);
+    // The callouts are a polite live region: silent while the HUD is hidden (the attract loop).
+    this.callouts.toggleAttribute('aria-hidden', !on);
   }
 
   setScores(you: number, rival: number, ratio: number): void {
