@@ -33,7 +33,7 @@ import type { Timeline } from '../shared/engine/timeline';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
-const NO_PLAYS_MSG = 'No runs left. Back tomorrow.';
+const NO_PLAYS_MSG = 'No ranked runs left. Back tomorrow.';
 const NEW_DAY_MSG = 'New day, new garden.';
 const DAY_MS = 86_400_000;
 /** Fresh id for one start attempt (kept across a retry after a lost response). */
@@ -469,6 +469,10 @@ const boot = async (): Promise<void> => {
   let startNonce: string | null = null;
   /** Ranked play needs the server and a logged-in Reddit user; otherwise runs are unranked practice. */
   const ranked = (): boolean => today.online && today.username !== null;
+  /** A ranked player with no runs left: runs are practice (nothing is sent, nothing is shared). */
+  const outOfRuns = (): boolean => ranked() && playsLeft <= 0;
+  /** The run in progress (or last finished) was practice after the day's ranked runs. */
+  let practice = false;
 
   /**
    * Background music follows the cards: menu under the start sheet (and its attract loop), run,
@@ -482,8 +486,10 @@ const boot = async (): Promise<void> => {
   };
 
   const updateStart = (): void => {
-    startBtn.disabled = !ready || (ranked() && playsLeft <= 0);
-    startBtn.textContent = ranked()
+    startBtn.disabled = !ready;
+    startBtn.textContent = outOfRuns()
+      ? 'Practice (unranked)'
+      : ranked()
       ? `Start hopping (${playsLeft} left)`
       : today.online
         ? 'Play unranked'
@@ -491,10 +497,10 @@ const boot = async (): Promise<void> => {
   };
 
   const updateAgain = (): void => {
-    const out = ranked() && playsLeft <= 0;
-    againBtn.disabled = busy || out || pending !== null;
-    // Out of sieges: the countdown is plain text, not a disabled button.
-    againBtn.classList.toggle('hidden', out);
+    const out = outOfRuns();
+    againBtn.disabled = busy || pending !== null;
+    // Out of runs the button replays as practice; the countdown stays in the tomorrow block.
+    if (out) againBtn.textContent = 'Practice again';
     // Out of runs: the countdown is part of the tomorrow block's second line.
     nextSiege.classList.add('hidden');
     // One line under the buttons: the streak nudge when there is one, else tomorrow's twist (the
@@ -509,7 +515,8 @@ const boot = async (): Promise<void> => {
     }
     const tick = (): void => {
       // An idle, exhausted result card that crosses UTC midnight moves on to today's board.
-      if (Math.floor(Date.now() / DAY_MS) !== today.day && pending === null && !busy) {
+      // Never under a practice run in progress.
+      if (Math.floor(Date.now() / DAY_MS) !== today.day && pending === null && !busy && !el('result').classList.contains('hidden')) {
         void switchToToday();
         return;
       }
@@ -597,8 +604,11 @@ const boot = async (): Promise<void> => {
     autoPauses = 0;
     const btn = overlay === 'start' ? startBtn : againBtn;
     const msgId = overlay === 'start' ? 'start-msg' : 'result-msg';
-    if (!ranked()) {
-      // Offline, or logged out: unranked practice on the loaded board and ghost.
+    practice = outOfRuns();
+    if (!ranked() || practice) {
+      // Offline, logged out, or out of ranked runs: unranked practice on the loaded board and ghost.
+      // Practice never posts: the last ranked run's share button goes with it.
+      if (practice) sharedRunId = null;
       el(overlay).classList.add('hidden');
       view?.startRun();
       syncAttract();
@@ -662,7 +672,14 @@ const boot = async (): Promise<void> => {
     shareBtn.textContent = 'Post to comments';
     updateSocial();
     if (!ranked() || !runId) {
-      if (today.online) setText('result-server', 'Unranked run.');
+      if (practice) {
+        setText('result-sub', 'Practice. Not ranked.');
+        // The day's runs are used: the countdown to tomorrow's stays up.
+        el('t-done').textContent = `All ${MAX_PLAYS_PER_DAY} runs used today.`;
+        tomorrowName = TWIST_INFO[twistForDay(today.day + 1).id].name;
+        setText('t-throne', null);
+        el('result-tomorrow').classList.remove('hidden');
+      } else if (today.online) setText('result-server', 'Unranked run.');
       updateAgain();
       return;
     }

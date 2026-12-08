@@ -36,7 +36,7 @@ Word counts are per screen, counting every visible string (names and numbers cou
 | Offline | Offline practice, not ranked Retry | Offline practice Retry |
 | Retry button | Retry connection / Connecting... | Retry / Connecting... |
 | Still offline | Still offline. You can keep practicing and try again in a bit. | Still offline. |
-| Out of runs | No runs left today. Come back tomorrow. | No runs left. Back tomorrow. |
+| Out of runs | No runs left today. Come back tomorrow. | No ranked runs left. Back tomorrow. (the button reads Practice (unranked): practice runs send nothing) |
 | New day | A new day started. Here's today's board. | New day, new garden. |
 | Credit | by u/X · launched Dec 8, 2026 | by u/X |
 | Words, closed sheet (player rival) | 30 | 24 |
@@ -117,6 +117,7 @@ Row full!, Combo x1.3 (was x1.30), Popped 3!, 2 acorns in, Planter full!, 3 chai
 | Won duel, carrot moved | Won your duel, but u/X took it first with 1,234. | Won, but u/X got 1,234 first. |
 | Holder | u/X holds the Golden Carrot (1,234) | u/X holds the Golden Carrot: 1,234 |
 | Unranked | Unranked run: it does not count for the Golden Carrot. | Unranked run. |
+| Practice (after the day's 3 ranked runs) | (none: the button was hidden) | Practice. Not ranked. under the title; the tomorrow block (All 3 runs used today. / countdown) stays; button Practice again; no post button, nothing sent |
 | Sending | Sending your run to the garden... | Sending... |
 | Conflict | Still recording your run. Tap Retry in a moment. | Still saving. Retry in a moment. |
 | Retry button | Couldn't reach the garden. Retry | Not sent. Retry |
