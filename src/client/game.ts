@@ -256,7 +256,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     ? 'Planter overflowed'
     : r.win
       ? 'You took the Golden Carrot!'
-      : 'The Top Hopper held on';
+      : `${r.ghostName} held on`;
   setText(
     'result-sub',
     r.ko && r.koT !== null
@@ -328,7 +328,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
     setText('result-sub', "You're the one to beat now. Everyone who hops today races your exact moves.");
   } else if (s.result === 'defended') {
     // A knock-out keeps its own title: the server only says the throne held, not how the run ended.
-    if (!shown?.r.ko) el('result-title').textContent = 'The Top Hopper held on';
+    if (!shown?.r.ko) el('result-title').textContent = `${holder} held on`;
     if (s.beatOpponent)
       setText('result-sub', `You won your duel, but ${holder} took the Golden Carrot first with ${s.throneScore.toLocaleString('en-US')}.`);
   }

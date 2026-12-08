@@ -176,6 +176,31 @@ try {
     await ctx.close();
   }
 
+  if (want('loss')) {
+    // A plain loss (no overflow): 45 s on a calm Sunny Day (classic twist, 2026-12-12) against a
+    // ghost whose scores are five times the house run, so the bot survives but loses on points.
+    const day = Math.floor(Date.UTC(2026, 11, 12) / 86_400_000);
+    const d = dayData(day);
+    const big = (tl) => ({ ...tl, events: tl.events.map((e) => ({ ...e, scoreAfter: e.scoreAfter * 5 })), final: { ...tl.final, score: tl.final.score * 5 } });
+    d.house = big(d.house);
+    const { ctx, page, posts } = await open(390, 844, d);
+    await page.click('#start-btn');
+    const seen = await drive(page, 'bot');
+    await page.locator('#result:not(.hidden)').waitFor({ timeout: 15000 });
+    await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: `${OUT}result-loss-390x844.png` });
+    const submits = posts.filter((p) => p.path === '/api/run/submit');
+    const tl = submits[0]?.body.timeline;
+    const buttons = await page.evaluate(() => [...document.querySelectorAll('#result button, #result a')].filter((b) => b.offsetParent !== null).map((b) => `${b.textContent.trim()}${b.classList.contains('btn-alt') ? ' (alt)' : ''}`));
+    results.loss = {
+      twist: d.twist, submits: submits.length, score: tl?.final.score, endReason: tl?.final.endReason ?? null, endT: tl?.final.endT, ghostFinal: d.house.final.score, taps: seen.taps,
+      card: { title: await page.textContent('#result-title'), sub: await page.textContent('#result-sub'), you: await page.textContent('#r-score'), rival: await page.textContent('#r-ghost') },
+      buttons,
+    };
+    await ctx.close();
+  }
+
   if (want('tag')) for (const [w, h] of [[390, 844], [1280, 720]]) {
     // Bramble's tag: a wind-up ('chain x3') and a gain ('+97'), shot while showing.
     const d = dayData(R3_DAY);
