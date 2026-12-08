@@ -128,14 +128,14 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   container.append(root);
   setHudRoot(root);
 
+  const touch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   let world: GardenWorld;
   try {
-    world = new GardenWorld(canvas);
+    world = new GardenWorld(canvas, touch);
   } catch (err) {
     root.remove();
     throw err;
   }
-  const touch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   world.renderer.setPixelRatio(pixelRatioFor('full', window.devicePixelRatio, touch));
 
   /** The rival of the current (or next) run, as game.ts passed it. */
@@ -222,6 +222,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     w = cw;
     h = ch;
     ins = hud.insets();
+    hud.remeasure();
     world.resize(w, h, ins);
     const minY = world.rig.layout === 'docked' ? 6 : ins.top + 4;
     siege.fitArcs((p) => {
@@ -362,6 +363,9 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
         release();
         host.onBlur();
         suspendAudio(true);
+        // The give-up timer only runs while the page is visible (a hidden page may not get its context back).
+        window.clearTimeout(lostTimer);
+        lostTimer = 0;
       } else if (!duel.paused) suspendAudio(false);
       if (!document.hidden && contextLost && lostTimer === 0) lostTimer = window.setTimeout(() => fail('context-lost'), RESTORE_MS);
     },
@@ -374,17 +378,25 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   // ------------------------------------------------------------------ context loss
 
   let contextLost = false;
-  let pausedByLoss = false;
+  /** Two independent reasons to hold the clock: the host's pause card, and a lost WebGL context. */
+  let hostPaused = false;
+  let lossPaused = false;
   let lostTimer = 0;
+  const applyPause = (): void => {
+    const p = hostPaused || lossPaused;
+    if (p === duel.paused) return;
+    duel.setPaused(p);
+    if (!p) last = performance.now();
+  };
   canvas.addEventListener(
     'webglcontextlost',
     (e) => {
       e.preventDefault();
       if (destroyed || failed) return;
       contextLost = true;
-      if (live() && !duel.paused) {
-        duel.setPaused(true);
-        pausedByLoss = true;
+      if (live()) {
+        lossPaused = true;
+        applyPause();
       }
       window.clearTimeout(lostTimer);
       lostTimer = document.hidden ? 0 : window.setTimeout(() => fail('context-lost'), RESTORE_MS);
@@ -399,8 +411,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       window.clearTimeout(lostTimer);
       lostTimer = 0;
       markDirty(world.scene);
-      if (pausedByLoss) duel.setPaused(false);
-      pausedByLoss = false;
+      lossPaused = false;
+      applyPause();
     },
     on,
   );
@@ -433,7 +445,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
         const col = String(rabbitCol(duel.run));
         if (root.dataset.col !== col) root.dataset.col = col;
       }
-      world.render();
+      // The pause card is opaque (game.css .overlay.pause): no 3D frames while it covers the canvas.
+      if (!hostPaused) world.render();
       if (!readySent) {
         readySent = true;
         host.onReady();
@@ -460,19 +473,24 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       unlockAudio();
       suspendAudio(false);
       duel.start();
+      hostPaused = false;
+      lossPaused = contextLost;
+      duel.setPaused(lossPaused);
       layout();
       canvas.focus({ preventScroll: true });
     },
     pauseRun: () => {
       if (!live() || duel.s.over) return false;
-      duel.setPaused(true);
+      hostPaused = true;
+      applyPause();
       release();
       return true;
     },
     resumeRun: () => {
-      if (contextLost) return;
-      duel.setPaused(false);
-      last = performance.now();
+      if (destroyed || failed) return;
+      hostPaused = false;
+      applyPause();
+      canvas.focus({ preventScroll: true });
     },
     relayout: () => layout(),
     restart: (next: HostToday) => {

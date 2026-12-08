@@ -604,9 +604,15 @@ const boot = async (): Promise<void> => {
       ghost: r.data.opponent,
       ghostName: r.data.opponentName === HOUSE_NAME ? HOUSE_LABEL : r.data.opponentName,
     };
-    el(overlay).classList.add('hidden');
     btn.disabled = false;
-    view?.startRun(opp);
+    if (!view) {
+      // The view failed while the start was in flight: the server already counted this play.
+      runId = null;
+      failView(lastFail, null, true);
+      return;
+    }
+    el(overlay).classList.add('hidden');
+    view.startRun(opp);
   };
 
   const onRunEnd = async (result: RunResult): Promise<void> => {
@@ -816,8 +822,10 @@ const boot = async (): Promise<void> => {
    * discarded (its timeline is never submitted), but the server already counted its start.
    */
   let webglCard: HTMLElement | null = null;
-  const failView = (reason: FailReason, run: RunOpponent | null): void => {
-    console.warn(`Garden view unavailable (${reason}).`);
+  let lastFail: FailReason = 'error';
+  const failView = (reason: FailReason, run: RunOpponent | null, spentPlay = false): void => {
+    if (!spentPlay) console.warn(`Garden view unavailable (${reason}).`);
+    lastFail = reason;
     const old = view;
     view = null;
     try {
@@ -827,8 +835,8 @@ const boot = async (): Promise<void> => {
     }
     container.replaceChildren();
     ready = false;
-    const lostRanked = run !== null && runId !== null;
-    if (run !== null) {
+    const lostRanked = spentPlay || (run !== null && runId !== null);
+    if (run !== null || spentPlay) {
       // The run is gone: back to the start card (pause card down, nothing to submit).
       runId = null;
       window.clearInterval(countTimer);
@@ -847,11 +855,15 @@ const boot = async (): Promise<void> => {
     const inner = document.createElement('div');
     inner.className = 'card';
     const h = document.createElement('h1');
-    h.textContent = 'This game needs WebGL.';
-    const p = document.createElement('p');
-    p.className = 'sub';
-    p.textContent = 'Try the Reddit app or another browser.';
-    inner.append(h, p);
+    const noWebgl = reason === 'no-webgl' || reason === 'import-failed' || reason === 'context-failed';
+    h.textContent = noWebgl ? 'This game needs WebGL.' : 'The graphics stopped responding.';
+    inner.append(h);
+    if (noWebgl) {
+      const p = document.createElement('p');
+      p.className = 'sub';
+      p.textContent = 'Try the Reddit app or another browser.';
+      inner.append(p);
+    }
     if (lostRanked) {
       const lost = document.createElement('p');
       lost.className = 'sub';
