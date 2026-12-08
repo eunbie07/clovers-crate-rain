@@ -7,7 +7,7 @@ Paste each block into the matching Devpost field.
 You're not dropping the crates. You're the target.
 Beat the holder. Become the next rival.
 
-You do not drop the crates here, you are the target. Crates chase Clover the rabbit, and you lure them into matches and hop away before they land. Beat today's holder of the Golden Carrot and your run becomes the next player's rival.
+You do not drop the crates here, you are the target. Crates chase Clover the rabbit, and you lure them into matches and hop away before they land. Beat today's holder of the Golden Carrot (outscore them without overflowing the planter) and your run becomes the next player's rival.
 
 **Short version (if the field is length-limited):** You're the target. Lure falling crates into matches, hop away, and beat today's Reddit champion. Win the Golden Carrot and your run becomes the next player's rival.
 
@@ -24,7 +24,7 @@ Most falling-block games hand you the crate. I wanted to flip that: you are the 
 ## What it does
 
 - **Lure and dodge.** You place nothing. Tap a column and Clover hops there. The next crate follows him, locks on after a short warning, and drops where he was. Three or more matching crates that touch pop (three crate kinds from Dec 9 UTC: blueberry, turnip and clover; a crate every 2 seconds), and what sits above falls and can chain. The rival's chains send acorns at you; your pops during the 3-second warning crack them. Your chains never send acorns at the rival.
-- **Race today's holder.** You race their run: their score pace and the acorns their chains send at you. Beat their score in 45 seconds and you hold the Golden Carrot, and your run is what the next player races.
+- **Race today's holder.** You race their run: their score pace and the acorns their chains send at you. Outscore them within 45 seconds and finish without the planter overflowing, and you hold the Golden Carrot; your run is what the next player races. An overflow run still ranks on the leaderboard but cannot take the Carrot.
 - **Daily.** A new post at 00:05 UTC with one seed for everyone. A twist on a 5-day cycle (Sunny Day, Mole Day, Lazy Mole Day, Acorn Season, Messy Shed). 3 ranked runs a day, then an unranked Practice mode that sends nothing. A streak counted in UTC days (Sprout at 3, Gardener at 7, Harvest Keeper at 14). Sundown: the last 10 seconds score x1.5 for you and the rival.
 - **Reddit features that are implemented:**
   - A win reads "You beat u/name!" first; the Golden Carrot, its sound and the Top Hopper flair come only after the server confirms the takeover.
@@ -46,7 +46,7 @@ Devvit Web with a Hono server and Redis. 177 unit tests pass (`npm run test:unit
 
 ## How it differs from our other entry
 
-I also submitted Throne of Chains (r/throne_of_chains_dev), a 2D game in the same repository on another branch. The core loop is different: there you place pieces; here you place nothing, crates home in on the rabbit, and you lure and dodge them. This entry has its own 3D client, characters and music, its own rules (homing, the lock, acorns cracked by your pops, Sundown) and its own tuning and content. What is shared is the match-and-chain engine core and the server patterns for daily posts, run validation and the leaderboard.
+Throne of Chains ([repository](https://github.com/eunbie07/throne-of-chains)) is a separate 2D entry. It shares the original match-and-chain engine core and server patterns with Clover's Crate Rain. Clover's Crate Rain has its own repository, its own 3D client, characters, music, rules and tuning, and a different core loop: you lure and dodge homing crates instead of placing pieces.
 
 ## Playtest notes
 

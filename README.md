@@ -1,8 +1,33 @@
 # Clover's Crate Rain
 
+**Lure. Dodge. Match. Become the rival.**
+
+![Clover's Crate Rain promotional poster](docs/promo/promo-poster-1500x1000.png)
+
+[Play on Reddit](https://www.reddit.com/r/crate_rain_dev/) | [App listing](https://developers.reddit.com/apps/crate-rain) | Trailer: TBD
+
+## What makes it different
+
+You do not drop the crates. You are the target. Crates follow Clover; lure them into matches, then hop away before they land. Beat today's holder and your run becomes the next player's rival.
+
+## Gameplay
+
+<table>
+<tr>
+<td><img src="docs/shots-garden/gallery-4-sundown-390x844.png" width="240" alt="Sundown, the last 10 seconds of a run"></td>
+<td><img src="docs/shots-garden/gallery-5-result-390x844.png" width="240" alt="Result card after a run"></td>
+<td><img src="docs/shots-garden/gallery-1-start-390x844.png" width="240" alt="Start screen"></td>
+<td><img src="docs/shots-garden/gallery-2-cue-390x844.png" width="240" alt="A crate locking onto Clover's column"></td>
+</tr>
+</table>
+
+These are real in-game screenshots. User names and scores in them are harness stub values. The poster above is promotional art, not a game screen.
+
+## About
+
 A 45-second daily duel that lives inside a Reddit post. You are Clover the rabbit, standing on a stack of produce crates in a garden planter. You place crates with your own body: the next crate follows Clover, locks onto his column and drops after a short warning, so you hop out of the way. You race the current Top Hopper's real recorded run, shown as Bramble the fox on the planter rim, and every chain they made comes at you as acorns. Their score is shown live. The subreddit's Garden Gossip comment thread narrates the day: Golden Carrot changes, run-count milestones and a closing recap.
 
-If you beat the Top Hopper's score in 45 seconds, you hold the Golden Carrot and your run becomes the one the next person has to beat.
+If you outscore the Top Hopper in 45 seconds and finish without the planter overflowing, you take the Golden Carrot and your run becomes the one the next person has to beat. An overflow run still ranks on the leaderboard but cannot take the Carrot.
 
 I built it on Devvit Web for the Reddit Game of the Day Hackathon. It is a separate entry from Throne of Chains and reuses that project's server and deterministic engine; what is new is the input model (you are the piece) and the 3D view. The game is 3D (Three.js) and needs WebGL. There is no 2D fallback: without WebGL it shows a card saying so. Day 1 is Dec 8, 2026 (UTC), the launch day, and Dec 9 is Day 2 (the rules and seeds count from Dec 7, which also shows as Day 1). It runs on my test subreddit, r/crate_rain_dev (under 200 members), and isn't published.
 
@@ -83,7 +108,7 @@ npm run login          # one-time devvit login
 npm run dev            # devvit playtest on the dev subreddit
 npm run build          # vite build
 npm run test:types     # tsc --build
-npm run test:unit      # node test runner on src/**/*.test.ts
+npm run test:unit      # node test runner on src/**/*.test.ts (177 unit tests)
 npx devvit upload      # upload a new app version
 ```
 
@@ -95,7 +120,7 @@ The playtest subreddit is set in `devvit.json` under `dev.subreddit`.
 
 Made by u/Equivalent_Paint5450. Art and sound are generated in code, and there are no third-party game assets.
 
-Font: [Fredoka](https://fonts.google.com/specimen/Fredoka), the only bundled font (three weights, via `@fontsource/fredoka`), SIL Open Font License 1.1.
+Font: [Fredoka](https://fonts.google.com/specimen/Fredoka), the only bundled font (three weights, via `@fontsource/fredoka`), SIL Open Font License 1.1. The three Fredoka woff2 files used by the promo HTML are copied into `docs/promo/fonts/` under the same license.
 
 ## License
 
