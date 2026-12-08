@@ -330,8 +330,11 @@ try {
       });
       const play = drive(page, 'sharp', 'qa-fullrun');
       await page.waitForFunction(() => window.__duel.s.t > 5000, null, { timeout: 15000, polling: 'raf' });
-      results.gallery.chain = await shotWhen(page, `${both} && window.__pops.some((p) => p.step >= 2 && performance.now() - p.at < 40)`, 'gallery-3-chain');
-      results.gallery.sundown = await shotWhen(page, `${both} && window.__pops.some((p) => p.t >= 35000 && performance.now() - p.at < 40)`, 'gallery-4-sundown');
+      // Both watched at once (one run): a 3+ chain before Sundown, and a pop in the last ~4.8 s.
+      [results.gallery.chain, results.gallery.sundown] = await Promise.all([
+        shotWhen(page, `${both} && window.__pops.some((p) => p.step >= ${Number(process.env.CHAIN_MIN ?? 3)} && p.t < 33000 && performance.now() - p.at < 40)`, 'gallery-3-chain'),
+        shotWhen(page, `${both} && window.__pops.some((p) => p.t >= 35200 && performance.now() - p.at < 40)`, 'gallery-4-sundown'),
+      ]);
       await play;
       await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
       await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 10000 }).catch(() => {});

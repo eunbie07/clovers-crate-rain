@@ -6,19 +6,25 @@ real run could reach. Nothing here was deleted; stale files stay in the folder f
 
 ## Approved for the submission gallery (best 6, in order)
 
-Re-shot on Dec 9, 2026 (round 3: HUD label Bonks, was Hits; smoke puffs with soft round edges, no beige square over Bramble; round 2: HUD scores with thousands separators, new control line) after the review fixes (live lead line and combo, clover crate on r3, Time's up,
-"2 days" streak tile). One rival everywhere: u/sproutqueen holds the Golden Carrot with today's house
-run, 1,130 (her score shows from 3.5 s). r3 day 20796 = Dec 9, Day 2: Lazy Mole Day. Made with
-`firstrun.mjs gallery` (shots 1 to 5) and `DAY=20796 feed.mjs` (shot 6). Each was opened and checked:
-no number contradicts another, the HUD says u/sproutqueen as the sheet does, only the three r3 crate
-kinds (blueberries, turnip, four-leaf clover) show.
+Re-shot on Dec 9, 2026, 07:20 to 07:22 KST, on version 0.0.14 (gold chain callout, gold "Sundown x1.5" chip, red
+timer under 5 s, HUD label Bonks, thousands separators). One rival everywhere: u/sproutqueen holds the Golden Carrot
+with today's house run, 1,130 (her score shows from 3.5 s). r3 day 20796 = Dec 9, Day 2: Lazy Mole Day. Made with
+`firstrun.mjs gallery` (shots 1 to 5; `CHAIN_MIN` sets the smallest chain for shot 3, default 3) and
+`DAY=20796 feed.mjs` (shot 6). Names and scores are harness stub values, not real players. Each was opened and
+checked: no number contradicts another, the HUD says u/sproutqueen as the sheet does, only the three r3 crate
+kinds (blueberries, turnip, four-leaf clover) show, zero console errors.
+Shots 3 and 4 are one second apart in the same deterministic win (the harness never reached a 3 chain before
+Sundown in 4 runs, so the 3+ chain frame is from Sundown).
 
 1. `gallery-1-start-390x844.png`: start sheet, Day 2 Lazy Mole Day, u/sproutqueen holds the Golden Carrot: 1,130.
 2. `gallery-2-cue-390x844.png`: a first run, 36.7 s left, Clover 364 vs u/sproutqueen 290, "2 acorns 2.7s" chip
    and the first-run line "Pop now to crack acorns!".
-3. `gallery-3-chain-390x844.png`: a 2 chain pop, Clover 469 vs u/sproutqueen 290.
-4. `gallery-4-sundown-390x844.png`: Sundown x1.5, a pop with the gold burst, 4.5 s left, 839 vs 1130.
-5. `gallery-5-result-390x844.png`: You took the Golden Carrot! 1,327 vs u/sproutqueen's 1,130, streak tile "2 days".
+3. `gallery-3-chain-390x844.png`: a "4 chain!" gold callout with the pop burst, 4.0 s left (red timer, gold Sundown
+   x1.5 chip), Clover 1,327 vs u/sproutqueen 1,130, Best chain 3 (updates to 4).
+4. `gallery-4-sundown-390x844.png`: Sundown x1.5 chip, red 4.5 s timer, a pop burst with a "2 chain!" callout and a
+   tall left stack, Clover 839 vs u/sproutqueen 1,130.
+5. `gallery-5-result-390x844.png`: You took the Golden Carrot! 1,327 vs u/sproutqueen's 1,130, Best chain 4, streak
+   tile "2 days".
 6. `feed-400x320.png`: the feed card, Day 2: Lazy Mole Day, u/sproutqueen holds the Golden Carrot: 1,130.
 
 Replaced (kept for history, do not use): `copy-start-user-390x844.png`, `cue-2-390x844.png`,
