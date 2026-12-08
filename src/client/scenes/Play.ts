@@ -26,8 +26,10 @@ import {
   BANNER_KEY,
   CAMP_H,
   CAMP_KEY,
+  CHIP_KEY,
   CRACK_KEY,
   DANGER_KEY,
+  DUST_KEY,
   ENGINE_H,
   ENGINE_KEY,
   ENGINE_PIVOT,
@@ -200,6 +202,11 @@ const ARM_FIRED = -150;
 /** Wind-up + swing until the sling lets go (ms). */
 const ARM_RELEASE_MS = 290;
 const BOULDER_FLIGHT_MS = 420;
+/** Rock-breaking juice: pool sizes and how long one chip / dust cloud lives (all under 400 ms). */
+const CHIP_POOL = 40;
+const DUST_POOL = 14;
+const CHIP_MS = 360;
+const DUST_MS = 380;
 /** Battle-cry cloth behind the player's chain banner (the YOU blue). */
 const CRY_TINT = 0x2d62c4;
 
@@ -340,6 +347,9 @@ export class Play extends Phaser.Scene {
   private scoreText: Phaser.GameObjects.Text;
   private youScoreText: Phaser.GameObjects.Text;
   private ghostScoreText: Phaser.GameObjects.Text;
+  /** Rival name as fitted under the tug bar (cut with an ellipsis), and the full name it was fitted from. */
+  private hudName = '';
+  private hudNameFor: string | null = null;
   private tugYou: Phaser.GameObjects.Rectangle;
   private tugKnob: Phaser.GameObjects.Image;
   private tugBorder: Phaser.GameObjects.Rectangle;
@@ -383,6 +393,11 @@ export class Play extends Phaser.Scene {
   private wallSig = '';
   /** Boulders still in the air (their column's masonry waits for them). */
   private flying = new Set<Phaser.GameObjects.Image>();
+  /** Pooled rock chips and dust clouds for boulder smashes and landings (made once per create, reused). */
+  private chips: Phaser.GameObjects.Image[] = [];
+  private chipNext = 0;
+  private dusts: Phaser.GameObjects.Image[] = [];
+  private dustNext = 0;
   /** Sprite scale for one board cell. */
   private sc = 1;
   private relayoutPending = false;
@@ -406,6 +421,9 @@ export class Play extends Phaser.Scene {
     this.dangerGlows = [];
     this.dangerCracks = [];
     this.chainText = null;
+    this.chips = [];
+    this.dusts = [];
+    this.hudNameFor = null;
     this.relayoutPending = false;
     this.mode = 'idle';
 
@@ -421,6 +439,8 @@ export class Play extends Phaser.Scene {
 
     createTextures(this);
     this.fx = this.add.group();
+    for (let i = 0; i < CHIP_POOL; i++) this.chips.push(this.add.image(0, 0, CHIP_KEY).setVisible(false));
+    for (let i = 0; i < DUST_POOL; i++) this.dusts.push(this.add.image(0, 0, DUST_KEY).setVisible(false));
     const cam = this.cameras.main;
     cam.setZoom(zoom);
     cam.centerOn(this.L.w / 2, this.L.h / 2);
@@ -976,8 +996,86 @@ export class Play extends Phaser.Scene {
     }
   }
 
+  /**
+   * The rival's name for the tug-bar label, cut with an ellipsis so it plus a 4-digit score fits the
+   * bar's right two thirds (long Reddit names never run into your score). Measured only when the name changes.
+   */
+  private fittedGhostName(): string {
+    const full = this.today.ghostName;
+    if (this.hudNameFor === full) return this.hudName;
+    const t = this.ghostScoreText;
+    const max = BAR_W * 0.7;
+    let base = full;
+    let label = full;
+    t.setText(`${label} 8888`);
+    while (t.width > max && base.length > 4) {
+      base = base.slice(0, -1);
+      label = `${base}…`;
+      t.setText(`${label} 8888`);
+    }
+    this.hudNameFor = full;
+    this.hudName = label;
+    return label;
+  }
+
   private shake(duration: number, intensity: number): void {
     if (!this.reduceMotion) this.cameras.main.shake(duration, intensity);
+  }
+
+  /**
+   * Rock chips bursting from (x, y): pooled images, one tween each, a small hop then a fall.
+   * Skipped under reduced motion (the dust cloud still marks the hit).
+   */
+  private rubble(x: number, y: number, count: number, reach: number, depth: number, delay: number): void {
+    if (this.reduceMotion || this.chips.length === 0) return;
+    for (let i = 0; i < count; i++) {
+      const c = this.chips[this.chipNext];
+      this.chipNext = (this.chipNext + 1) % this.chips.length;
+      if (!c) continue;
+      this.tweens.killTweensOf(c);
+      const a = -Math.PI * (0.1 + (0.8 * (i + Math.random() * 0.8)) / count);
+      const d = reach * (0.55 + Math.random() * 0.5);
+      const s = (0.7 + Math.random() * 0.6) * Math.max(0.8, this.L.cell / 70);
+      c.setPosition(x, y).setScale(s).setAngle(Math.random() * 360).setAlpha(0).setDepth(depth).setVisible(true);
+      this.tweens.add({
+        targets: c,
+        x: { value: x + Math.cos(a) * d, ease: 'Quad.easeOut' },
+        // Up first, then gravity wins: u^2 minus a hop of about one drop (custom ease, no per-frame callback).
+        y: { value: y + reach * 0.5, ease: (u: number) => u * u - 5.6 * u * (1 - u) * (0.6 - Math.sin(a) * 0.4) },
+        angle: c.angle + (Math.random() < 0.5 ? -1 : 1) * (200 + Math.random() * 200),
+        alpha: { from: 1, to: 0, ease: 'Quart.easeIn' },
+        scale: s * 0.7,
+        delay,
+        duration: CHIP_MS,
+        onComplete: () => c.setVisible(false),
+      });
+    }
+  }
+
+  /** A soft dust cloud: grows and fades (fade only under reduced motion). `drift`: -1 left, 1 right. */
+  private dust(x: number, y: number, size: number, depth: number, delay: number, drift = 0): void {
+    const p = this.dusts[this.dustNext];
+    this.dustNext = (this.dustNext + 1) % this.dusts.length;
+    if (!p) return;
+    this.tweens.killTweensOf(p);
+    const still = this.reduceMotion;
+    p.setPosition(x, y)
+      .setScale(size * (still ? 1 : 0.45))
+      .setAngle(Math.random() * 360)
+      .setAlpha(0)
+      .setDepth(depth)
+      .setVisible(true);
+    this.tweens.add({
+      targets: p,
+      x: x + (still ? 0 : drift * size * 22),
+      y: y - (still ? 0 : size * 8),
+      scale: size * (still ? 1 : 1.25),
+      alpha: { from: still ? 0.7 : 1, to: 0 },
+      delay,
+      duration: DUST_MS,
+      ease: 'Cubic.easeOut',
+      onComplete: () => p.setVisible(false),
+    });
   }
 
   // ---------------------------------------------------------------- run lifecycle
@@ -992,6 +1090,8 @@ export class Play extends Phaser.Scene {
     this.landShake = null;
     this.tweens.killAll();
     this.fx.clear(true, true);
+    this.chips.forEach((c) => c.setVisible(false));
+    this.dusts.forEach((d) => d.setVisible(false));
     this.colFlash.setFillStyle(PALETTE.gold, 0);
     this.chainText = null;
     this.flying.clear();
@@ -1320,6 +1420,7 @@ export class Play extends Phaser.Scene {
       onComplete: () => img.destroy(),
     });
     const tint = Phaser.Display.Color.HexStringToColor(css).color;
+    if (stone) this.dust(img.x, img.y, this.L.cell / 80, 4, delay + 40);
     const count = stone ? 4 : 6 + 2 * Math.min(step, 5);
     const reach = this.L.cell * 0.75;
     for (let i = 0; i < count; i++) {
@@ -1498,7 +1599,12 @@ export class Play extends Phaser.Scene {
   private onStonesBlocked(e: Ev<'stonesBlocked'>): void {
     this.stonesBlocked += e.count;
     sfx.smash();
-    for (let i = 0; i < Math.min(e.count, 8); i++) {
+    const n = Math.min(e.count, 8);
+    for (let i = 0; i < n; i++) {
+      // The queued boulder cracks apart where it sat on the banner.
+      const bx = this.L.band.x0 + BAND_IN + 12 + i * 30;
+      this.rubble(bx, this.L.bandY, n > 4 ? 3 : 4, 30, 19, i * 40);
+      this.dust(bx, this.L.bandY, 0.55, 19, i * 40);
       const sh = this.add
         .image(this.L.band.x0 + BAND_IN + 12 + i * 30, this.L.bandY, SHARD_KEY)
         .setDepth(18)
@@ -1558,11 +1664,20 @@ export class Play extends Phaser.Scene {
         onComplete: () => {
           img.setPosition(tx, ty).setAngle(0);
           this.flying.delete(img);
+          // Impact: chips kick off the boulder and a dust cloud rolls out along the wall top.
+          const foot = ty + this.L.cell * 0.36;
+          const k = this.L.cell / 64;
+          this.dust(tx - this.L.cell * 0.25, foot, k * 1.1, 8, 0, -1);
+          this.dust(tx + this.L.cell * 0.25, foot, k * 1.1, 8, 0, 1);
+          this.rubble(tx, foot - this.L.cell * 0.1, 6, this.L.cell * 0.95, 9, 0);
         },
       });
     });
     this.landShake?.remove();
-    this.landShake = this.time.delayedCall(lead + BOULDER_FLIGHT_MS, () => this.shake(180, 0.006));
+    this.landShake = this.time.delayedCall(lead + BOULDER_FLIGHT_MS, () => {
+      this.shake(180, 0.006);
+      sfx.rockCrack(true);
+    });
     if (this.tipOn) this.hideTip();
     sfx.stoneLand();
   }
@@ -1820,7 +1935,7 @@ export class Play extends Phaser.Scene {
     this.tugYou.width = BAR_W * this.tugRatio;
     this.tugKnob.setX(BAR_X0 + BAR_W * this.tugRatio + this.knobJolt);
     this.youScoreText.setText(String(s.score));
-    this.ghostScoreText.setText(`${this.today.ghostName} ${this.ghostScore}`);
+    this.ghostScoreText.setText(`${this.fittedGhostName()} ${this.ghostScore}`);
     this.updateLead(t);
     this.updateLastStand(t);
 

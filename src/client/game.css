@@ -368,14 +368,23 @@ body {
   font-size: 20px;
 }
 
+/* Reddit names (up to 20 chars): one line, cut with an ellipsis, never broken mid-word. */
 .stats dd.name {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   font-size: 14px;
   line-height: 1.2;
+  white-space: nowrap;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+}
+
+/* The champion cell gets the extra width so more of a long name shows before the ellipsis. */
+.strip > div.champ-cell {
+  flex-grow: 1.5;
+}
+
+/* Sentences that carry a u/name: no one-word orphan lines. */
+.card p {
+  text-wrap: pretty;
 }
 
 .stats dd.note {
@@ -466,9 +475,18 @@ body {
   outline-offset: 2px;
 }
 
+/* Collapsed sections are framed rows with a chevron: they read as something to tap, not stray text. */
 details.log {
-  margin-top: 12px;
+  margin-top: 10px;
+  border: 2px solid #cdb68a;
+  border-radius: 10px;
+  background: #e3d0a3;
   text-align: left;
+  overflow: hidden;
+}
+
+details.log + details.log {
+  margin-top: 8px;
 }
 
 details.log.hidden {
@@ -478,25 +496,69 @@ details.log.hidden {
 details.log summary {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   min-height: 44px;
+  padding: 4px 14px;
   cursor: pointer;
-  font-size: 13px;
+  list-style: none;
+  font-size: 15px;
   font-weight: bold;
-  color: #5a4426;
-  padding: 4px 0;
+  line-height: 1.2;
+  color: #3a2a1a;
+}
+
+details.log summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Chevron: points down while closed, up once open. */
+details.log summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: -4px 2px 0 0;
+  border-right: 2.5px solid #7a1d16;
+  border-bottom: 2.5px solid #7a1d16;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+details.log[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+
+details.log[open] summary {
+  border-bottom: 1px solid #cdb68a;
+}
+
+details.log summary:active {
+  background: #d9c393;
 }
 
 details.log .board {
-  margin: 6px 0 0;
+  margin: 0;
+  border-radius: 0;
+  background: #ead8b0;
 }
 
 details.log summary:focus-visible {
   outline: 3px solid #e5b22a;
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 details.log .howto {
-  margin: 4px 0 0;
+  margin: 0;
+  padding: 8px 12px 10px;
+  background: #ead8b0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details.log summary::after {
+    transition: none;
+  }
 }
 
 .btn-wide {
@@ -771,9 +833,92 @@ details.log .howto {
   color: #5c4830;
 }
 
+/* ---------------------------------------------------------------- result card rhythm
+   One red primary (Share once a ranked run is recorded, otherwise Play again); every other button
+   is the same quiet outlined bar, and the Siege Log / feed links sit together as plain text. */
+#result .card {
+  padding-top: 18px;
+}
+
+#result h1 {
+  margin: 2px 0 6px;
+  font-size: 24px;
+  line-height: 1.15;
+}
+
+#result .earned {
+  margin-bottom: 6px;
+}
+
+#result .sub {
+  margin-bottom: 8px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+#result .versus {
+  margin: 2px 0 6px;
+}
+
+#result .progress {
+  margin-bottom: 8px;
+  padding: 2px 12px;
+  font-size: 14px;
+}
+
+#result .stats.strip {
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+#result .strip dt {
+  font-size: 12px;
+}
+
+#result .siege-line {
+  margin: -4px 0 8px;
+}
+
+#result .throne-line {
+  margin-bottom: 10px;
+}
+
+#result .btn-alt {
+  min-height: 44px;
+  padding: 9px 12px;
+  font-size: 14px;
+}
+
 /* Play again as the secondary action while sharing leads. */
 #again-btn.btn-alt {
   margin-top: 8px;
+}
+
+#result .actions {
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#result .actions .btn-alt {
+  width: 100%;
+}
+
+/* Discuss / Back to feed: quiet text links, side by side when both show. */
+#result .links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 12px;
+}
+
+#result .links:not(:has(> :not(.hidden))) {
+  display: none;
+}
+
+#result .links .btn-link {
+  margin: 0;
+  padding: 8px 6px;
+  font-size: 14px;
 }
 
 /* Champion Snoovatar beside the name (shown only once the image has loaded). */

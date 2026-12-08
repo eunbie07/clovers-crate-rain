@@ -17,7 +17,9 @@ Sections under "Page text" are meant to be pasted into Devpost.
 
 ### What it does
 
-Throne of Chains is an async siege duel inside a Reddit post. Someone in the subreddit holds the throne, and you fight a replay of their actual run: every chain they made comes flying at your wall as boulders. Beat their score in 45 seconds and the throne is yours, and your run becomes the replay everyone else has to beat.
+Throne of Chains is a daily puzzle duel inside a Reddit post where you fight the current champion's real recorded run: every chain they made comes flying at your wall as boulders. The subreddit's Siege Log comment thread narrates the day with dethrones, siege milestones and a closing recap, so the comments read like a running match report.
+
+Beat their score in 45 seconds and the throne is yours, and your run becomes the replay everyone else has to beat.
 
 The fighting is a chain puzzle. Tap a column to drop a crest. When three matching crests touch they pop, everything above falls, and a new match makes a chain.
 
@@ -29,7 +31,7 @@ Each day starts with Old Garran on the throne, a bot I tuned to be beatable so t
 
 A new post goes up daily at 00:05 UTC. Everyone gets the same opening board and piece sequence (rising rows adapt to your stack), with a twist from a 5-day cycle (on Sappers days a row rises every 6 seconds instead of 7). You get 3 sieges a day, and each day has a small optional goal. There's one result card. It leads with the honest margin ("Lost by 236. You led for 27.7s."), then your best chain, rank and streak, and one main button: Share to the Siege Log. Sharing posts a line like "Throne of Chains Day 3: 2,123 vs 1,980 (+143). Took the throne. Streak 4." from your own account, so the comments read like a scoreboard without spoiling the board. After your third siege the card tells you tomorrow's twist and who holds the throne now.
 
-A stickied Siege Log comment gets a reply from the app whenever someone is dethroned, and another when the day closes with the final champion and top 3. The champion gets a crown flair. It also marks the day's siege count when it reaches 5, 10, 25 and so on, naming the player who fought that siege, and the result card tells you which siege of the day yours was. Close finishes and comebacks get their own share line ("Stole the throne by 12."). Each day's final champion also goes into the Hall of Kings, a permanent list on the result card, so a good day stays on record after the daily board resets.
+A stickied Siege Log comment gets a reply from the app when someone is dethroned (the first 5 changes of a day, then at most one an hour), and another when the day closes at 02:05 UTC with the final champion and top 3. The champion gets a crown flair. It also marks the day's siege count when it reaches 5, 10, 25 and so on, naming the player who fought that siege, and the result card tells you which siege of the day yours was. Close finishes and comebacks get their own share line ("Stole the throne by 12."). Each day's final champion also goes into the Hall of Kings, a permanent list (the latest 14 show on the result card), so a good day stays on record after the daily board resets.
 
 Streaks count any day you play, not just wins, and earn titles at 3, 7 and 14 days (Besieger, Siege Veteran, Warlord). A missed day shows "Best streak 6. New streak: Day 1." instead of a loss message. Titles are cosmetic on purpose: no power-ups for loyalty, so a newcomer on day 10 faces exactly what a regular does.
 
@@ -67,4 +69,4 @@ Getting hit by someone's chains is a lot more tense than chasing a number. New p
 
 ### What's next
 
-Next I'd like server-side re-simulation of runs, then a throne per subreddit and more twists. For now it's installed on my test subreddit, which has under 200 members, and the app isn't published.
+The known gap is trust: the server checks that a run's timeline is possible but doesn't replay the taps, so a determined cheater could submit a forged timeline that passes. Server-side re-simulation of runs is the first thing I'd build. After that I'd like a throne per subreddit and more twists. For now it's installed on my test subreddit, which has under 200 members, and the app isn't published.

@@ -61,6 +61,32 @@ const tone = (freq: number, dur: number, type: OscillatorType, vol: number, dela
   osc.stop(t0 + dur + 0.02);
 };
 
+/** One shared second of white noise, made on first use (rock cracks filter it; no per-call allocation). */
+let noiseBuf: AudioBuffer | null = null;
+
+/** Filtered noise burst: a rock crack (high band) or rubble crunch (low band). */
+const noise = (dur: number, freq: number, q: number, vol: number, delay = 0): void => {
+  if (muted || !ctx || ctx.state !== 'running') return;
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t0 = ctx.currentTime + delay;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(freq, t0);
+  filter.Q.value = q;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(vol, t0);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(filter).connect(gain).connect(ctx.destination);
+  src.start(t0, Math.random() * 0.5);
+  src.stop(t0 + dur + 0.02);
+};
+
 export const sfx = {
   drop: () => tone(220, 0.06, 'triangle', 0.12),
   /** Pitch climbs a whole step per chain step. */
@@ -88,7 +114,17 @@ export const sfx = {
     tone(660, 0.1, 'square', 0.06);
     tone(520, 0.14, 'square', 0.06, 0.12);
   },
-  smash: () => tone(300, 0.08, 'sawtooth', 0.07, 0, 120),
+  /** Your pops smash queued boulders: a sharp crack with a falling grind under it. */
+  smash: () => {
+    noise(0.09, 2400, 1.2, 0.22);
+    noise(0.16, 700, 0.9, 0.12, 0.02);
+    tone(300, 0.08, 'sawtooth', 0.05, 0, 120);
+  },
+  /** Boulders hit the wall: a low crunch (`heavy`) or a lighter crack. */
+  rockCrack: (heavy: boolean) => {
+    noise(heavy ? 0.22 : 0.1, heavy ? 420 : 1600, 0.8, heavy ? 0.3 : 0.18);
+    if (heavy) tone(110, 0.12, 'triangle', 0.12, 0, 55);
+  },
   stoneLand: () => tone(70, 0.3, 'sine', 0.25, 0, 40),
   fanfare: (win: boolean) => {
     const notes = win ? [523, 659, 784, 1047] : [392, 349, 311, 262];
