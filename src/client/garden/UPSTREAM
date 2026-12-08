@@ -1,4 +1,4 @@
-Upstream: /Users/a311/Documents/works/throne-3d (branch main)
+Upstream: throne-3d (branch main)
 Base commit: 10b07f2 (888f594..10b07f2 ported with patch + hand merge; fc7cbba is dist/screenshots only)
 
 Copied files (this repo path <- upstream path):

@@ -113,5 +113,5 @@ the r2 deploy (house ghost regenerated; no human throne lost).
 - v0.0.24 설치, 자가 테스트 13/13 (milestone:once 추가), 테스트 84/84
 - 영상·스크린샷은 v0.0.22 화면 그대로 유효(결과 카드에 한 줄 추가된 것만 다름)
 - 12/8 아침 커널 패닉 2회: 다른 프로젝트(dev-do)의 python 실험이 메모리 48~56GB 사용. 임시 폴더(scratchpad)가 지워짐
-- 별도 프로젝트: /Users/a311/Documents/works/throne-3d (Three.js 3D판, 해커톤 제출 아님), 아티팩트 https://claude.ai/artifact/5JgH5pKnd5RMioardghDQP
+- 별도 프로젝트: throne-3d (Three.js 3D판, 해커톤 제출 아님), 아티팩트 https://claude.ai/artifact/5JgH5pKnd5RMioardghDQP
 - look-3d 브랜치(c67c9c3): 2D 입체감 시안, 제출본에 미반영
