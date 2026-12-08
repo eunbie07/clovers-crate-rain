@@ -151,3 +151,7 @@ Character size (not upstream):
                1.3x taller on his stack; the hovering crate, guide line and crate shadow clear him).
   fox.ts       FOX_SCALE multiplied by CHARACTER_SCALE (Bramble matches Clover; acorn in paw keeps
                its world size, release point read from the scaled paw).
+Lead callout (not upstream):
+  hud.ts       free() is public (duel.ts asks before a lead callout).
+  duel.ts      a lead change waits for the callout slot instead of being dropped under a chain
+               callout (it was, nearly always, so "Passed <name>!" never showed).

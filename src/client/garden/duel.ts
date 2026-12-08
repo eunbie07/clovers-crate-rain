@@ -810,8 +810,11 @@ export class Duel {
     // Lead changes.
     const lead = s.score - this.ghostScore;
     const sign = lead > 0 ? 1 : lead < 0 ? -1 : 0;
-    if (this.mode === 'playing' && sign !== 0 && sign !== this.leadSign && t > 0) {
-      if (this.vclock - this.leadCalloutT > 2) {
+    // The lead usually flips on a pop, while its chain callout holds the slot: wait for the slot
+    // instead of dropping the lead callout (and with it the one "Passed <name>!").
+    const quiet = this.vclock - this.leadCalloutT > 2;
+    if (this.mode === 'playing' && sign !== 0 && sign !== this.leadSign && t > 0 && (!quiet || this.hud.free(PRIO.info))) {
+      if (quiet) {
         this.hud.callout(sign > 0 ? this.hud.leadText(shortName(this.today.ghostName)) : `${shortName(this.today.ghostName)} leads`, sign > 0 ? 'good' : 'rival', PRIO.info);
         if (sign > 0) sfx.leadUp();
         else sfx.leadDown();

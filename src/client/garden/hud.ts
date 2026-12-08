@@ -258,7 +258,7 @@ export class Hud {
   }
 
   /** True when a message of priority `prio` may take the slot now. */
-  private free(prio: number): boolean {
+  free(prio: number): boolean {
     const sh = this.shown;
     return !sh || performance.now() >= sh.until || prio >= sh.prio;
   }
