@@ -6,7 +6,7 @@ You are Clover, a rabbit standing on a stack of crates in a garden planter. In y
 
 ## How to play
 
-1. Tap a column to hop there. The next crate locks onto Clover's column.
+1. Tap a column to hop there. The next crate hangs above Clover, follows him and locks onto his column.
 2. Leave before it lands, or get bonked (one second stunned, combo lost).
 3. Three or more matching crates that touch pop, and falls can chain.
 4. Bramble's chains arrive as acorns. Your own chains crack them first.

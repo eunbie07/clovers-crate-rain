@@ -728,8 +728,8 @@ const boot = async (): Promise<void> => {
     // r3 rules: deeper chain steps smash more boulders, and the last seconds score extra.
     for (const li of document.querySelectorAll('.smash-rule'))
       li.textContent = today.rules.smashPerStep
-        ? 'Their chains come at you as acorns. Pops crack them: 1, then 2, then 3 as your chain grows.'
-        : 'Their chains come at you as acorns. Pops crack them.';
+        ? "The rival's chains become acorns. Your pops crack them: 1, then 2, then 3 as your chain grows."
+        : "The rival's chains become acorns. Your pops crack them.";
     const ls = today.rules.lastStandMs ?? 0;
     for (const li of document.querySelectorAll('.last-stand-rule')) {
       li.textContent = `Sundown, the last ${ls / 1000} seconds: every pop scores x${((today.rules.lastStandMultHundredths ?? 100) / 100).toFixed(1)}.`;
