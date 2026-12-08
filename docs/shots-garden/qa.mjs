@@ -11,7 +11,8 @@ const PORT = 8791;
 const BASE = `http://localhost:${PORT}/game.html`;
 const only = new Set(process.argv.slice(2));
 const want = (k) => only.size === 0 || only.has(k);
-const DAY = Math.floor(Date.now() / 86_400_000);
+/** DAY=<UTC day index> fakes a day (20796 = Dec 9, the first r3 day). */
+const DAY = process.env.DAY ? Number(process.env.DAY) : Math.floor(Date.now() / 86_400_000);
 const { id: twist, rules } = twistForDay(DAY);
 const seed = `day-${DAY}`;
 const house = generateHouseTimeline(rules, seed);

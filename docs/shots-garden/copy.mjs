@@ -14,7 +14,8 @@ const OUT = new URL('.', import.meta.url).pathname;
 const PORT = 8795;
 const only = new Set(process.argv.slice(2));
 const want = (k) => only.size === 0 || only.has(k);
-const DAY = Math.floor(Date.now() / 86_400_000);
+/** DAY=<UTC day index> fakes a day (20796 = Dec 9, the first r3 day). */
+const DAY = process.env.DAY ? Number(process.env.DAY) : Math.floor(Date.now() / 86_400_000);
 const { id: twist, rules } = twistForDay(DAY);
 const seed = `day-${DAY}`;
 const house = generateHouseTimeline(rules, seed);
@@ -28,8 +29,8 @@ const BOT = process.env.BOT ? readFileSync(process.env.BOT, 'utf8') : null;
 const errors = [];
 const results = {};
 const AVATAR = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#ff4500"/><circle cx="20" cy="18" r="9" fill="#fff"/></svg>')}`;
-/** Reddit's longest name (20 characters). */
-const LONG = 'Sproutqueen_of_Hills';
+/** Reddit's longest name (20 characters); RIVAL=sproutqueen for the short-name submission set. */
+const LONG = process.env.RIVAL ?? 'Sproutqueen_of_Hills';
 
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', 'dist/client'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));

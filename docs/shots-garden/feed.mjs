@@ -9,7 +9,7 @@ const OUT = new URL('.', import.meta.url).pathname;
 const PORT = 8796;
 const errors = [];
 const results = {};
-const splash = (username) => ({ type: 'splash', dayNumber: dayNumber(Math.floor(Date.now() / 86_400_000)), champion: { username, score: 612 }, total: 12, playsLeft: 3, streak: 2, latest: null });
+const splash = (username) => ({ type: 'splash', dayNumber: dayNumber(process.env.DAY ? Number(process.env.DAY) : Math.floor(Date.now() / 86_400_000)), champion: { username, score: 612 }, total: 12, playsLeft: 3, streak: 2, latest: null });
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', 'dist/client'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=metal'] });
