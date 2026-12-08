@@ -346,6 +346,8 @@
   box-shadow: 0 3px 0 var(--g-ink);
   white-space: nowrap;
   pointer-events: none;
+  /* The pop-in scales about the tag's own centre (placeFoxTag leaves room for the overshoot). */
+  transform-origin: 50% 50%;
 }
 .game-garden .fox-tag b {
   font: 700 19px var(--g-font);
@@ -374,8 +376,9 @@
 .game-garden .fox-tag.compact b {
   font-size: 16px;
 }
+/* ease-out per keyframe: the 1.15 peak is the most it grows (a springy curve overshot it and clipped the edge). */
 .game-garden .fox-tag-in {
-  animation: g-tag-in 0.4s cubic-bezier(0.3, 1.8, 0.5, 1);
+  animation: g-tag-in 0.4s ease-out;
 }
 @keyframes g-tag-in {
   0% {

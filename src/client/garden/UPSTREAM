@@ -73,4 +73,9 @@ Local edits inside copied files (beyond the import rewrite):
   garden.css   @container max-width 360px / 329px rules for the bottom stats.
   duel.ts      clearAttract(): drops the attract flag without prepare() (view teardown).
   hud.ts       showHud(false) sets aria-hidden on #callouts (the attract loop stays silent for screen readers).
+  hud.ts       placeFoxTag: no per-frame allocations (reused spot arrays and geometry, tagCost/overlap
+               methods), writes style.translate only when the rounded position changes, every spot
+               kept 8 px plus the pop-in overshoot inside the view. setFoxTag compares fields (no key string).
+  duel.ts      fox tag strings built only when the tag's source changes (tagKind / tagRef).
+  garden.css   .fox-tag transform-origin 50% 50%; .fox-tag-in easing ease-out (peak scale 1.15, was a springy bezier).
 New files (not upstream): day.ts, host.css, UPSTREAM.

@@ -32,6 +32,11 @@ export type CalloutKind = '' | 'small' | 'rival' | 'good';
 /** Message priority: one message on screen at a time, a higher (or equal) one replaces it. */
 export const PRIO = { info: 1, chain: 2, danger: 3, bonk: 4 } as const;
 
+/** Fox tag candidate spots (see placeFoxTag). */
+const TAG_SPOTS = 5;
+/** Half the pop-in overshoot (g-tag-in peaks at scale 1.15 about the tag's centre). */
+const TAG_OVERSHOOT = 0.075;
+
 export class Hud {
   private hud = $('hud');
   private top = $('top');
@@ -71,7 +76,17 @@ export class Hud {
   private bubble = $('bubble');
   private bubbleT = 0;
   private foxTag = $('fox-tag');
-  private foxTagKey = '';
+  private foxTagMain: string | null = null;
+  private foxTagSub = '';
+  private foxTagGain = false;
+  /** Fox tag candidate spots (top-left, CSS px), reused every frame. */
+  private readonly spotL = new Float64Array(TAG_SPOTS);
+  private readonly spotT = new Float64Array(TAG_SPOTS);
+  /** This frame's fox tag geometry for tagCost() (reused, no per-frame objects). */
+  private readonly tagBox = { w: 0, h: 0, minL: 0, maxR: 0, minT: 0, maxB: 0, fl: 0, ft: 0, fr: 0, fb: 0, badge: false, bl: 0, bt: 0, br: 0, bb: 0 };
+  /** Last written fox tag position (rounded CSS px). */
+  private tagX = NaN;
+  private tagY = NaN;
   private combo = $('combo');
   private smashed = $('smashed');
   private mute = $<HTMLButtonElement>('mute');
@@ -289,10 +304,11 @@ export class Hud {
    * hides it. `gain` styles it as a score gain. Pops when the big line changes.
    */
   setFoxTag(main: string | null, sub = '', gain = false): void {
-    const key = main === null ? '' : `${main}|${sub}|${gain}`;
-    if (key === this.foxTagKey) return;
-    const popped = main !== null && !this.foxTagKey.startsWith(`${main}|`);
-    this.foxTagKey = key;
+    if (main === this.foxTagMain && (main === null || (sub === this.foxTagSub && gain === this.foxTagGain))) return;
+    const popped = main !== null && main !== this.foxTagMain;
+    this.foxTagMain = main;
+    this.foxTagSub = sub;
+    this.foxTagGain = gain;
     this.tagW = -1;
     const windup = main !== null && !gain;
     if (windup !== this.windupTag) {
@@ -342,48 +358,57 @@ export class Hud {
     }
     const w = this.tagW;
     const h = this.tagH;
+    // Edge margins: 8 px plus the pop-in overshoot (scale 1.15 about the tag's centre).
+    const mx = 8 + Math.ceil(w * TAG_OVERSHOOT);
+    const my = 8 + Math.ceil(h * TAG_OVERSHOOT);
     // The badge on screen (CSS px), padded.
     const cs = cueScreen;
-    const bx = ((cs.x + 1) / 2) * vw;
-    const by = ((1 - cs.y) / 2) * vh;
     const brx = (cs.rx / 2) * vw;
     const bry = (cs.ry / 2) * vh;
     // The badge is about 1.8 world units across (a bit more in the lock snap).
     if (cs.visible && brx > 2) this.unitPx += (brx / 0.9 - this.unitPx) * 0.5;
     const u = this.unitPx;
+    const pad = 6;
+    const bx = ((cs.x + 1) / 2) * vw;
+    const by = ((1 - cs.y) / 2) * vh;
+    const b = this.tagBox;
+    b.badge = cs.visible;
+    b.bl = bx - brx - pad;
+    b.bt = by - bry - pad;
+    b.br = bx + brx + pad;
+    b.bb = by + bry + pad;
     // Bramble: head top at (x, y - 18); ears above, body and perch below, tail to his right.
     const hx = x;
     const hy = y - 18;
-    const fl = hx - 0.7 * u;
-    const fr = hx + 0.8 * u;
-    const ft = hy - 0.3 * u;
-    const fb = hy + 1.7 * u;
-    const pad = 6;
-    const overlap = (l: number, t: number, r: number, b: number, L: number, T: number, R: number, B: number): number =>
-      Math.max(0, Math.min(r, R) - Math.max(l, L)) * Math.max(0, Math.min(b, B) - Math.max(t, T));
-    const midY = Math.max(minY, hy + 0.5 * u - h / 2);
-    const spots: [number, number][] = [
-      [fr + pad, midY],
-      [fl - pad - w, midY],
-      [hx > vw / 2 ? 8 : vw - 8 - w, minY],
-      [hx - w / 2, fb + pad],
-      [hx > vw / 2 ? vw - 8 - w : 8, minY],
-    ];
-    const cost = (i: number): number => {
-      const [l, t] = spots[i]!;
-      const r = l + w;
-      const b = t + h;
-      let c = 0;
-      if (l < 4 || r > vw - 4 || t < minY - 1 || b > this.barTop - 4) c += 1e6;
-      c += overlap(l, t, r, b, fl, ft, fr, fb) * 4;
-      if (cs.visible) c += overlap(l, t, r, b, bx - brx - pad, by - bry - pad, bx + brx + pad, by + bry + pad) * 8;
-      return c;
-    };
-    let pick = this.tagSpot >= 0 && this.tagSpot < spots.length && cost(this.tagSpot) === 0 ? this.tagSpot : -1;
+    b.fl = hx - 0.7 * u;
+    b.fr = hx + 0.8 * u;
+    b.ft = hy - 0.3 * u;
+    b.fb = hy + 1.7 * u;
+    b.w = w;
+    b.h = h;
+    b.minL = mx;
+    b.maxR = vw - mx;
+    b.minT = Math.max(minY, my);
+    b.maxB = Math.min(this.barTop - 4, vh - my);
+    const midY = Math.max(b.minT, hy + 0.5 * u - h / 2);
+    // Candidates: right of him, left of him, under the top HUD on the far side, under him, the near side.
+    const L = this.spotL;
+    const T = this.spotT;
+    L[0] = b.fr + pad;
+    T[0] = midY;
+    L[1] = b.fl - pad - w;
+    T[1] = midY;
+    L[2] = hx > vw / 2 ? mx : vw - mx - w;
+    T[2] = b.minT;
+    L[3] = hx - w / 2;
+    T[3] = b.fb + pad;
+    L[4] = hx > vw / 2 ? vw - mx - w : mx;
+    T[4] = b.minT;
+    let pick = this.tagSpot >= 0 && this.tagSpot < TAG_SPOTS && this.tagCost(L[this.tagSpot]!, T[this.tagSpot]!) === 0 ? this.tagSpot : -1;
     if (pick < 0) {
       let best = Infinity;
-      for (let i = 0; i < spots.length; i++) {
-        const c = cost(i);
+      for (let i = 0; i < TAG_SPOTS; i++) {
+        const c = this.tagCost(L[i]!, T[i]!);
         if (c < best) {
           best = c;
           pick = i;
@@ -392,9 +417,30 @@ export class Hud {
       }
     }
     this.tagSpot = pick;
-    const [l, t] = spots[pick]!;
-    const left = Math.min(Math.max(4, l), vw - 4 - w);
-    el.style.translate = `${Math.round(left)}px ${Math.round(t)}px`;
+    // Always inside the view (margins above), whichever spot won.
+    const left = Math.round(Math.min(Math.max(b.minL, L[pick]!), Math.max(b.minL, vw - mx - w)));
+    const top = Math.round(Math.min(Math.max(b.minT, T[pick]!), Math.max(b.minT, b.maxB - h)));
+    if (left !== this.tagX || top !== this.tagY) {
+      this.tagX = left;
+      this.tagY = top;
+      el.style.translate = `${left}px ${top}px`;
+    }
+  }
+
+  /** How bad a tag spot is (top-left l, t; this.tagBox holds this frame's geometry): 0 when clear. */
+  private tagCost(l: number, t: number): number {
+    const b = this.tagBox;
+    const r = l + b.w;
+    const bot = t + b.h;
+    let c = 0;
+    if (l < b.minL || r > b.maxR || t < b.minT - 1 || bot > b.maxB) c += 1e6;
+    c += Hud.overlap(l, t, r, bot, b.fl, b.ft, b.fr, b.fb) * 4;
+    if (b.badge) c += Hud.overlap(l, t, r, bot, b.bl, b.bt, b.br, b.bb) * 8;
+    return c;
+  }
+
+  private static overlap(l: number, t: number, r: number, b: number, L: number, T: number, R: number, B: number): number {
+    return Math.max(0, Math.min(r, R) - Math.max(l, L)) * Math.max(0, Math.min(b, B) - Math.max(t, T));
   }
 
   clearCallouts(): void {

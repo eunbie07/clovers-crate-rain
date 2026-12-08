@@ -173,6 +173,8 @@ export class Duel {
     this.foxGain = { gain: 0, chain: 0, v: -10 };
     this.rivalEnd = { from: 0, to: -1, v: 0 };
     this.hud.setFoxTag(null);
+    this.tagKind = 0;
+    this.tagRef = 0;
     this.wall.reset(this.s.board.cells);
     this.siege.reset([]);
     this.siege.setDamage(0);
@@ -233,6 +235,9 @@ export class Duel {
   }
 
   private attract = false;
+  /** Fox tag source last sent to the HUD: 0 none, 1 score gain, 2 wind-up; ref = gain time / attack index. */
+  private tagKind = 0;
+  private tagRef = 0;
   private attractBot: RabbitBot | null = null;
   private attractN = 0;
 
@@ -859,21 +864,17 @@ export class Duel {
 
     // Bramble's tag: while he winds up a volley, the chain that earned it and how many acorns it
     // throws (the attack's own size); when his recorded run scores a chain, the gain.
-    let tag: string | null = null;
-    let sub = '';
-    let gainTag = false;
-    if (active) {
-      const next = s.attacks[s.nextAttack];
-      if (this.vclock - this.foxGain.v < 1.4) {
-        tag = `+${this.foxGain.gain}`;
-        sub = `chain x${this.foxGain.chain}`;
-        gainTag = true;
-      } else if (next && t >= next.arriveT - WINDUP_MS && t < next.arriveT) {
-        const chain = this.volleyChains[next.id];
-        tag = chain ? `chain x${chain}` : 'Winds up';
-        sub = `${next.stones} ${next.stones === 1 ? 'acorn' : 'acorns'}`;
-      }
-    }
-    this.hud.setFoxTag(tag, sub, gainTag);
+    // The strings are built only when the tag's source changes (kind and gain time / attack index).
+    const next = active ? s.attacks[s.nextAttack] : undefined;
+    const kind = !active ? 0 : this.vclock - this.foxGain.v < 1.4 ? 1 : next && t >= next.arriveT - WINDUP_MS && t < next.arriveT ? 2 : 0;
+    const ref = kind === 1 ? this.foxGain.v : kind === 2 ? s.nextAttack : 0;
+    if (kind === this.tagKind && ref === this.tagRef) return;
+    this.tagKind = kind;
+    this.tagRef = ref;
+    if (kind === 1) this.hud.setFoxTag(`+${this.foxGain.gain}`, `chain x${this.foxGain.chain}`, true);
+    else if (kind === 2 && next) {
+      const chain = this.volleyChains[next.id];
+      this.hud.setFoxTag(chain ? `chain x${chain}` : 'Winds up', `${next.stones} ${next.stones === 1 ? 'acorn' : 'acorns'}`);
+    } else this.hud.setFoxTag(null);
   }
 }
