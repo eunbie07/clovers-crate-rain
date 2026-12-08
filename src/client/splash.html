@@ -8,62 +8,161 @@
   </head>
   <body class="app">
     <svg class="sprite" aria-hidden="true" focusable="false">
-      <symbol id="crate" viewBox="0 0 32 32">
-        <rect x="2" y="10" width="28" height="20" rx="3" fill="#d99a52" stroke="#5a3417" stroke-width="2" />
-        <path d="M3 17h26M3 24h26" stroke="#a8692e" stroke-width="1.6" />
-      </symbol>
       <symbol id="acorn" viewBox="0 0 32 32">
         <ellipse cx="16" cy="19" rx="9" ry="10" fill="#c98a4a" stroke="#5a3417" stroke-width="2.2" />
         <path d="M5 15Q16 2 27 15Z" fill="#7a4a22" stroke="#5a3417" stroke-width="2.2" stroke-linejoin="round" />
         <path d="M16 6V2" stroke="#5a3417" stroke-width="2.4" stroke-linecap="round" />
       </symbol>
+      <symbol id="tile-blue" viewBox="0 0 128 128">
+        <rect x="6" y="8" width="116" height="114" rx="24" fill="#2a54a8" />
+        <rect x="6" y="4" width="116" height="114" rx="24" fill="#4f86e8" stroke="#5a3417" stroke-width="7" />
+        <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8" />
+        <path d="M20 96H108M20 107H108" stroke="#2a54a8" stroke-width="4.5" stroke-linecap="round" opacity=".75" />
+        <g stroke="#2a3f7a" stroke-width="4" stroke-linejoin="round">
+          <circle cx="46" cy="64" r="15" fill="#4f86e8" /><circle cx="80" cy="64" r="15" fill="#3d6ad0" /><circle cx="63" cy="42" r="15" fill="#6fa0ff" />
+        </g>
+        <g fill="#24305e"><circle cx="46" cy="64" r="3.2" /><circle cx="80" cy="64" r="3.2" /><circle cx="63" cy="42" r="3.2" /></g>
+        <path d="M63 28Q75 18 86 24Q76 34 63 28Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="3.5" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="tile-red" viewBox="0 0 128 128">
+        <rect x="6" y="8" width="116" height="114" rx="24" fill="#94306e" />
+        <rect x="6" y="4" width="116" height="114" rx="24" fill="#d65aa8" stroke="#5a3417" stroke-width="7" />
+        <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8" />
+        <path d="M20 96H108M20 107H108" stroke="#94306e" stroke-width="4.5" stroke-linecap="round" opacity=".75" />
+        <path d="M64 82L58 70H70Z" fill="#fff6ee" stroke="#5a3417" stroke-width="4" stroke-linejoin="round" />
+        <ellipse cx="64" cy="57" rx="27" ry="23" fill="#fff6ee" stroke="#5a3417" stroke-width="4.5" />
+        <path d="M38.500 52Q64 36 89.500 52Q88 40 64 35Q40 40 38.500 52Z" fill="#d65aa8" stroke="#5a3417" stroke-width="4" stroke-linejoin="round" />
+        <path d="M60 36Q50 22 42 24Q46 34 60 38Z M68 36Q78 20 88 24Q82 36 68 38Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="3.5" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="tile-gold" viewBox="0 0 128 128">
+        <rect x="6" y="8" width="116" height="114" rx="24" fill="#b8540c" />
+        <rect x="6" y="4" width="116" height="114" rx="24" fill="#ff8a2a" stroke="#5a3417" stroke-width="7" />
+        <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8" />
+        <path d="M20 96H108M20 107H108" stroke="#b8540c" stroke-width="4.5" stroke-linecap="round" opacity=".75" />
+        <path d="M34 36L90 56Q98 60 94 66L46 80Q30 70 34 36Z" transform="rotate(-18 64 56)" fill="#ff8a2a" stroke="#5a3417" stroke-width="4.5" stroke-linejoin="round" />
+        <path d="M52 52L60 56M60 62L68 66M70 56L77 60" stroke="#b8540c" stroke-width="3.5" stroke-linecap="round" />
+        <path d="M33 38Q22 28 24 20Q36 22 40 34Q40 24 48 18Q52 28 44 40Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="3.5" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="tile-green" viewBox="0 0 128 128">
+        <rect x="6" y="8" width="116" height="114" rx="24" fill="#2f7d2e" />
+        <rect x="6" y="4" width="116" height="114" rx="24" fill="#5cc05a" stroke="#5a3417" stroke-width="7" />
+        <rect x="20" y="18" width="88" height="68" rx="14" fill="#fff8e8" />
+        <path d="M20 96H108M20 107H108" stroke="#2f7d2e" stroke-width="4.5" stroke-linecap="round" opacity=".75" />
+        <circle cx="64" cy="54" r="28" fill="#5cc05a" stroke="#2b7a2a" stroke-width="4.5" />
+        <path d="M64 28Q46 40 50 66Q56 78 64 80Q72 78 78 66Q82 40 64 28Z" fill="#9be07a" stroke="#2b7a2a" stroke-width="3.5" stroke-linejoin="round" />
+        <path d="M64 36V76M64 52L54 44M64 62L74 54" stroke="#2b7a2a" stroke-width="3" stroke-linecap="round" fill="none" />
+      </symbol>
     </svg>
-    <div class="content">
-      <div class="crest-row" aria-hidden="true">
-        <!-- A short stack of produce crates in the planter; Clover peeks out of one. -->
-        <svg class="crest" viewBox="0 0 32 32">
-          <path d="M9 13L20 5Q24 3 23 8Z" fill="#ff8a2a" stroke="#5a3417" stroke-width="1.6" stroke-linejoin="round" />
-          <path d="M22 6l4-4M23 7l5-1" stroke="#3f9a3a" stroke-width="2" stroke-linecap="round" />
-          <use href="#crate" width="32" height="32" />
-        </svg>
-        <svg class="crest" viewBox="0 0 32 32">
-          <circle cx="10" cy="10" r="5" fill="#5cc05a" stroke="#2f6e2c" stroke-width="1.6" />
-          <circle cx="22" cy="10" r="5" fill="#5cc05a" stroke="#2f6e2c" stroke-width="1.6" />
-          <circle cx="16" cy="7" r="5.5" fill="#7fd36b" stroke="#2f6e2c" stroke-width="1.6" />
-          <use href="#crate" width="32" height="32" />
-        </svg>
-        <svg class="crest" viewBox="0 0 32 32" overflow="visible">
-          <ellipse cx="12.5" cy="-3" rx="2.6" ry="7.5" fill="#f2e2cc" stroke="#5a3417" stroke-width="1.6" />
-          <ellipse cx="19.5" cy="-3" rx="2.6" ry="7.5" fill="#f2e2cc" stroke="#5a3417" stroke-width="1.6" />
-          <circle cx="16" cy="8" r="6.5" fill="#f2e2cc" stroke="#5a3417" stroke-width="1.6" />
-          <circle cx="13.6" cy="7" r="1.1" fill="#2b1a0f" />
-          <circle cx="18.4" cy="7" r="1.1" fill="#2b1a0f" />
-          <use href="#crate" width="32" height="32" />
-        </svg>
-        <svg class="crest" viewBox="0 0 32 32">
-          <circle cx="11" cy="10" r="4.8" fill="#ff5a6e" stroke="#7a1d16" stroke-width="1.6" />
-          <circle cx="21" cy="10" r="4.8" fill="#ff5a6e" stroke="#7a1d16" stroke-width="1.6" />
-          <path d="M11 5v-2M21 5v-2" stroke="#3f9a3a" stroke-width="2" stroke-linecap="round" />
-          <use href="#crate" width="32" height="32" />
-        </svg>
-        <!-- The champion's acorns arcing in at the crates. -->
-        <svg class="volley" viewBox="0 0 80 40">
-          <path d="M78 10Q40-2 6 34" fill="none" stroke="#7a4a22" stroke-width="2" stroke-dasharray="3 4" opacity=".55" />
-          <use href="#acorn" x="52" y="0" width="14" height="14" />
-          <use href="#acorn" x="32" y="1" width="18" height="18" />
-          <use href="#acorn" x="7" y="9" width="24" height="24" />
-        </svg>
-      </div>
+    </svg>
+    <main class="scene">
+      <svg
+        class="art"
+        viewBox="0 -4 300 234"
+        preserveAspectRatio="xMidYMax meet"
+        role="img"
+        aria-label="Clover the rabbit stands on a stack of produce crates in a wooden planter. A crate locked onto his column is about to drop, and Bramble the fox waits on the corner post holding an acorn."
+      >
+        <!-- Hills and ground run far past the viewBox so any card shape is filled. -->
+        <g class="clouds" fill="#fff" opacity=".85">
+          <g class="cloud"><ellipse cx="38" cy="34" rx="20" ry="8" /><ellipse cx="50" cy="28" rx="12" ry="8" /></g>
+          <g class="cloud c2"><ellipse cx="262" cy="52" rx="16" ry="6.500" /><ellipse cx="270" cy="47" rx="9" ry="6" /></g>
+        </g>
+        <ellipse cx="40" cy="262" rx="460" ry="70" fill="#b5e693" />
+        <ellipse cx="290" cy="258" rx="400" ry="52" fill="#9bdc78" />
+        <rect x="-2000" y="222" width="4300" height="80" fill="#6cc04a" />
+        <path d="M-2000 222H2300" stroke="#4fa23a" stroke-width="2" />
+
+        <!-- Planter: back wall, rim, crate stack, posts, front lip. -->
+        <rect x="93" y="114" width="114" height="102" fill="#6b4524" />
+        <path d="M112 114V216M131 114V216M150 114V216M169 114V216M188 114V216" stroke="#5a3417" stroke-width="1.500" opacity=".55" />
+        <rect x="77" y="108" width="146" height="9" rx="3" fill="#e0a85f" stroke="#5a3417" stroke-width="2" />
+        <path d="M101 108v-4h10v4Z" fill="#e8743b" stroke="#5a3417" stroke-width="1.500" stroke-linejoin="round" />
+        <circle cx="106" cy="99" r="5" fill="#ff8fb3" stroke="#5a3417" stroke-width="1.500" />
+        <path d="M189 108v-4h10v4Z" fill="#e8743b" stroke="#5a3417" stroke-width="1.500" stroke-linejoin="round" />
+        <circle cx="194" cy="99" r="5" fill="#ffd23f" stroke="#5a3417" stroke-width="1.500" />
+
+        <use href="#tile-blue" x="93" y="178" width="38" height="38" />
+        <use href="#tile-gold" x="131" y="178" width="38" height="38" />
+        <use href="#tile-red" x="169" y="178" width="38" height="38" />
+        <use href="#tile-green" x="93" y="140" width="38" height="38" />
+        <use href="#tile-blue" x="131" y="140" width="38" height="38" />
+
+        <!-- Clover: front-facing, long ears, white fur, blue overalls. -->
+        <g transform="translate(150 140) scale(.95)">
+          <ellipse cx="-7" cy="-2" rx="6.500" ry="3.500" fill="#fff6ee" stroke="#5a3417" stroke-width="2" />
+          <ellipse cx="7" cy="-2" rx="6.500" ry="3.500" fill="#fff6ee" stroke="#5a3417" stroke-width="2" />
+          <ellipse cx="0" cy="-14" rx="12" ry="14" fill="#fff6ee" stroke="#5a3417" stroke-width="2" />
+          <path d="M-11.500 -12Q-12 -3 -8 -1.500Q0 1 8 -1.500Q12 -3 11.500 -12Z" fill="#4f86e8" stroke="#5a3417" stroke-width="2" stroke-linejoin="round" />
+          <rect x="-6" y="-24" width="12" height="13" rx="3" fill="#4f86e8" stroke="#5a3417" stroke-width="2" />
+          <circle cx="-4.500" cy="-12" r="1.300" fill="#ffd23f" />
+          <circle cx="4.500" cy="-12" r="1.300" fill="#ffd23f" />
+          <g class="ear ear-l">
+            <ellipse cx="-6.500" cy="-52" rx="4.200" ry="12" fill="#fff6ee" stroke="#5a3417" stroke-width="2" />
+            <ellipse cx="-6.500" cy="-51" rx="1.700" ry="7.500" fill="#ffb3c4" />
+          </g>
+          <g class="ear ear-r">
+            <ellipse cx="6.500" cy="-52" rx="4.200" ry="12" fill="#fff6ee" stroke="#5a3417" stroke-width="2" />
+            <ellipse cx="6.500" cy="-51" rx="1.700" ry="7.500" fill="#ffb3c4" />
+          </g>
+          <ellipse cx="0" cy="-34" rx="13" ry="11" fill="#fff6ee" stroke="#5a3417" stroke-width="2" />
+          <circle cx="-5" cy="-36" r="1.900" fill="#2b1a0f" />
+          <circle cx="5" cy="-36" r="1.900" fill="#2b1a0f" />
+          <circle cx="-4.400" cy="-36.700" r=".6" fill="#fff" />
+          <circle cx="5.600" cy="-36.700" r=".6" fill="#fff" />
+          <circle cx="-8.500" cy="-31" r="2.300" fill="#ffb3c4" opacity=".8" />
+          <circle cx="8.500" cy="-31" r="2.300" fill="#ffb3c4" opacity=".8" />
+          <path d="M-1.700 -32.500h3.400l-1.700 2Z" fill="#e0607a" />
+        </g>
+
+        <!-- The locked crate: orange ring, dotted drop line down to Clover's column. -->
+        <path class="drop-line" d="M150 63V78" fill="none" stroke="#5a3417" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 6.500" />
+        <g class="drop">
+          <circle class="ring-pulse" cx="150" cy="33" r="28" fill="none" stroke="#ff8a2a" stroke-width="2.500" />
+          <circle cx="150" cy="33" r="28" fill="#fff8e8" fill-opacity=".6" stroke="#ff8a2a" stroke-width="3.500" />
+          <use href="#tile-gold" x="131" y="14" width="38" height="38" />
+        </g>
+
+        <rect x="77" y="100" width="16" height="118" rx="5" fill="#d9a566" stroke="#5a3417" stroke-width="2.200" />
+        <rect x="207" y="100" width="16" height="118" rx="5" fill="#d9a566" stroke="#5a3417" stroke-width="2.200" />
+        <path d="M82 110V208M212 110V208" stroke="#f0c98f" stroke-width="2.500" stroke-linecap="round" />
+        <rect x="71" y="214" width="158" height="10" rx="4" fill="#c98f4c" stroke="#5a3417" stroke-width="2.200" />
+
+        <!-- Bramble the fox, sitting on the right post with an acorn. -->
+        <g transform="translate(215 99)">
+          <path d="M6 -3C26 5 36 -13 26 -27C24 -17 16 -12 6 -12Z" fill="#f07a1c" stroke="#5a3417" stroke-width="2" stroke-linejoin="round" />
+          <path d="M26 -27C31 -20 32 -13 29 -8C25 -12 24 -20 26 -27Z" fill="#fff6ee" />
+          <ellipse cx="0" cy="-11" rx="11" ry="12" fill="#f07a1c" stroke="#5a3417" stroke-width="2" />
+          <ellipse cx="-3" cy="-9" rx="5" ry="8" fill="#fff6ee" />
+          <ellipse cx="-6" cy="-1.500" rx="4.500" ry="2.500" fill="#7a3a12" stroke="#5a3417" stroke-width="1.500" />
+          <ellipse cx="5" cy="-1.500" rx="4.500" ry="2.500" fill="#7a3a12" stroke="#5a3417" stroke-width="1.500" />
+          <path d="M-8 -14Q-19 -13 -19 -24" fill="none" stroke="#5a3417" stroke-width="7" stroke-linecap="round" />
+          <path d="M-8 -14Q-19 -13 -19 -24" fill="none" stroke="#f07a1c" stroke-width="3.600" stroke-linecap="round" />
+          <path d="M-13 -35L-13 -51L-3 -40Z" fill="#f07a1c" stroke="#5a3417" stroke-width="2" stroke-linejoin="round" />
+          <path d="M9 -35L9 -51L-1 -40Z" fill="#f07a1c" stroke="#5a3417" stroke-width="2" stroke-linejoin="round" />
+          <path d="M-11 -40L-11 -46L-7 -41.500Z M7 -40L7 -46L3 -41.500Z" fill="#7a3a12" />
+          <ellipse cx="-2" cy="-30" rx="12.500" ry="9.500" fill="#f07a1c" stroke="#5a3417" stroke-width="2" />
+          <path d="M-14 -28Q-2 -16 10 -28Q4 -21 -2 -21Q-8 -21 -14 -28Z" fill="#fff6ee" />
+          <circle cx="-2" cy="-25.500" r="1.900" fill="#2b1a0f" />
+          <ellipse cx="-7" cy="-31" rx="1.600" ry="2" fill="#2b1a0f" />
+          <ellipse cx="3" cy="-31" rx="1.600" ry="2" fill="#2b1a0f" />
+          <path d="M-10 -35.500L-5 -33.500M6 -35.500L1 -33.500" stroke="#5a3417" stroke-width="1.600" stroke-linecap="round" />
+          <g class="acorn-hold">
+            <use href="#acorn" x="-25" y="-39" width="12" height="12" />
+          </g>
+          <circle cx="-19" cy="-25" r="3.200" fill="#f07a1c" stroke="#5a3417" stroke-width="1.500" />
+        </g>
+      </svg>
+    </main>
+    <section class="plate">
       <h1 class="title">Clover's Crate Rain</h1>
-      <p class="headline" id="headline">A real player holds the Golden Carrot.</p>
-      <p class="hook" id="hook">Their chains fall on you as acorns.</p>
-      <p class="twist" id="twist"></p>
-      <p class="live hidden" id="live">
-        <span class="count" id="live-count"></span>
-        <span class="latest hidden" id="live-latest"></span>
+      <p class="headline" id="headline">
+        <span class="holder hidden" id="holder"></span><span id="headline-text">Someone holds the Golden Carrot. Beat their score in 45 seconds.</span>
       </p>
-    </div>
-    <button class="start-button" id="start-button">Start hopping</button>
+      <div class="actions">
+        <p class="twist" id="twist"></p>
+        <button class="start-button" id="start-button">Start hopping</button>
+      </div>
+    </section>
     <script type="module" src="splash.ts"></script>
   </body>
 </html>
