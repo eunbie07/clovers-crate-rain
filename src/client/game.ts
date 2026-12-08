@@ -616,8 +616,9 @@ const boot = async (): Promise<void> => {
     if (!ranked() || practice) {
       // A start card left open past UTC midnight shows the new day (and its ranked runs) first.
       if (Math.floor(Date.now() / DAY_MS) !== today.day) {
+        const d = today.day;
         await switchToToday();
-        return;
+        if (today.day !== d) return;
       }
       // Offline, logged out, or out of ranked runs: unranked practice on the loaded board and ghost.
       // Practice never posts: the last ranked run's share button goes with it.
