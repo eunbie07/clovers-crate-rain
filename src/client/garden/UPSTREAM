@@ -228,3 +228,6 @@ Review fixes, Dec 9 (not upstream):
                the carrot. Display only.
   bed.ts       crate bodies, crests and the held / ghost crate draw artKind(kind).
   hud.ts       Now/Next icons draw artKind(kind).
+Review fixes, Dec 9 (round 2, not upstream):
+  hud.ts       setScores formats both HUD scores with toLocaleString('en-US') (1,130, as the start sheet, result
+               card and feed card do).

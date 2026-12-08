@@ -216,12 +216,12 @@ const lossBrag = (r: RunResult, day: number, durationMs: number): string | null 
 const PCT_MIN_PLAYERS = 50;
 
 /**
- * Note under the rank: "of 12" in a small pool (and always for #1, never "top 1%" under "#1"),
+ * Note under the rank: "of 12 players" in a small pool (and always for #1, never "top 1%" under "#1"),
  * "top 8%" once the pool is PCT_MIN_PLAYERS or more; null when the pool size is unknown.
  */
 const rankNote = (rank: number, players: number): string | null => {
   if (players < rank || players <= 0) return null;
-  if (rank === 1 || players < PCT_MIN_PLAYERS) return `of ${num(players)}`;
+  if (rank === 1 || players < PCT_MIN_PLAYERS) return `of ${num(players)} players`;
   return `top ${Math.max(1, Math.ceil((rank / players) * 100))}%`;
 };
 

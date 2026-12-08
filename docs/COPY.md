@@ -29,7 +29,7 @@ how-to icons, the 3D crates and the Now/Next icons show only these three. r2 day
 | Item | Before | After |
 |---|---|---|
 | Day chip | Day 3: Sunny Day | (same), with today's rule as one plain line under it (the twist blurb) |
-| Control line (new, always visible, above Start) | (none: inside How to play) | Tap to hop. Crates drop where you are. Match 3. |
+| Control line (new, always visible, above Start) | (none: inside How to play) | Tap to hop away from crates. Match 3. |
 | Title | Clover's Crate Rain | (same) |
 | Holder line, fox | Beat Bramble the fox's 850 in 45 seconds | Bramble holds the Golden Carrot: 850 ("Be the first to take it." removed for the rule and control lines) |
 | Holder line, player | Beat u/X's 850 in 45 seconds | [Snoovatar or initial] u/X holds the Golden Carrot: 850 (name and "holds the Golden Carrot: 850" are each kept whole: a wrap only falls between them) |
@@ -143,7 +143,7 @@ Row full!, Combo x1.3 (was x1.30), 2 acorns in, Planter full!, 3 chain!, You win
 | Comment preview (new, under the post button) | (none) | "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?" (the exact text, shared/social.ts shareText); taken from a player: "2,123 on Day 12: took the Golden Carrot from sproutqueen by 165. Who's next?" (plain name, no u/, as in the dethrone reply: no mention notification) |
 | Streak tile | Day 2 | 2 days (1 day): read as a streak, not the day number |
 | Golden Carrot graphic (new) | (none) | a gold carrot over the title when you take it (one pop; still with reduced motion) |
-| Rank note under #N | top N% | of 12 under 50 players and always under #1; top N% only from 50 players and rank 2 down |
+| Rank note under #N | top N% | of 12 players when under 50 players played, and always under #1; top N% only from 50 players and rank 2 down |
 | Share refused | Sharing needs permission to comment as you. | Posting needs comment permission. |
 | Discuss link | Discuss in Garden Gossip | Garden Gossip |
 | Last run, block | That's your 3 runs for today. / Tomorrow: Mole Day in 5:12:33 / You hold the Golden Carrot (1,234). | All 3 runs used today. / Tomorrow: Mole Day in 5:12:33 / You hold the Golden Carrot: 1,234 |

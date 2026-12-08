@@ -18,7 +18,7 @@ Most falling-block games give you the crate. I wanted to flip that: you are the 
 
 ## What it does
 
-- **Lure and dodge.** You do not place crates. Tap a column and Clover hops there. The next crate follows him, locks on after a short warning, and drops. You hop away and it lands where he was. Three or more matching crates that touch pop (three crate kinds from Dec 9 UTC: blueberry, turnip and clover; a crate every 2 seconds), and what sits above falls and can chain. A chain sends acorns at your rival.
+- **Lure and dodge.** You do not place crates. Tap a column and Clover hops there. The next crate follows him, locks on after a short warning, and drops. You hop away and it lands where he was. Three or more matching crates that touch pop (three crate kinds from Dec 9 UTC: blueberry, turnip and clover; a crate every 2 seconds), and what sits above falls and can chain. The rival's chains send acorns at you; your pops during the 3-second warning crack them. Your chains never send acorns at the rival.
 - **Beat today's holder and your run becomes the next player's rival.** You race the holder's run: their score pace, and the acorns their chains send at you. Beat their score in 45 seconds and you hold the Golden Carrot.
 - **Daily.** A new post every day at 00:05 UTC with one seed for everyone. A twist on a 5-day cycle (Sunny Day, Mole Day, Lazy Mole Day, Acorn Season, Messy Shed). 3 ranked runs a day, then an unranked Practice mode that sends nothing. A streak counted in UTC days (Sprout at 3, Gardener at 7, Harvest Keeper at 14). Sundown: the last 10 seconds score x1.5 for you and the rival.
 - **Reddit features that are implemented:**

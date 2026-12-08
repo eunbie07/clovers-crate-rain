@@ -14,7 +14,7 @@ Record AFTER 09:00 KST on Dec 9 (00:00 UTC), when the r3 rules are live: three c
 |---|---|---|
 | 0-5 s | 피드에서 게임 카드가 보이게 스크롤하고, 카드를 눌러 시작 시트로 들어가 Start를 누릅니다. | "Today's holder is a real player. Beat them." |
 | 5-15 s | 크레이트가 Clover를 따라오다가 잠기는(locked) 순간, 그리고 옆 칸으로 점프해 피하는 장면. | "You're not dropping the crates. You're the target." |
-| 15-28 s | 같은 크레이트(블루베리, 순무, 클로버) 3개가 터지는 매치, 이어서 연쇄(chain), 도토리가 날아오고 내 팝으로 "Cracked 2 acorns!"가 뜨는 장면. | "Match what lands. Chains send acorns." |
+| 15-28 s | 같은 크레이트(블루베리, 순무, 클로버) 3개가 터지는 매치, 이어서 연쇄(chain), 도토리가 날아오고 내 팝으로 "Cracked 2 acorns!"가 뜨는 장면. | "Match what lands. Rival chains send acorns. Pop to crack them." |
 | 28-40 s | "Passed u/name!" 문구가 뜨는 순간, 그리고 마지막 10초 Sundown(x1.5 금빛 효과). | "Pass the rival. Sundown scores x1.5." |
 | 40-49 s | "Time's up!" 뒤 결과 카드. 실제로 이겼다면 "You beat u/name!"에 이어 서버가 확인한 뒤 나오는 Golden Carrot 화면을 보여줍니다. | "Beat the holder and your run becomes the next player's rival." |
 | 49-55 s | Post to comments를 누르고, 댓글 스레드에 내 댓글이 올라온 것을 보여줍니다. | "One tap posts it to the thread." |

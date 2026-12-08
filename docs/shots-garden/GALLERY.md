@@ -6,7 +6,7 @@ real run could reach. Nothing here was deleted; stale files stay in the folder f
 
 ## Approved for the submission gallery (best 6, in order)
 
-Re-shot on Dec 9, 2026 after the review fixes (live lead line and combo, clover crate on r3, Time's up,
+Re-shot on Dec 9, 2026 (round 2: HUD scores with thousands separators, new control line) after the review fixes (live lead line and combo, clover crate on r3, Time's up,
 "2 days" streak tile). One rival everywhere: u/sproutqueen holds the Golden Carrot with today's house
 run, 1,130 (her score shows from 3.5 s). r3 day 20796 = Dec 9, Day 2: Lazy Mole Day. Made with
 `firstrun.mjs gallery` (shots 1 to 5) and `DAY=20796 feed.mjs` (shot 6). Each was opened and checked:

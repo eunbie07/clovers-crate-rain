@@ -175,8 +175,8 @@ export class Hud {
       this.you.classList.add('punch');
     }
     this.youNow = you;
-    this.set(this.you, String(you));
-    this.set(this.rival, String(rival));
+    this.set(this.you, you.toLocaleString('en-US'));
+    this.set(this.rival, rival.toLocaleString('en-US'));
     this.rivalNow = rival;
     // Last 10 seconds within 10% of the rival: "Close race!" once a run. Below danger, so it never cuts
     // off the Sundown callout (it waits for the slot); styled good only when Clover is not behind.
