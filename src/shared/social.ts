@@ -61,6 +61,9 @@ const fmt = (n: number): string => n.toLocaleString('en-US');
  */
 export const displayName = (name: string): string => (name === HOUSE_NAME ? HOUSE_LABEL : name);
 
+/** Backslash-escapes Reddit markdown characters so a username like `__x__` stays plain in a comment body. */
+export const mdEscape = (text: string): string => text.replace(/[\\_*~`^[\]]/g, '\\$&');
+
 /** "Alice's" / "Bramble the fox's". */
 export const possessive = (name: string): string => `${displayName(name)}'s`;
 
@@ -97,11 +100,11 @@ export const isClose = (margin: number, rivalScore: number): boolean => {
 const rivalPlayer = (name: string): string | null =>
   name === HOUSE_NAME || name === HOUSE_LABEL ? null : name.replace(/^u\//, '');
 
-const outcome = (o: ShareInput): string => {
+const outcome = (o: ShareInput, esc: (s: string) => string): string => {
   const d = o.score - o.opponent.score;
   if (o.result === 'took_throne') {
     const who = rivalPlayer(o.opponent.name);
-    if (who !== null && d > 0) return `took the Golden Carrot from ${who} by ${fmt(d)}`;
+    if (who !== null && d > 0) return `took the Golden Carrot from ${esc(who)} by ${fmt(d)}`;
     return d > 0 && isClose(d, o.opponent.score) ? `snatched the Golden Carrot by ${fmt(d)}` : 'took the Golden Carrot';
   }
   if (o.result === 'lost') return `planter overflowed at ${Math.round(o.endT / 1000)}s`;
@@ -154,8 +157,8 @@ const streakPart = (n: number | undefined): string => (n === undefined || n < 3 
  * (a real holder is named plainly, as in dethrone replies; the fox is not named).
  * (`goalMet` stays on the input for older callers; the line no longer spends words on it.)
  */
-export const shareText = (o: ShareInput): string =>
-  `${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}: ${outcome(o)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}.${streakPart(o.streak)} ${o.result === 'took_throne' ? "Who's next?" : 'Can you take it?'}`;
+export const shareText = (o: ShareInput, md = false): string =>
+  `${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}: ${outcome(o, md ? mdEscape : (x) => x)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}.${streakPart(o.streak)} ${o.result === 'took_throne' ? "Who's next?" : 'Can you take it?'}`;
 
 /**
  * Result-card nudge to come back (one plain line): "Streak 2. Play tomorrow to keep it."; null with
@@ -174,8 +177,10 @@ export const milestoneReached = (total: number): number | null =>
 export const nextMilestone = (total: number): number | null => MILESTONES.find((m) => m > total) ?? null;
 
 /** App reply under Garden Gossip when the day's run count reaches a milestone. */
-export const milestoneText = (o: { user: string; count: number; holder: string; score: number }): string =>
-  `Run ${fmt(o.count)} today, by ${displayName(o.user)}. ${displayName(o.holder)} holds the Golden Carrot with ${fmt(o.score)}.`;
+export const milestoneText = (o: { user: string; count: number; holder: string; score: number }, md = false): string => {
+  const esc = md ? mdEscape : (x: string): string => x;
+  return `Run ${fmt(o.count)} today, by ${esc(displayName(o.user))}. ${esc(displayName(o.holder))} holds the Golden Carrot with ${fmt(o.score)}.`;
+};
 
 /**
  * Result-card line: this run's place in the day's run count, and how far the next milestone is.
@@ -189,13 +194,13 @@ export const siegeNumberLine = (n: number): string => {
 };
 
 /** App reply under Garden Gossip when the Golden Carrot changes hands (one line, invites the next try). */
-export const dethroneText = (o: {
-  user: string;
-  prev: string;
-  score: number;
-  dayIndex: number;
-}): string =>
-  `${displayName(o.user)} took the Golden Carrot from ${displayName(o.prev)} with ${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}. Who's next?`;
+export const dethroneText = (
+  o: { user: string; prev: string; score: number; dayIndex: number },
+  md = false
+): string => {
+  const esc = md ? mdEscape : (x: string): string => x;
+  return `${esc(displayName(o.user))} took the Golden Carrot from ${esc(displayName(o.prev))} with ${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}. Who's next?`;
+};
 
 /** Dethrone replies posted individually each day before throttling kicks in. */
 export const DETHRONE_FREE_PER_DAY = 5;

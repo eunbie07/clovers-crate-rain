@@ -653,7 +653,7 @@ api.post('/run/submit', async (c) => {
           if (prev)
             await announceDethrone(
               d,
-              dethroneText({ user: username, prev: prev.username, score, dayIndex: d.index })
+              dethroneText({ user: username, prev: prev.username, score, dayIndex: d.index }, true)
             );
         })().catch((error: unknown) => console.warn('crown extras failed', error))
       );
@@ -664,7 +664,7 @@ api.post('/run/submit', async (c) => {
         announceMilestone(
           d,
           milestone,
-          milestoneText({ user: username, count: milestone, holder: champion.username, score: champion.score })
+          milestoneText({ user: username, count: milestone, holder: champion.username, score: champion.score }, true)
         )
       );
     if (social.length > 0)
@@ -746,7 +746,7 @@ api.post('/share', async (c) => {
     const endT = Number(h.endT);
     // Read-only: the streak as it stands now (any recorded run counts for its UTC day).
     const streak = liveStreak(await getStreak(username), dayIndexOf(Date.now()));
-    const text = shareText({
+    const input = {
       dayIndex: run.dayIndex,
       score,
       result: h.result,
@@ -755,8 +755,10 @@ api.post('/share', async (c) => {
       goalMet: h.goal === '1',
       streak,
       comeback: isComeback(h.comeback) ? h.comeback : null,
-    });
-    await reddit.submitComment({ id: threadId, text, runAs: 'USER' });
+    };
+    // The comment body is escaped for Reddit markdown; the response keeps the plain text for the UI.
+    const text = shareText(input);
+    await reddit.submitComment({ id: threadId, text: shareText(input, true), runAs: 'USER' });
     return c.json<ShareResponse>({ type: 'share', text });
   } catch (error) {
     console.error('share failed', error);

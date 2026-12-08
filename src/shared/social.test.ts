@@ -10,6 +10,7 @@ import {
   comebackOf,
   isClose,
   isComeback,
+  mdEscape,
   milestoneReached,
   milestoneText,
   nextMilestone,
@@ -406,4 +407,22 @@ void test('twist blurbs: every day reads as a deliberate mode in six words or fe
     assert.ok(blurb.length > 0 && blurb.split(/\s+/).length <= 6, name);
     assert.doesNotMatch(blurb, /nothing|veg|cabbage|\u2014/i, name);
   }
+});
+
+test('mdEscape backslash-escapes Reddit markdown characters', () => {
+  assert.equal(mdEscape('__x__'), '\\_\\_x\\_\\_');
+  assert.equal(mdEscape('a*b~c`d^e[f]g\\h'), 'a\\*b\\~c\\`d\\^e\\[f\\]g\\\\h');
+  assert.equal(mdEscape('Alice-1'), 'Alice-1');
+});
+
+test('comment texts escape names only when md is set', () => {
+  const o = { user: '__x__', prev: 'a_b', score: 1412, dayIndex: DISPLAY_DAY_ONE_INDEX + 1 };
+  assert.match(dethroneText(o), /^__x__ took the Golden Carrot from a_b /);
+  assert.match(dethroneText(o, true), /^\\_\\_x\\_\\_ took the Golden Carrot from a\\_b /);
+  const m = { user: '__x__', count: 100, holder: HOUSE_NAME, score: 1063 };
+  assert.match(milestoneText(m), /by __x__\. Bramble the fox holds/);
+  assert.match(milestoneText(m, true), /by \\_\\_x\\_\\_\. Bramble the fox holds/);
+  const s = { dayIndex: 5, score: 2000, result: 'took_throne' as const, opponent: { name: 'u/a_b', score: 1500 }, endT: 45000 };
+  assert.match(shareText(s), /from a_b by 500/);
+  assert.match(shareText(s, true), /from a\\_b by 500/);
 });
