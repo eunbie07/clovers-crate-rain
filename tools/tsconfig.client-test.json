@@ -20,7 +20,8 @@
     "../src/client/viewmode.ts",
     "../src/client/playview.ts",
     "../src/client/data.ts",
-    "../src/client/twists.ts"
+    "../src/client/twists.ts",
+    "../src/client/garden/daily.ts"
   ],
   "exclude": [],
   "references": [

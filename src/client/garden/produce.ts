@@ -141,7 +141,7 @@ export const crateTexture = (): THREE.CanvasTexture => {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#fff6ea';
+  g.fillStyle = '#f4e4d0';
   g.fillRect(0, 0, 128, 128);
   g.strokeStyle = 'rgba(120, 70, 30, 0.45)';
   g.lineWidth = 3;
@@ -159,7 +159,9 @@ export const crateTexture = (): THREE.CanvasTexture => {
     g.bezierCurveTo(50, 18 + i * 11, 80, 24 + i * 11, 114, 20 + i * 11);
     g.stroke();
   }
-  g.fillStyle = '#e8c9a0';
+  // A light frame round a slightly deeper face: each crate reads as its own box, in two values
+  // of its colour, against the soil and its neighbours.
+  g.fillStyle = '#fffbf4';
   g.fillRect(0, 0, 128, 14);
   g.fillRect(0, 114, 128, 14);
   g.fillRect(0, 0, 14, 128);

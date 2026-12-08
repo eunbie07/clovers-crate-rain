@@ -66,6 +66,7 @@ export class Bed {
   private crests: THREE.InstancedMesh[] = [];
   private stones: THREE.InstancedMesh;
   private stoneInk: THREE.InstancedMesh;
+  private stoneRim: THREE.InstancedMesh;
   private lane: THREE.Mesh;
   private laneMat: THREE.MeshBasicMaterial;
   private ghost: THREE.Group;
@@ -142,7 +143,12 @@ export class Bed {
     stoneInk.instanceMatrix = this.stones.instanceMatrix;
     stoneInk.frustumCulled = false;
     this.stoneInk = stoneInk;
-    this.group.add(stoneInk);
+    // A thin pale rim outside the ink, so a landed acorn always separates from the soil.
+    const stoneRim = new THREE.InstancedMesh(outlineGeometry(stoneGeo, 0.075), new THREE.MeshBasicMaterial({ color: 0xfff0d2, side: THREE.BackSide }), CAP);
+    stoneRim.instanceMatrix = this.stones.instanceMatrix;
+    stoneRim.frustumCulled = false;
+    this.stoneRim = stoneRim;
+    this.group.add(stoneRim, stoneInk);
     this.stones.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.stones.castShadow = true;
     this.stones.receiveShadow = true;
@@ -153,8 +159,8 @@ export class Bed {
 
     // Column highlight under the pointer.
     this.laneMat = new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.lane = new THREE.Mesh(new THREE.BoxGeometry(0.98, ROWS + 1.6, 0.04), this.laneMat);
-    this.lane.position.set(0, (ROWS + 1.6) / 2 - 0.05, FACE_Z + 0.06);
+    this.lane = new THREE.Mesh(new THREE.BoxGeometry(0.98, ROWS + 2.2, 0.04), this.laneMat);
+    this.lane.position.set(0, (ROWS + 2.2) / 2 - 0.05, FACE_Z + 0.06);
     this.lane.renderOrder = 3;
     this.group.add(this.lane);
 
@@ -265,8 +271,10 @@ export class Bed {
       leaf.scale.set(1.5, 0.4, 0.8);
       leaf.position.set(0.12, 0.26, 0);
       mesh.add(bloom, leaf, new THREE.Mesh(potInk, inkMaterial()));
-      const home = new THREE.Vector3(i - COLS / 2, ROWS + 0.85, -0.95);
+      // Small and low on the rail, so the crate hovering over the planter has a clear band above them.
+      const home = new THREE.Vector3(i - COLS / 2, ROWS + 0.76, -0.95);
       mesh.position.copy(home);
+      mesh.scale.setScalar(0.78);
       mesh.castShadow = true;
       this.group.add(mesh);
       this.merlons.push({ mesh, home, fallT: -1, dir: i < COLS / 2 ? -1 : 1, at: [0.55, 0.3, 0.8, 0.15, 0.65, 0.4, 0.9][i] ?? 1 });
@@ -592,7 +600,7 @@ export class Bed {
     this.inkBodies.count = nb;
     this.bodies.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
-    this.stones.count = this.stoneInk.count = ns;
+    this.stones.count = this.stoneInk.count = this.stoneRim.count = ns;
     this.stones.instanceMatrix.needsUpdate = true;
     this.crests.forEach((cm, i) => {
       cm.count = nc[i] ?? 0;
@@ -657,9 +665,11 @@ const soilTexture = (): THREE.CanvasTexture => {
     g.closePath();
     g.fill();
   };
-  band(0, 230, '#9a6238', '#8a5532', 0, 0);
-  band(190, 440, '#7c4a2c', '#6e4128', 9, 1.3);
-  band(410, 640, '#62391f', '#56321c', 11, 4.1);
+  // Light, cool loam (not dark warm brown), so acorns, shadows and all four crate colours read
+  // clearly against it.
+  band(0, 230, '#b49e88', '#a8927c', 0, 0);
+  band(190, 440, '#9c8a7a', '#93806f', 9, 1.3);
+  band(410, 640, '#8a7a6e', '#827165', 11, 4.1);
   // Fine strata lines.
   g.lineWidth = 2;
   for (const [y, a, ph] of [
@@ -679,7 +689,7 @@ const soilTexture = (): THREE.CanvasTexture => {
     g.stroke();
   }
   // Root threads hanging from the top.
-  g.strokeStyle = 'rgba(214, 170, 120, 0.55)';
+  g.strokeStyle = 'rgba(236, 214, 182, 0.6)';
   g.lineCap = 'round';
   for (const [x, len, bend] of [
     [44, 70, 10],

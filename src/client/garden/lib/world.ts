@@ -359,6 +359,8 @@ const WALL_POINTS = [pt(-3, 0, 0.43), pt(3, 0, 0.43), pt(-3, 10, 0.43), pt(3, 10
 const CLASSIC_WIDE_POINTS = [...WALL_POINTS, pt(-4.35, 17.7, -1.25), pt(4.35, 17.7, -1.25), pt(-5.6, 13.2, -1.05), pt(5.6, 13.2, -1.05)];
 /** Rabbit Run adds the hovering crest over the wall walk, and Bramble on the right post with the acorns he throws. */
 const RABBIT_POINTS = [...WALL_POINTS, pt(-2.5, 14.55, -0.2), pt(2.5, 14.55, -0.2), pt(4.1, 13.2, -0.45), pt(2.9, 11.0, -0.45)];
+/** Garden on wide screens: the same, mirrored about the planter, so the planter sits in the middle of the screen. */
+const RABBIT_CENTRED_POINTS = [...RABBIT_POINTS, pt(-4.1, 13.2, -0.45)];
 /** Portrait: the bay plus a sliver of each tower, from the courtyard edge to the battlements. */
 const PORTRAIT_POINTS = [pt(-3.52, -0.3, 0.43), pt(3.52, -0.3, 0.43), pt(-3.52, BATTLE_TOP, 0.43), pt(3.52, BATTLE_TOP, 0.43)];
 /** Portrait 3/4: the board face, the battlements behind it and the held piece. */
@@ -450,10 +452,14 @@ export class CameraRig {
       const fov = 30;
       const yaw = DEG(11);
       const pitch = DEG(this.rabbit ? 9 : 3);
+      // Garden docked: the planter in the middle of the screen (the HUD panels sit beside it).
       const rect = docked
-        ? { l: ins.dock + 26, t: 2, r: w - 8, b: h - 2 }
+        ? this.rabbit
+          ? { l: 8, t: 2, r: w - 8, b: h - 2 }
+          : { l: ins.dock + 26, t: 2, r: w - 8, b: h - 2 }
         : { l: 8, t: ins.top, r: w - 8, b: h - ins.bottom };
-      const f = frameCamera(this.camera, { w, h, fov, yaw, pitch, points: this.rabbit ? RABBIT_POINTS : CLASSIC_WIDE_POINTS, rect, alignX: docked && !this.rabbit ? 'left' : 'center', alignY: 'center' });
+      const points = this.rabbit ? (docked ? RABBIT_CENTRED_POINTS : RABBIT_POINTS) : CLASSIC_WIDE_POINTS;
+      const f = frameCamera(this.camera, { w, h, fov, yaw, pitch, points, rect, alignX: docked && !this.rabbit ? 'left' : 'center', alignY: 'center' });
       this.setFrame(f, yaw, pitch);
     }
     this.camera.near = Math.max(0.3, this.dist * 0.2);

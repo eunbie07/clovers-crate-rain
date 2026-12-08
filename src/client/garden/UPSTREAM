@@ -1,5 +1,5 @@
 Upstream: /Users/a311/Documents/works/throne-3d (branch main)
-Base commit: 888f594 (888f594 and 30d886b have identical src/garden, src/client, src/rabbit, src/shared engine)
+Base commit: 10b07f2 (888f594..10b07f2 ported with patch + hand merge; fc7cbba is dist/screenshots only)
 
 Copied files (this repo path <- upstream path):
   src/client/garden/audio.ts      <- src/garden/audio.ts
@@ -26,7 +26,9 @@ Copied files (this repo path <- upstream path):
   src/client/garden/lib/world.ts    <- src/client/world.ts
   src/rabbit/{run,bot}.ts identical to upstream; run.test.ts differs only by the `void test(` lint convention.
 
-Not copied: src/garden/main.ts (replaced by src/client/gardenview.ts), debug.ts, daily.test.ts,
+  src/client/garden/daily.test.ts <- src/garden/daily.test.ts (`void test(` lint convention)
+Not copied: src/garden/main.ts (replaced by src/client/gardenview.ts; its frame-loop lines that
+place the bubble and #fox-tag are ported there), debug.ts,
 src/client/day.ts (its Today type is src/client/garden/day.ts), the chooser.
 
 Mechanical import rewrite applied to src/client/garden/*.ts (redo it on new upstream copies):
@@ -34,14 +36,23 @@ Mechanical import rewrite applied to src/client/garden/*.ts (redo it on new upst
             -e "s#from '\.\./shared/#from '../../shared/#" -e "s#from '\.\./rabbit/#from '../../rabbit/#" *.ts
 
 Local edits inside copied files (beyond the import rewrite):
-  duel.ts      import type Timeline; showResult(): when onFinish is set, play the fanfare and call it
-               instead of recording the daily record / showing the garden result card; new block
-               "host app": onFinish, setToday(today), setOpponent(ghost, ghostName), get stats.
+  duel.ts      import type Timeline; showResult(): when onFinish is set, play the fanfare (win from
+               outcome()) and call it instead of recording the daily record / showing the garden
+               result card; new block "host app": onFinish, setToday(today), setOpponent(ghost,
+               ghostName), get stats. onEnd(): with onFinish set the HUD does not freeze on
+               rivalScoreAt(endT) (upstream c297f02); it counts up (rivalEnd, in update()) to the
+               rival's final score, the number game.ts's card shows and the server judges, and
+               relabels it 'To beat' (Hud.setRivalLabel) when that differs from the score at the end.
   hud.ts       `$` looks up inside a root set by setHudRoot() (new export) and returns a detached
                stand-in for missing elements (the cards live in game.html); .clock / .crest-ico /
                .rival-ref queries use the root; insets() is relative to the root and writes --top-h
-               on the root (no documentElement, no window.innerHeight).
+               on the root (no documentElement, no window.innerHeight). No dockQuery matchMedia: the
+               docked test in insets() is the root's own size (>= 900 px wide, aspect >= 5/4).
+               placeFoxTag() measures the root (scope.clientWidth), not window.innerWidth.
+               New setRivalLabel(text).
   garden.css   `:root {` and `html, body.game-garden {` became `.game-garden {` (scoped to the view root).
+               The wide-screen rule is `@container (min-aspect-ratio: 5/4) and (min-width: 900px)`
+               (host.css makes the root a size container) and its 26vh is 26cqh.
   lib/audio.ts readStore/writeStore/isMuted/setMuted come from this repo's src/client/audio.ts
                (one mute switch for the page); its own MUTE_KEY, muted state and localStorage removed.
   lib/world.ts CameraRig.front is false (no ?cam query read from window.location).

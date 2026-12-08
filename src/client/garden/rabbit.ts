@@ -15,7 +15,7 @@ export const RABBIT_Z = 0;
 /** Model scale: big enough to read at a glance next to the crest blocks. */
 const SCALE = 1.7;
 /** Where the next crate waits: at the top of the planter, just over the knock-out ribbon. */
-export const HOVER_Y = ROWS + 1.3;
+export const HOVER_Y = ROWS + 1.9;
 /** Height of the rabbit model (ears up), for clearance. */
 export const RABBIT_H = 1.35;
 
@@ -29,8 +29,11 @@ const INK = 0x1d1410;
 const part = (geo: THREE.BufferGeometry, color: number, pos: [number, number, number], scale: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0]): THREE.BufferGeometry => {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   g.deleteAttribute('uv');
+  // Balls get smooth ellipsoid normals (soft toon bands instead of flat facets).
+  const round = geo.type === 'IcosahedronGeometry';
+  if (round) g.setAttribute('normal', (g.attributes.position as THREE.BufferAttribute).clone());
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
-  g.computeVertexNormals();
+  if (!round) g.computeVertexNormals();
   const n = (g.attributes.position as THREE.BufferAttribute).count;
   const c = new THREE.Color(color);
   const arr = new Float32Array(n * 3);
@@ -49,7 +52,8 @@ const merged = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
   return g;
 };
 
-const ball = (detail = 1): THREE.BufferGeometry => new THREE.IcosahedronGeometry(1, detail);
+/** Unit ball; one subdivision finer than `detail` so silhouettes read round, not faceted. */
+const ball = (detail = 1): THREE.BufferGeometry => new THREE.IcosahedronGeometry(1, detail + 1);
 
 /** Dungarees: sky-blue cotton, a front pocket with a stitched carrot, yellow buttons. */
 const tabardTexture = (): THREE.CanvasTexture => {
@@ -245,11 +249,12 @@ export class Rabbit {
         part(ball(1), INK, [0.085, 0.16, 0.15], [0.04, 0.046, 0.03]),
         part(ball(0), 0xffffff, [-0.073, 0.178, 0.178], [0.013, 0.013, 0.008]),
         part(ball(0), 0xffffff, [0.097, 0.178, 0.178], [0.013, 0.013, 0.008]),
-      ]),
+        // Centred on the eye line before the ink hull is built, so the hull stays on the eyes
+        // (it used to sit 0.16 higher, as two dark blobs on his brow).
+      ]).translate(0, -0.16, 0),
     );
     this.eyes.castShadow = false;
     this.eyes.position.set(0, 0.16, 0);
-    this.eyes.geometry.translate(0, -0.16, 0);
     this.headPivot.add(this.eyes);
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
@@ -455,6 +460,12 @@ export class Rabbit {
     g.rotation.set(0, this.yaw + spin, 0);
     g.scale.setScalar(SCALE);
     this.bodyPivot.scale.set(sxz, sy, sxz);
+    // The head keeps most of its round shape when the body squashes or stretches (a flattened
+    // head read as a creepy face); it only rides down with the body.
+    const hk = -0.8;
+    this.headPivot.scale.set(Math.pow(sxz, hk), Math.pow(sy, hk), Math.pow(sxz, hk));
+    const hsxz = Math.pow(sxz, 1 + hk);
+    const hsy = Math.pow(sy, 1 + hk);
     this.bodyPivot.rotation.x = moving ? 0.28 : 0;
     const cu = (now - this.closeT) / 0.5;
     if (cu >= 0 && cu < 1) this.bodyPivot.rotation.z = Math.sin(cu * Math.PI) * 0.25 * (frac < 0.5 ? 1 : -1);
@@ -494,9 +505,10 @@ export class Rabbit {
       ear.a = Math.max(-0.6, Math.min(1.6, ear.a));
       // Folded ears tip back and splay out to the sides (never forward into the head), so they
       // keep their long silhouette; they keep their length when the body squashes.
-      const fold = Math.min(0.85, Math.max(-0.45, ear.a * 0.6));
+      // Never forward over the face (from the raised camera that reads as ears in the skull).
+      const fold = Math.min(0.85, Math.max(0, ear.a * 0.6));
       ear.pivot.rotation.set(-fold, 0, ear.side * (0.16 + Math.max(0, ear.a) * 0.45 + (v.stunned ? 0.35 : 0)));
-      ear.pivot.scale.set(1 / Math.max(0.6, sxz), 1 / Math.max(0.45, sy), 1);
+      ear.pivot.scale.set(1 / hsxz, 1 / hsy, 1);
     }
 
     // Stars orbit his head while stunned.

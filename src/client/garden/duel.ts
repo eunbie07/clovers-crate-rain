@@ -7,7 +7,7 @@ import { attackStonesFor, comboMultHundredths, inLastStand } from '../../shared/
 import { botAct, createBot, PERSONAS, type RabbitBot } from '../../rabbit/bot';
 import { TICK_MS, createRun, input as runInput, rabbitCol, step as runStep, stunned, warnMs, type RabbitEvent, type RabbitInput, type RabbitRun } from '../../rabbit/run';
 import { readStore, sfx, writeStore } from './audio';
-import { recordDaily, shareLine } from './daily';
+import { duelOutcome, recordDaily, shareLine } from './daily';
 import { GARDEN_TWISTS, TITLE } from './markup';
 import { twistForDay } from '../../shared/engine/rules';
 import { PRODUCE } from './produce';
@@ -27,6 +27,8 @@ type Mode = 'idle' | 'playing' | 'ended';
 export type GameKind = 'classic' | 'rabbit';
 
 const shortName = (n: string): string => n.replace(/^Old /, '');
+/** Bramble's wind-up before a volley flies (fox.ts: reload plus swing lead). */
+const WINDUP_MS = 1900;
 
 export class Duel {
   s: GameState;
@@ -69,6 +71,10 @@ export class Duel {
   private endV = -1;
   private resultShown = false;
   private volleyChains: (number | null)[] = [];
+  /** Bramble's last scoring chain (for the tag beside him): gain, chain size and when (vclock). */
+  private foxGain = { gain: 0, chain: 0, v: -10 };
+  /** Host app: the rival's final score the HUD counts up to once the run is over (-1: none). */
+  private rivalEnd = { from: 0, to: -1, v: 0 };
   private heights: number[] = new Array<number>(COLS).fill(0);
   private laneCol: number | null = null;
   private tmp = new THREE.Vector3();
@@ -154,6 +160,9 @@ export class Duel {
     this.endV = -1;
     this.resultShown = false;
     this.volleyChains = this.volleySources();
+    this.foxGain = { gain: 0, chain: 0, v: -10 };
+    this.rivalEnd = { from: 0, to: -1, v: 0 };
+    this.hud.setFoxTag(null);
     this.wall.reset(this.s.board.cells);
     this.siege.reset([]);
     this.siege.setDamage(0);
@@ -245,6 +254,11 @@ export class Duel {
       else this.handle(advance(this.s, t));
       this.updateHud(Math.min(t, this.s.rules.durationMs));
     }
+    if (this.mode === 'ended' && this.rivalEnd.to >= 0 && this.ghostScore !== this.rivalEnd.to) {
+      const u = Math.min(1, (now - this.rivalEnd.v) / 0.9);
+      this.ghostScore = Math.round(this.rivalEnd.from + (this.rivalEnd.to - this.rivalEnd.from) * (1 - (1 - u) ** 3));
+      this.hud.setScores(this.s.score, this.ghostScore, this.tug);
+    }
     if (this.mode === 'ended' && !this.resultShown && now - this.endV > 1.8) this.showResult();
 
     for (let c = 0; c < COLS; c++) this.heights[c] = columnHeight(this.s.board, c);
@@ -329,9 +343,12 @@ export class Duel {
         this.dbg.bonkV = now;
         this.rabbit.bonk(now);
         sfx.bonk();
-        this.rig.shake(0.18);
+        this.rig.shake(0.1);
+        // A contained cartoon impact at his head: a little cream puff and a few gold star bits
+        // (solid, normal blending), no additive flare washing out the planter.
         this.tmp.set(cellX(e.col), this.wall.surfaceY(e.col) + RABBIT_H, RABBIT_Z + 0.3);
-        this.fx.sparkBurst(this.tmp, 0xffe27a, 16, 3.5, 0.3, 0.5, 3);
+        this.fx.dust(this.tmp, 0xfff4dc, 4, 0.22, 0.5, 0.32, 0.25, 0.85);
+        this.fx.chunks(this.tmp, 0xffd23a, 7, 2.6, 0.09, 2);
         this.hud.say('BONK!', 'rival', PRIO.bonk);
         break;
       case 'nearMiss':
@@ -546,8 +563,8 @@ export class Duel {
   private onPopVisual(info: { x: number; y: number; step: number; color: number; count: number }, n: number): void {
     const col = this.colors[info.color] ?? this.boneCol;
     this.tmp.set(info.x, info.y, FACE_Z + 0.2);
-    this.fx.sparkBurst(this.tmp, col, 10 + n * 3, 5 + info.step, 0.42, 0.6, 5);
-    this.fx.sparkBurst(this.tmp, this.boneCol, 6 + n, 3, 0.3, 0.5, 4);
+    this.fx.sparkBurst(this.tmp, col, 8 + n * 2, 4 + info.step, 0.28, 0.45, 5);
+    this.fx.sparkBurst(this.tmp, this.boneCol, 4 + n, 3, 0.2, 0.4, 4);
     this.fx.chunks(this.tmp, col, Math.min(14, 3 + n * 2), 4.5, 0.2, 3);
     this.fx.dust(this.tmp, 0xd8c8a8, 3, 0.6, 1.1, 0.8, 0.5, 0.45);
     sfx.pop(info.step);
@@ -571,8 +588,26 @@ export class Duel {
     this.wall.setLane(null);
     this.hud.setVolley(null, 0, false);
     this.hud.setLastStand(false, '');
-    if (!this.ko) this.hud.callout(this.s.score > this.today.ghost.final.score ? 'You win!' : 'Sundown!', '', PRIO.bonk);
-    if (this.run) this.rabbit.setResult(!this.ko && this.s.score > this.today.ghost.final.score ? 'win' : 'lose');
+    // The HUD freezes on the same rival score the result card shows.
+    const out = this.outcome();
+    if (this.onFinish) {
+      // Crate Rain on Reddit: the host's card shows (and the server judges) the rival's final
+      // score, so the HUD counts up to it as the score to beat after an early end.
+      const final = this.today.ghost.final.score;
+      if (final !== out.rival) {
+        this.rivalEnd = { from: out.rival, to: final, v: this.vclock };
+        this.hud.setRivalLabel('To beat');
+      }
+    } else {
+      this.ghostScore = out.rival;
+      this.hud.setScores(this.s.score, out.rival, this.tug);
+    }
+    if (!this.ko) this.hud.callout(out.win ? 'You win!' : 'Sundown!', '', PRIO.bonk);
+    if (this.run) this.rabbit.setResult(out.win ? 'win' : 'lose');
+  }
+
+  private outcome(): { rival: number; win: boolean } {
+    return duelOutcome(this.s.score, this.today.ghost, Math.min(this.s.endT ?? this.s.rules.durationMs, this.s.rules.durationMs), this.ko);
   }
 
   // ------------------------------------------------------------------ host app (Crate Rain on Reddit)
@@ -602,14 +637,13 @@ export class Duel {
 
   private showResult(): void {
     this.resultShown = true;
+    const { rival, win } = this.outcome();
     // Crate Rain on Reddit: the host app owns the result card, streaks and sharing.
     if (this.onFinish) {
-      sfx.fanfare(!this.ko && this.s.score > this.today.ghost.final.score);
+      sfx.fanfare(win);
       this.onFinish();
       return;
     }
-    const rival = this.today.ghost.final.score;
-    const win = !this.ko && this.s.score > rival;
     sfx.fanfare(win);
     const rec = recordDaily({ read: readStore, write: writeStore }, this.today.day, this.s.score);
     const next = twistForDay(this.today.day + 1).id;
@@ -673,13 +707,15 @@ export class Duel {
     this.hud.setTime(remain);
 
     const gev = this.today.ghost.events;
-    while (this.ghostIdx < gev.length && (gev[this.ghostIdx]?.t ?? Infinity) <= t) {
+    const gt = Math.min(t, s.endT ?? t);
+    while (this.ghostIdx < gev.length && (gev[this.ghostIdx]?.t ?? Infinity) <= gt) {
       const ge = gev[this.ghostIdx];
       if (ge) {
         const gain = ge.scoreAfter - this.ghostScore;
         this.ghostScore = ge.scoreAfter;
         if (ge.chain >= 2 && this.mode === 'playing') {
-          this.hud.callout(`${shortName(this.today.ghostName)} +${gain}`, 'rival', PRIO.info);
+          // His gain shows beside him (never as a callout over the planter's top rail).
+          this.foxGain = { gain, chain: ge.chain, v: this.vclock };
           this.siege.cheer(this.vclock);
         }
       }
@@ -750,5 +786,24 @@ export class Duel {
       }
     }
     this.hud.setVolley(text, secs, urgent);
+
+    // Bramble's tag: while he winds up a volley, the chain that earned it and how many acorns it
+    // throws (the attack's own size); when his recorded run scores a chain, the gain.
+    let tag: string | null = null;
+    let sub = '';
+    let gainTag = false;
+    if (active) {
+      const next = s.attacks[s.nextAttack];
+      if (this.vclock - this.foxGain.v < 1.4) {
+        tag = `+${this.foxGain.gain}`;
+        sub = `chain x${this.foxGain.chain}`;
+        gainTag = true;
+      } else if (next && t >= next.arriveT - WINDUP_MS && t < next.arriveT) {
+        const chain = this.volleyChains[next.id];
+        tag = chain ? `chain x${chain}` : 'Winds up';
+        sub = `${next.stones} ${next.stones === 1 ? 'acorn' : 'acorns'}`;
+      }
+    }
+    this.hud.setFoxTag(tag, sub, gainTag);
   }
 }

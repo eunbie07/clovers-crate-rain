@@ -34,21 +34,50 @@ const paint = (geo: THREE.BufferGeometry, lo: number, hi: number, y0: number, y1
  * of a few overlapping round puffs shaded from a deep leaf green below to a sunny green on top;
  * `blossom` gives a pink orchard tree instead.
  */
-const treeGeometry = (blossom: boolean, seed: number): THREE.BufferGeometry => {
+/** Round puff with smooth normals (soft toon bands, no facets), painted dark underneath. */
+const puff = (r: number, x: number, y: number, z: number, sy: number, lo: number, hi: number, y0: number, y1: number): THREE.BufferGeometry => {
+  const g = paint(new THREE.SphereGeometry(r, 12, 8).scale(1, sy, 1).translate(x, y, z), lo, hi, y0, y1);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const n = g.attributes.normal as THREE.BufferAttribute;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    v.set(p.getX(i) - x, (p.getY(i) - y) / (sy * sy), p.getZ(i) - z).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+};
+
+/** Tree shapes: round, broad and low, tall and narrow (shape variety across the meadow). */
+type TreeShape = 'round' | 'broad' | 'tall';
+
+const treeGeometry = (blossom: boolean, seed: number, shape: TreeShape = 'round'): THREE.BufferGeometry => {
   const rand = seeded(seed);
-  const parts = [paint(new THREE.CylinderGeometry(0.16, 0.26, 1.5, 6).translate(0, 0.75, 0), 0x6a4226, 0x9a6a3e, 0, 1.5)];
+  const trunkH = shape === 'tall' ? 1.9 : 1.5;
+  // Trunk with a fork of two short branches into the canopy.
+  const parts = [
+    paint(new THREE.CylinderGeometry(0.15, 0.27, trunkH, 7).translate(0, trunkH / 2, 0), 0x5a361e, 0x9a6a3e, 0, trunkH),
+    paint(new THREE.CylinderGeometry(0.06, 0.1, 0.8, 5).rotateZ(0.6).translate(0.25, trunkH + 0.1, 0), 0x6a4226, 0x9a6a3e, trunkH - 0.3, trunkH + 0.5),
+    paint(new THREE.CylinderGeometry(0.06, 0.1, 0.8, 5).rotateZ(-0.55).translate(-0.25, trunkH + 0.05, 0.05), 0x6a4226, 0x9a6a3e, trunkH - 0.3, trunkH + 0.5),
+  ];
+  // Layered canopy: a darker under-layer, then lighter puffs on top.
+  const under = blossom ? 0xa8507a : 0x2c6a33;
   const lo = blossom ? 0xd77aa0 : 0x3d8a3a;
   const hi = blossom ? 0xffd9e6 : 0xb4e27a;
+  const sx = shape === 'broad' ? 1.3 : shape === 'tall' ? 0.72 : 1;
+  const sy = shape === 'tall' ? 1.45 : shape === 'broad' ? 0.85 : 1;
+  const base = trunkH + 0.25;
+  parts.push(puff(1.05 * sx, 0, base + 0.2, 0, 0.62 * sy, under, lo, base - 0.5, base + 0.9));
   const puffs: [number, number, number, number][] = [
-    [0, 2.05, 0, 1.0],
-    [0.7, 1.75, 0.15, 0.72],
-    [-0.68, 1.8, -0.1, 0.75],
-    [0.1, 2.7, -0.05, 0.66],
-    [0.25, 2.0, 0.6, 0.6],
+    [0, 0.75, 0, 0.95],
+    [0.72, 0.45, 0.15, 0.7],
+    [-0.7, 0.5, -0.1, 0.72],
+    [0.1, 1.35, -0.05, 0.64],
+    [0.25, 0.7, 0.6, 0.58],
+    [-0.3, 1.0, 0.45, 0.5],
   ];
   for (const [x, y, z, r] of puffs) {
-    const j = 0.9 + rand() * 0.2;
-    parts.push(paint(new THREE.IcosahedronGeometry(r * j, 1).translate(x, y, z), lo, hi, 1.1, 3.3));
+    const j = 0.88 + rand() * 0.24;
+    parts.push(puff(r * j, x * sx, base + y * sy, z * sx, sy > 1 ? 1.15 : 1, lo, hi, base - 0.2, base + 1.9 * sy));
   }
   const g = mergeGeometries(parts, false);
   if (!g) throw new Error('tree merge');
@@ -177,7 +206,7 @@ export class GardenWorld {
     const rand = seeded(17);
     const static_ = new THREE.Group();
     const trees: THREE.BufferGeometry[] = [];
-    const kinds = [treeGeometry(false, 1), treeGeometry(false, 2), treeGeometry(true, 3)];
+    const kinds = [treeGeometry(false, 1), treeGeometry(false, 2, 'broad'), treeGeometry(true, 3), treeGeometry(false, 4, 'tall'), treeGeometry(true, 5, 'broad')];
     for (let i = 0, k = 0; k < 30 && i < 600; i++) {
       const x = (rand() - 0.5) * 140;
       const z = -12 - rand() * 80;
@@ -187,16 +216,71 @@ export class GardenWorld {
       if (x > 2 && x < 16 && z > -40) continue;
       const y = meadowHeight(x, z);
       const sc = 1.6 + rand() * 1.5;
-      const t = kinds[rand() < 0.2 ? 2 : rand() < 0.5 ? 0 : 1]!.clone();
+      // Same draws as before (the layout stays put); the shape varies with the tree's index.
+      const pick = rand() < 0.2 ? 2 : rand() < 0.5 ? 0 : 1;
+      const t = kinds[pick === 2 ? (k % 2 ? 4 : 2) : k % 3 === 0 ? 3 : pick]!.clone();
       t.rotateY(rand() * 6.28);
       t.scale(sc, sc * (0.9 + rand() * 0.2), sc);
       t.translate(x, y - 0.1, z);
       trees.push(t);
       k++;
     }
+    // Mid-ground on the hills: hedgerows, a sandy path winding back to the windmill, and a
+    // post-and-rail fence along a rise.
+    const h = (x: number, z: number): number => meadowHeight(x, z);
+    for (const [x0, x1, z0, dz] of [
+      [-62, -16, -30, 3],
+      [-44, -10, -52, -4],
+      [26, 62, -44, 5],
+    ] as const) {
+      for (let x = x0; x <= x1; x += 1.25) {
+        const z = z0 + dz * Math.sin(x * 0.11);
+        const r = 0.85 + rand() * 0.3;
+        trees.push(puff(r, x, h(x, z) + r * 0.45, z, 0.72, 0x2c6a33, 0x6fb54a, h(x, z), h(x, z) + 1.4));
+      }
+    }
+    const fence: THREE.BufferGeometry[] = [];
+    const fz = (x: number): number => -40 + 4 * Math.sin(x * 0.09);
+    for (let x = -58; x <= -20; x += 2.4) {
+      fence.push(paint(new THREE.BoxGeometry(0.22, 1.2, 0.22).translate(x, h(x, fz(x)) + 0.5, fz(x)), 0x8a5a33, 0xc89a62, 0, 1));
+      const nx = x + 2.4;
+      if (nx > -20) continue;
+      const a = new THREE.Vector3(x, 0, fz(x));
+      const b = new THREE.Vector3(nx, 0, fz(nx));
+      const len = a.distanceTo(b);
+      const yaw = -Math.atan2(b.z - a.z, b.x - a.x);
+      const tilt = Math.atan2(h(nx, fz(nx)) - h(x, fz(x)), len);
+      for (const ry of [0.45, 0.85]) {
+        const rail = new THREE.BoxGeometry(len, 0.1, 0.1).rotateZ(tilt).rotateY(yaw);
+        rail.translate((x + nx) / 2, (h(x, fz(x)) + h(nx, fz(nx))) / 2 + ry, (a.z + b.z) / 2);
+        fence.push(paint(rail, 0x9a6a3e, 0xd8aa72, 0, 1));
+      }
+    }
+    trees.push(...fence);
     const treeMesh = new THREE.Mesh(mergeGeometries(trees, false)!, toon(0xffffff, { vertexColors: true }));
     treeMesh.castShadow = true;
     this.scene.add(treeMesh);
+    // The path: a ribbon laid on the meadow from the garden toward the windmill.
+    const path: number[] = [];
+    const px = (z: number): number => -2 + 11 * Math.sin((-z - 4) * 0.035) + (-z - 4) * 0.12;
+    for (let z = -6; z > -62; z -= 1) {
+      const z2 = z - 1;
+      const w = 0.9 + (-z / 62) * 0.3;
+      const [a, b] = [px(z), px(z2)];
+      const q = [
+        [a - w, z],
+        [a + w, z],
+        [b - w, z2],
+        [b + w, z2],
+      ].map(([x, zz]) => [x!, h(x!, zz!) + 0.09, zz!]);
+      path.push(...q[0]!, ...q[2]!, ...q[1]!, ...q[1]!, ...q[2]!, ...q[3]!);
+    }
+    const pathGeo = new THREE.BufferGeometry();
+    pathGeo.setAttribute('position', new THREE.Float32BufferAttribute(path, 3));
+    pathGeo.computeVertexNormals();
+    const pathMesh = new THREE.Mesh(pathGeo, toon(0xe9d6a6, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    pathMesh.receiveShadow = true;
+    this.scene.add(pathMesh);
     // A low picket fence left of the planter (Bramble's picnic sits on the right).
     const picket = toon(0xfff6e6);
     for (const side of [-1]) {
@@ -333,7 +417,8 @@ export class GardenWorld {
     const g = new THREE.Group();
     const y = meadowHeight(MILL_SITE.x, MILL_SITE.z);
     g.position.set(MILL_SITE.x, y - 0.3, MILL_SITE.z);
-    g.scale.setScalar(2.2);
+    // Nearer and smaller than it was, so the whole mill, sails and all, stays in frame.
+    g.scale.setScalar(0.8);
     const body = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.0, 6, 8), toon(0xfff3dc));
     body.position.y = 3;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(1.75, 2.2, 8), toon(0xe0574a));

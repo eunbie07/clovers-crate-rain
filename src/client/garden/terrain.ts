@@ -9,7 +9,7 @@ const smooth = (a: number, b: number, x: number): number => {
 // Same spots as Classic's trebuchet and fortress, so the shared camera rig frames them the same.
 export const FOX_SITE = { x: 9, z: -44 } as const;
 export const PICNIC_SITE = { x: 15, z: -85 } as const;
-export const MILL_SITE = { x: -26, z: -80 } as const;
+export const MILL_SITE = { x: 19, z: -62 } as const;
 
 /** Gentle meadow: flat garden plot, a shallow dip, the fox's knoll, rolling hills behind. */
 export const meadowHeight = (x: number, z: number): number => {

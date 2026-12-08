@@ -67,6 +67,32 @@ export type ShareInput = {
   streak: number;
 };
 
+/** The rival's recorded run, as much of it as the result needs. */
+export type RivalRun = { events: readonly { t: number; scoreAfter: number }[]; final: { score: number; endT: number } };
+
+/**
+ * Bramble's score when the run ended at `endT` (game ms): what the HUD shows at that moment and
+ * what the result card and share line show. A full run ends at the clock, where this is his final
+ * score (the number the win is decided on); a run that ended early by planter overflow is a loss
+ * whatever he had, so the card keeps the score he had when the planter filled, the same one the HUD
+ * froze on.
+ */
+export const rivalScoreAt = (ghost: RivalRun, endT: number): number => {
+  if (endT >= ghost.final.endT) return ghost.final.score;
+  let score = 0;
+  for (const e of ghost.events) {
+    if (e.t > endT) break;
+    score = e.scoreAfter;
+  }
+  return score;
+};
+
+/** The duel's outcome: planter overflow always loses; otherwise beat his full-run score. */
+export const duelOutcome = (you: number, ghost: RivalRun, endT: number, ko: boolean): { rival: number; win: boolean } => ({
+  rival: rivalScoreAt(ghost, endT),
+  win: !ko && you > ghost.final.score,
+});
+
 /** One plain-text line for the clipboard (no emoji, no links). */
 export const shareLine = (r: ShareInput): string => {
   const verdict = r.ko ? 'planter full' : r.win ? `won by ${r.you - r.rival}` : r.you === r.rival ? 'tie' : `lost by ${r.rival - r.you}`;

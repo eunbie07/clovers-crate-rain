@@ -51,6 +51,8 @@ export class Hud {
   private best = $('best');
   private bubble = $('bubble');
   private bubbleT = 0;
+  private foxTag = $('fox-tag');
+  private foxTagKey = '';
   private combo = $('combo');
   private smashed = $('smashed');
   private mute = $<HTMLButtonElement>('mute');
@@ -63,8 +65,6 @@ export class Hud {
   private volleyKey = '';
   private volleyMini = $('volley-mini');
   private clock = scope.querySelector<HTMLElement>('.clock');
-  /** Same query as the docked-panel rule in garden.css (wide screens: one card on the left). */
-  private dockQuery = window.matchMedia('(min-aspect-ratio: 5/4) and (min-width: 900px)');
 
   onStart: () => void = () => {};
   onAgain: () => void = () => {};
@@ -99,7 +99,9 @@ export class Hud {
     const b = this.bottom.getBoundingClientRect();
     const r = scope.getBoundingClientRect();
     scope.style.setProperty('--top-h', `${Math.round(t.bottom - r.top)}px`);
-    const dock = this.dockQuery.matches ? Math.max(t.right, b.right) - r.left : 0;
+    // Same test as the docked-panel @container rule in garden.css (the view root, not the window).
+    const docked = r.width >= 900 && r.width >= r.height * 1.25;
+    const dock = docked ? Math.max(t.right, b.right) - r.left : 0;
     return { top: t.bottom - r.top + 6, bottom: r.bottom - b.top + 6, dock };
   }
 
@@ -124,6 +126,11 @@ export class Hud {
       this.tugYou.style.width = pct;
       this.tugKnob.style.left = pct;
     }
+  }
+
+  /** Crate Rain on Reddit: relabels the rival's score (setDay puts the name back). */
+  setRivalLabel(text: string): void {
+    this.set($('rival-name'), text);
   }
 
   setTime(sec: number): void {
@@ -236,6 +243,46 @@ export class Hud {
     if (this.bubble.hidden) return;
     // The `translate` property (not `transform`): the pop animation's `scale` must not scale the offset.
     this.bubble.style.translate = `${Math.round(x - this.bubble.offsetWidth / 2)}px ${Math.round(y - this.bubble.offsetHeight - 8)}px`;
+  }
+
+  /**
+   * Bramble's tag (beside him, never over the planter's top rail): `main` big, `sub` small; null
+   * hides it. `gain` styles it as a score gain. Pops when the big line changes.
+   */
+  setFoxTag(main: string | null, sub = '', gain = false): void {
+    const key = main === null ? '' : `${main}|${sub}|${gain}`;
+    if (key === this.foxTagKey) return;
+    const popped = main !== null && !this.foxTagKey.startsWith(`${main}|`);
+    this.foxTagKey = key;
+    const el = this.foxTag;
+    el.hidden = main === null;
+    if (main === null) return;
+    (el.firstElementChild as HTMLElement).textContent = main;
+    (el.lastElementChild as HTMLElement).textContent = sub;
+    el.className = gain ? 'fox-tag gain' : 'fox-tag';
+    if (popped) {
+      void el.offsetWidth; // restart the pop animation
+      el.classList.add('fox-tag-in');
+    }
+  }
+
+  /**
+   * Places Bramble's tag beside his head at (x, y) CSS px: to his right when the screen has room,
+   * otherwise to his left; never above `minY` (under the top HUD).
+   */
+  placeFoxTag(x: number, y: number, minY: number): void {
+    const el = this.foxTag;
+    if (el.hidden) return;
+    const vw = scope.clientWidth;
+    // On a narrow screen: one line, tucked right under the top HUD, so it stays above the crate
+    // hovering over the planter.
+    const compact = vw < 560;
+    el.classList.toggle('compact', compact);
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const left = x + 26 + w <= vw - 8 ? x + 26 : Math.max(8, x - 26 - w);
+    const top = compact ? minY : Math.max(minY, y - h / 2);
+    el.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
   }
 
   clearCallouts(): void {

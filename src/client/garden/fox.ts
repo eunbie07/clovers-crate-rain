@@ -19,7 +19,7 @@ const FORT_POS = new THREE.Vector3(8.4, 0, -6.5);
 export const PERCH = new THREE.Vector3(3.42, ROWS + 1.42, -0.45);
 const FOX_SCALE = 0.4;
 /** Acorns hang here over the planter (above the crate) while they follow Clover. */
-export const ACORN_HOVER_Y = ROWS + 2.55;
+export const ACORN_HOVER_Y = ROWS + 3.1;
 /** Points kept per boulder trail, and their spacing (world units). */
 const TRAIL_N = 20;
 const TRAIL_STEP = 0.7;
@@ -680,16 +680,17 @@ export class Fox {
       if (u >= 1) {
         s.active = false;
         if (s.kind === 0) {
-          this.fx.sparkBurst(s.pos, 0xffa030, 34, 7, 1.3, 0.8, 3);
-          this.fx.dust(s.pos, this.colSmoke, 6, 1.0, 3.5, 2.2, 1.2, 0.6);
+          // Kept small: a big additive flare and smoke cloud here fogged the whole picnic.
+          this.fx.sparkBurst(s.pos, 0xffa030, 12, 4, 0.45, 0.5, 3);
+          this.fx.dust(s.pos, this.colSmoke, 3, 0.5, 1.2, 1.0, 0.6, 0.4);
           this.fx.chunks(s.pos, 0xa89a88, 6, 5, 0.45, 3);
           this.onRivalHit(s.pos);
         }
         continue;
       }
       const glowCol = s.kind === 0 ? this.colFire : this.colBolt;
-      this.fx.glow(s.pos, glowCol, s.kind === 0 ? 0.7 : 0.5, s.kind === 0 ? 0.3 : 0.2);
-      if (s.kind === 0 && Math.random() < 0.7) this.fx.dust(s.pos, this.colSmoke, 1, 0.1, 1.0, 1.1, 0.3, 0.4);
+      this.fx.glow(s.pos, glowCol, s.kind === 0 ? 0.4 : 0.5, s.kind === 0 ? 0.2 : 0.2);
+      if (s.kind === 0 && Math.random() < 0.4) this.fx.dust(s.pos, this.colSmoke, 1, 0.1, 0.5, 0.6, 0.2, 0.3);
       this.s.setScalar(s.kind === 0 ? 1.3 : 0.7);
       this.m.compose(s.pos, this.q.identity(), this.s);
       this.shotMesh.setMatrixAt(ns, this.m);
@@ -851,7 +852,7 @@ export class Fox {
         this.v.copy(p.smoke);
         this.fort.localToWorld(this.v);
         this.fx.chunks(this.v, 0xff9ec7, p.style === 'burn' ? 4 : 14, 6, 0.6, 4);
-        this.fx.dust(this.v, this.colDust, 10, 1.8, 4, 2.4, 1.2, 0.7);
+        this.fx.dust(this.v, this.colDust, 4, 0.9, 1.5, 1.4, 0.6, 0.45);
       }
       if (p.breakT < 0) continue;
       const e = now - p.breakT;
@@ -891,15 +892,15 @@ export class Fox {
           o.getWorldPosition(this.v);
           this.fx.chunks(this.v, 0xffe08a, 18, 7, 0.55, 4);
           this.fx.chunks(this.v, 0xff5a6e, 8, 5, 0.5, 3);
-          this.fx.dust(this.v, this.colDust, 12, 2, 4, 2.4, 1.2, 0.7);
+          this.fx.dust(this.v, this.colDust, 5, 1, 1.5, 1.4, 0.6, 0.45);
         }
       }
       // A broken part puffs little clouds for a moment.
-      if (e > 0.3 && e < 2 && Math.random() < dt * 4) {
+      if (e > 0.3 && e < 2 && Math.random() < dt * 2) {
         this.v.copy(p.smoke);
         this.v.x += (Math.random() - 0.5) * 2;
         this.fort.localToWorld(this.v);
-        this.fx.dust(this.v, this.colSmoke, 1, 0.3, 3.2, 3.0, 2.2, 0.55);
+        this.fx.dust(this.v, this.colSmoke, 1, 0.3, 1.1, 1.6, 1.2, 0.3);
       }
     }
     const cheer = Math.max(0, 1 - (now - this.cheerT) / 1.2);

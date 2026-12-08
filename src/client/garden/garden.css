@@ -329,6 +329,68 @@
   }
 }
 
+/* Bramble's tag beside him: his wind-up (chain and acorns) and his score gain. */
+.game-garden .fox-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  padding: 4px 10px 5px;
+  background: #fff3e4;
+  color: #c2461a;
+  border: 3px solid var(--g-ink);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--g-ink);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.game-garden .fox-tag b {
+  font: 700 19px var(--g-font);
+}
+.game-garden .fox-tag span {
+  font: 600 12px var(--g-font);
+  color: var(--g-ink);
+}
+.game-garden .fox-tag span:empty {
+  display: none;
+}
+.game-garden .fox-tag.gain {
+  background: #e0602a;
+  color: #fff;
+}
+.game-garden .fox-tag.gain span {
+  color: #fff3e4;
+}
+.game-garden .fox-tag.compact {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  padding: 2px 9px 3px;
+  border-width: 3px;
+}
+.game-garden .fox-tag.compact b {
+  font-size: 16px;
+}
+.game-garden .fox-tag-in {
+  animation: g-tag-in 0.4s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+@keyframes g-tag-in {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  45% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
 /* Comic word over Clover. */
 .game-garden .bubble {
   position: absolute;
@@ -707,10 +769,11 @@
 }
 
 /* Wide screens: the HUD stacks into one card down the left side, leaving the planter tall. */
-@media (min-aspect-ratio: 5/4) and (min-width: 900px) {
+@container (min-aspect-ratio: 5/4) and (min-width: 900px) {
+  /* Beside the planter (centred in the view, about 52cqh wide with its posts), not in the far corner. */
   .game-garden #top,
   .game-garden #bottom {
-    left: 14px;
+    left: max(14px, calc(50% - 26cqh - 230px - 36px));
     transform: none;
     width: 230px;
   }
@@ -732,9 +795,10 @@
     text-align: center;
     border-radius: 18px;
   }
+  /* Stacked under the scores in one column by the planter; the lawn below shows Clover's beds. */
   .game-garden #bottom {
-    top: auto;
-    bottom: 14px;
+    top: calc(var(--top-h, 170px) + 12px);
+    bottom: auto;
     flex-wrap: wrap;
     justify-content: space-between;
   }
@@ -746,6 +810,7 @@
 @media (prefers-reduced-motion: reduce) {
   .game-garden .callout,
   .game-garden .bubble-in,
+  .game-garden .fox-tag-in,
   .game-garden .card-inner,
   .game-garden #time.low,
   .game-garden .volley.urgent {

@@ -44,6 +44,7 @@ export const GARDEN_MARKUP = `
     <div id="laststand" class="laststand" hidden>Sundown <b id="ls-mult">x1.5</b></div>
   </header>
   <div id="bubble" class="bubble" aria-hidden="true" hidden></div>
+  <div id="fox-tag" class="fox-tag" aria-hidden="true" hidden><b></b><span></span></div>
   <div id="callouts" class="callouts" aria-live="polite"><div class="callout-slot"></div></div>
   <footer id="bottom">
     <div class="queue">
