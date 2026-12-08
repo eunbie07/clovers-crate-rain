@@ -58,11 +58,12 @@ there is one): 3 to 4.
 | Tap a column to hop. You have 45 seconds. | [blue crate] Tap a column to hop. |
 | The next crate follows you, locks onto your column and drops: hop away. | [turnip crate] The crate follows you, then drops. (was an orange carrot crate: r3 days have no carrot crates) |
 | Match 3 touching crates to pop them. Falls can chain. | [three clover crates] Match 3 to pop. Pops chain. |
+| (none) | [carrot crate] Overflow runs still rank, but can't take the Golden Carrot. (added Dec 9: a "Planter overflowed" run enters the leaderboard but never takes the Carrot, so #1 and the holder can differ) |
 | The rival's chains become acorns. Your pops crack them. (r3: ...1, then 2, then 3 as your chain grows.) | (removed: the fox tag and callouts say it in play) |
 | Sundown, the last 10 seconds: every pop scores x1.5. | (removed: the Sundown banner says it in play) |
 | Same garden for everyone. You race their real hops. | (removed) |
 | Bugs? Post them in Garden Gossip. | Bugs? Post in Garden Gossip. |
-| Words: 69 (start), 63 (result) | 20 (start), 15 (result) |
+| Words: 69 (start), 63 (result) | 30 (start), 25 (result) |
 
 ### Today pane
 
