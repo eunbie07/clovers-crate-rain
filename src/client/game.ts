@@ -202,6 +202,8 @@ const marginLine = (r: RunResult): string | null => {
 /** Score to beat on the next siege (null once you hold the throne). */
 let target: number | null = null;
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 /** Last local result, so the server reply can refine the same card. */
 let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: boolean } | null = null;
 
@@ -212,13 +214,22 @@ let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: b
  */
 const renderEarned = (p: Progress, lost: boolean): void => {
   if (!shown) return;
-  const items = [`Goal ${shown.goalOk ? '✓' : '✗'} ${shown.goal.text}`];
-  if (beatHouse(p)) items.push(`Beat ${HOUSE_LABEL} ✓`);
+  // Tick / cross drawn as tiny SVGs: Fredoka's latin subset has no U+2713 / U+2717 glyphs.
+  const items: { label: string; ok: boolean; text: string }[] = [{ label: 'Goal', ok: shown.goalOk, text: shown.goal.text }];
+  if (beatHouse(p)) items.push({ label: `Beat ${HOUSE_LABEL}`, ok: true, text: '' });
   const list = el('result-earned');
   list.replaceChildren(
-    ...items.map((text, i) => {
+    ...items.map((it, i) => {
       const li = document.createElement('li');
-      li.textContent = text;
+      const mark = document.createElementNS(SVG_NS, 'svg');
+      mark.setAttribute('class', 'mark');
+      mark.setAttribute('viewBox', '0 0 12 12');
+      mark.setAttribute('role', 'img');
+      mark.setAttribute('aria-label', it.ok ? 'done' : 'missed');
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', it.ok ? 'M2 6.5 5 9.5 10 3' : 'M3 3 9 9M9 3 3 9');
+      mark.append(path);
+      li.append(`${it.label} `, mark, it.text ? ` ${it.text}` : '');
       if (i === 0) li.classList.toggle('miss', !shown?.goalOk);
       return li;
     })
@@ -376,7 +387,7 @@ const showStartInfo = (today: Today): void => {
       ? `Yesterday: ${displayName(today.yesterday.username)} held the Golden Carrot with ${today.yesterday.score.toLocaleString('en-US')}`
       : null
   );
-  el('credit').textContent = `by u/${CREATOR} · launched Dec 7, 2026`;
+  el('credit').textContent = `by u/${CREATOR} · launched Dec 8, 2026`;
 };
 
 /** Load the bundled faces before Phaser draws its first text; on timeout continue with the fallback. */

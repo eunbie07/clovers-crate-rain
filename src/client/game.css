@@ -724,6 +724,17 @@ details.log .howto {
   font-weight: normal;
 }
 
+.earned .mark {
+  width: 0.8em;
+  height: 0.8em;
+  vertical-align: -0.05em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* Desktop: Golden Carrot log + top 10 under the HUD, in the left column of the wide play sheet. */
 .side {
   display: none;
