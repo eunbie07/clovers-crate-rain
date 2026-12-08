@@ -12,6 +12,10 @@ import { COLS, FACE_Z, ROWS, cellX, cellY } from './bed';
 import { meadowHeight as terrainHeight } from './terrain';
 import { acornGeometry } from './produce';
 import { inkMaterial, outline, outlineGeometry, toon } from './toon';
+import { CHARACTER_STYLE } from './style';
+import { type Face, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, noseMouth, part as mochiPart, softShadow, taperBall, tintOutline, zone } from './mochi';
+
+const MOCHI = CHARACTER_STYLE === 'mochi';
 
 /** Bramble's picnic: on the lawn right of the planter, in front of the fence. */
 const FORT_POS = new THREE.Vector3(8.4, 0, -6.5);
@@ -373,8 +377,10 @@ export class Fox {
     this.foxBody.position.copy(PERCH);
     this.foxBody.rotation.y = -0.75;
     this.foxBody.scale.setScalar(FOX_SCALE);
-    buildFox(this.foxBody);
+    if (MOCHI) this.foxFace = buildMochiFox(this.foxBody);
+    else buildFox(this.foxBody);
     this.group.add(this.foxBody);
+    if (MOCHI) return this.buildMochiArm();
     // Throwing arm: pivots at the shoulder on the side toward the viewer; points up at angle 0.
     const orange = toon(0xff8a3a);
     const cream = toon(0xfff1de);
@@ -401,6 +407,45 @@ export class Fox {
     const tail = this.foxBody.getObjectByName('tail');
     if (tail) tail.userData.dynamic = true;
     mergeStatic(this.foxBody);
+  }
+
+  /** Mochi eyes and brows (null in classic). */
+  private foxFace: { eyes: THREE.Object3D; brows: THREE.Object3D } | null = null;
+  private blinkT = 0;
+
+  /** Mochi: a stubby front paw at his side holding the acorn beside him (never over his face). */
+  private buildMochiArm(): void {
+    this.arm.position.set(0.95, 1.2, 0.35);
+    this.arm.userData.dynamic = true;
+    const paw = new THREE.Mesh(
+      mergeMochi([mochiPart(0xf07a2a, [0, -0.22, 0], [0.24, 0.36, 0.24]), mochiPart(0x7a3e1e, [0, -0.52, 0.04], [0.21, 0.17, 0.21])]),
+      clay(),
+    );
+    paw.castShadow = true;
+    paw.add(tintOutline(paw.geometry, 0.02, 0xb0521c));
+    this.arm.add(paw);
+    this.sling = new THREE.Mesh(this.rockGeo, this.rockMat);
+    this.sling.scale.setScalar((BOULDER_SCALE / FOX_SCALE) * 0.62);
+    this.sling.position.set(0.32, -0.62, 0.22);
+    this.sling.add(new THREE.Mesh(this.acornInk.geometry, inkMaterial()));
+    this.arm.add(this.sling);
+    this.foxBody.add(this.arm);
+    this.setArm(RELEASE);
+    this.foxBody.updateMatrixWorld(true);
+    this.sling.getWorldPosition(this.releaseWorld);
+    this.setArm(REST);
+    const tail = this.foxBody.getObjectByName('tail');
+    if (tail) tail.userData.dynamic = true;
+    mergeStatic(this.foxBody);
+  }
+
+  /** Throwing arm pose from the classic angle (mochi: a short swing at his side, paw down at rest). */
+  private setArm(a: number): void {
+    if (!MOCHI) {
+      this.arm.rotation.x = a;
+      return;
+    }
+    this.arm.rotation.set(-0.35 - (a - REST) * 0.55, 0, 0.3);
   }
 
   /** World point over Bramble's head (for callouts that name him). */
@@ -852,7 +897,7 @@ export class Fox {
       a = REST + (COCKED - REST) * e;
       if (toNext < 0.25) a = COCKED + Math.sin(now * 40) * 0.03;
     }
-    this.arm.rotation.x = a;
+    this.setArm(a);
     // Body: leans back with the wind-up, forward with the throw; hops when his side scores.
     const lean = Math.max(-1, Math.min(1, (a - REST) / (COCKED - REST)));
     const cheer = Math.max(0, 1 - (now - this.cheerT) / 0.8);
@@ -862,7 +907,16 @@ export class Fox {
     // Slumps a little as Clover pulls ahead.
     this.foxBody.rotation.z = -0.12 * this.damage;
     const tail = this.foxBody.getObjectByName('tail');
-    if (tail) tail.rotation.z = Math.sin(now * (3 + cheer * 9)) * (0.35 + cheer * 0.3);
+    if (tail) tail.rotation.z = Math.sin(now * (3 + cheer * 9)) * (0.35 + cheer * 0.3) + (MOCHI ? 0.3 * lean : 0);
+    const face = this.foxFace;
+    if (face) {
+      // Brows while he winds up or gloats; a smug squint when his side scores; blinks.
+      const windup = toNext < RELOAD;
+      face.brows.visible = windup || cheer > 0;
+      if (now > this.blinkT + 3.6) this.blinkT = now + Math.random() * 1.8;
+      const blink = now > this.blinkT && now < this.blinkT + 0.12 ? 0.12 : 1;
+      face.eyes.scale.set(1, cheer > 0 ? 0.45 : windup ? 0.8 * blink : blink, 1);
+    }
     // The held acorn (cocked over his head it read as the fox stuck in a giant acorn): hidden while showHeld is off (the attract loop).
     this.sling.visible = this.showHeld && (toNext < RELOAD || (since >= 0 && since < SWING_LEAD * 0.6));
   }
@@ -1051,6 +1105,85 @@ const buildFox = (g: THREE.Group): void => {
   const brush = part(ball, orange, 0.65, 0.55, 0, 0.42, 0.95, 0.42, tail);
   brush.rotation.z = -0.7;
   part(ball, cream, 1.25, 1.15, 0, 0.22, 0.3, 0.22, tail);
+};
+
+/** Mochi Bramble's face: low, wide glossy eyes on a cream muzzle mask, dark nose, "w" mouth. */
+const BRAMBLE_FACE: Face = {
+  head: { c: [0, 2.0, 0.1], r: [1.12, 0.9, 0.98] },
+  eyeLon: 30,
+  eyeLat: -6,
+  eye: [0.165, 0.195],
+  noseLat: -22,
+  nose: [0.085, 0.06, 0.06],
+  noseColor: 0x3a2014,
+  mouthLat: -31,
+  mouth: 0.045,
+  ink: 0x4a2414,
+};
+
+/**
+ * Mochi Bramble (about 3.6 units tall at scale 1): one big orange head with a cream muzzle mask on a
+ * plump body with a cream belly, rounded-triangle ears with dark tips and cream inners, a green
+ * bandana, dark front paws and a fat cream-tipped tail. Returns the eyes and brows (dynamic).
+ */
+const buildMochiFox = (g: THREE.Group): { eyes: THREE.Object3D; brows: THREE.Object3D } => {
+  const ORANGE = 0xf07a2a;
+  const CREAM = 0xffe6c4;
+  const DARK = 0x7a3e1e;
+  const GREEN = 0x76a346;
+  const mat = clay();
+  const add = (geo: THREE.BufferGeometry, m: THREE.Material = mat, parent: THREE.Object3D = g): THREE.Mesh => {
+    const o = new THREE.Mesh(geo, m);
+    o.castShadow = true;
+    o.add(tintOutline(geo, 0.02, 0xb0521c));
+    parent.add(o);
+    return o;
+  };
+  const f = BRAMBLE_FACE;
+  const earPart = (s: number): THREE.BufferGeometry[] => [
+    mochiPart(zone(ORANGE, DARK, [0, 1, 0], 0.45, 0.8), [s * 0.66, 2.72, -0.08], [0.4, 0.55, 0.22], [0, 0, -s * 0.32], taperBall(0.7)),
+    mochiPart(CREAM, [s * 0.64, 2.66, 0.08], [0.24, 0.34, 0.1], [0, 0, -s * 0.32], taperBall(0.7)),
+  ];
+  add(
+    mergeMochi([
+      mochiPart(zone(ORANGE, CREAM, [0, -0.15, 1], 0.45, 0.8), [0, 0.78, 0], [0.82, 0.78, 0.76]),
+      // Bandana knotted round the neck line, its point on the chest.
+      mochiPart(GREEN, [0, 1.25, 0.04], [1, 1, 1], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.7, 0.13, 10, 32)),
+      mochiPart(GREEN, [0, 1.08, 0.66], [0.34, 0.3, 0.1], [-0.3, 0, Math.PI], taperBall(0.75)),
+      // Stubby paws: dark front paws, cream-padded hind feet; a little top tuft.
+      mochiPart(DARK, [-0.3, 0.14, 0.68], [0.2, 0.16, 0.22]),
+      mochiPart(DARK, [0.3, 0.14, 0.68], [0.2, 0.16, 0.22]),
+      mochiPart(zone(ORANGE, CREAM, [0, 0, 1], 0.3, 0.6), [-0.68, 0.17, 0.35], [0.27, 0.19, 0.32]),
+      mochiPart(zone(ORANGE, CREAM, [0, 0, 1], 0.3, 0.6), [0.68, 0.17, 0.35], [0.27, 0.19, 0.32]),
+      mochiPart(ORANGE, [0.05, 2.88, 0.25], [0.2, 0.16, 0.14], [0, 0, -0.4], taperBall(0.6)),
+      ...earPart(-1),
+      ...earPart(1),
+    ]),
+  );
+  const tex = faceTexture('#f07a2a', '#ffe6c4', '#ff8a84', f, [74, 40], -34);
+  add(mergeMochi([mochiPart(0xffffff, f.head.c, f.head.r), ...noseMouth(f)]), faceClay(tex));
+  const em = eyeMaterial();
+  const make = (k: 'open' | 'brows'): THREE.Mesh => {
+    const { geo, y } = eyeGeo(f, k);
+    const o = new THREE.Mesh(geo, em);
+    o.position.y = y;
+    o.userData.dynamic = true;
+    g.add(o);
+    return o;
+  };
+  const eyes = make('open');
+  const brows = make('brows');
+  brows.visible = false;
+  const tail = new THREE.Group();
+  tail.name = 'tail';
+  tail.position.set(0.55, 0.45, -0.55);
+  g.add(tail);
+  add(mergeMochi([mochiPart(zone(ORANGE, CREAM, [0, 1, 0], 0.4, 0.62), [0.55, 0.75, -0.1], [0.55, 0.9, 0.52], [0, 0, -0.55])]), mat, tail);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.2), new THREE.MeshBasicMaterial({ map: softShadow(), transparent: true, depthWrite: false, opacity: 0.5 }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.set(0.15, 0.03, 0.1);
+  g.add(shadow);
+  return { eyes, brows };
 };
 
 /** Picnic check: red and cream squares. */

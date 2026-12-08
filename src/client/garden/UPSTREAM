@@ -94,3 +94,15 @@ Local edits inside copied files (beyond the import rewrite):
   duel.ts      the attract flag sets siege.showHeld = false (no held acorn over his head on the start sheet).
   world.ts     grass tufts kept clear of the lawn in front of the planter (|x| < 4.2, z < 7.5; was z < 1).
 New files (not upstream): day.ts, host.css, UPSTREAM.
+  style.ts     NEW (not upstream): CHARACTER_STYLE 'mochi' | 'classic' (default 'mochi'; 'classic' = the
+               upstream look, unchanged).
+  mochi.ts     NEW (not upstream): soft clay builders for the mochi look (clay ramp material, face
+               texture with muzzle and blush, eye states, nose and "w" mouth, thin tinted outline).
+  rabbit.ts    Constructor split into buildClassic() (the upstream body, unchanged) and buildMochi();
+               finish() holds the shared stars/shadows/rings. update(): mochi eye states (open with
+               blink and glance, happy arcs on a pop or win, X while stunned, swirl on a KO, rounder when
+               a crate locks on); head counter-squash -0.35 in mochi (upstream -0.8).
+  fox.ts       buildPerch(): mochi branch (buildMochiFox + buildMochiArm: paw at his side, acorn held
+               beside him at 0.62 size); setArm() maps the throw angle (classic: rotation.x = angle as
+               upstream); updateTrebuchet(): mochi tail follow-through, brows on wind-up/gloat, smug
+               squint on cheer, blink.

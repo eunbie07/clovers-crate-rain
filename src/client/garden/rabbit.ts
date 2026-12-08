@@ -8,6 +8,24 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROWS } from './bed';
 import { inkMaterial, outlineGeometry, toon } from './toon';
+import { CHARACTER_STYLE } from './style';
+import { type Face, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, noseMouth, part as mochiPart, taperBall, tintOutline, zone } from './mochi';
+
+const MOCHI = CHARACTER_STYLE === 'mochi';
+/** Mochi Clover: head (with the face) and the thin outline tint. */
+const CLOVER_FACE: Face = {
+  head: { c: [0, 0.44, 0.02], r: [0.285, 0.235, 0.25] },
+  eyeLon: 31,
+  eyeLat: -3,
+  eye: [0.04, 0.049],
+  noseLat: -21,
+  nose: [0.022, 0.016, 0.018],
+  noseColor: 0xf08496,
+  mouthLat: -28,
+  mouth: 0.012,
+  ink: 0x6a3a30,
+};
+const CLOVER_LINE = 0xc8b2a4;
 
 export const RABBIT_NAME = 'Clover';
 /** Clover stands on the crates, in their middle plane. */
@@ -205,6 +223,80 @@ export class Rabbit {
   worldY = 0;
 
   constructor() {
+    if (MOCHI) this.eyes = this.buildMochi();
+    else this.eyes = this.buildClassic();
+    this.root.add(this.bodyPivot);
+    this.finish();
+  }
+
+  /** Eye states of the mochi look (null in classic): one visible at a time. */
+  private eyeSet: { open: THREE.Mesh; closed: THREE.Mesh; x: THREE.Mesh; swirl: THREE.Mesh } | null = null;
+
+  /**
+   * Mochi Clover: one big round head (face low on it) on a small plump body, long soft ears with
+   * pink inner, tiny paws, a round tail, a blue scarf and bib. Five moving meshes plus the eye states.
+   */
+  private buildMochi(): THREE.Mesh {
+    const mat = clay();
+    const line = 0.006;
+    const mesh = (g: THREE.BufferGeometry, m: THREE.Material = mat): THREE.Mesh => {
+      const o = new THREE.Mesh(g, m);
+      o.castShadow = true;
+      o.add(tintOutline(g, line, CLOVER_LINE));
+      return o;
+    };
+    const WHITE = 0xfbf4ec;
+    const BELLY = 0xfffdf8;
+    const BLUE = 0x6fb0f0;
+    const body = mergeMochi([
+      mochiPart(zone(WHITE, BELLY, [0, -0.1, 1], 0.35, 0.8), [0, 0.17, 0], [0.205, 0.175, 0.185]),
+      // Scarf where head meets body, and a little bib under the chin.
+      mochiPart(BLUE, [0, 0.255, 0.005], [1, 1, 1], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.19, 0.034, 10, 32)),
+      mochiPart(BLUE, [0.03, 0.2, 0.17], [0.075, 0.07, 0.03], [-0.35, 0, Math.PI + 0.12], taperBall(0.75)),
+      // Stubby paws: two at the front, two back feet at the sides; round tail.
+      mochiPart(WHITE, [-0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
+      mochiPart(WHITE, [0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
+      // Bow at the back of the scarf.
+      mochiPart(BLUE, [-0.05, 0.27, -0.2], [0.05, 0.035, 0.025], [0, 0, 0.4]),
+      mochiPart(BLUE, [0.05, 0.27, -0.2], [0.05, 0.035, 0.025], [0, 0, -0.4]),
+      mochiPart(WHITE, [-0.165, 0.04, 0.05], [0.066, 0.044, 0.095]),
+      mochiPart(WHITE, [0.165, 0.04, 0.05], [0.066, 0.044, 0.095]),
+      mochiPart(WHITE, [0, 0.12, -0.19], [0.085, 0.085, 0.08]),
+    ]);
+    this.bodyPivot.add(mesh(body));
+
+    // Head pivot at the neck line; the face (texture + nose + mouth) is head-relative.
+    this.headPivot.position.set(0, 0.26, 0);
+    const f: Face = { ...CLOVER_FACE, head: { c: [0, CLOVER_FACE.head.c[1] - 0.26, CLOVER_FACE.head.c[2]], r: CLOVER_FACE.head.r } };
+    const tex = faceTexture('#fbf4ec', '#fffefb', '#f59aaa', f, [42, 26], -26);
+    const head = mergeMochi([mochiPart(0xffffff, f.head.c, f.head.r), ...noseMouth(f)]);
+    this.headPivot.add(mesh(head, faceClay(tex)));
+    const em = eyeMaterial();
+    const make = (k: 'open' | 'closed' | 'x' | 'swirl'): THREE.Mesh => {
+      const { geo, y } = eyeGeo(f, k);
+      const o = new THREE.Mesh(geo, em);
+      o.position.y = y;
+      o.visible = k === 'open';
+      this.headPivot.add(o);
+      return o;
+    };
+    this.eyeSet = { open: make('open'), closed: make('closed'), x: make('x'), swirl: make('swirl') };
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.1, f.head.c[1] + 0.19, -0.01);
+      const ear = mergeMochi([
+        mochiPart(WHITE, [0, 0.17, 0], [0.085, 0.18, 0.05]),
+        mochiPart(0xf9bfa8, [0, 0.175, 0.03], [0.052, 0.13, 0.026]),
+      ]);
+      pivot.add(mesh(ear));
+      this.headPivot.add(pivot);
+      this.ears.push({ pivot, a: 0, v: 0, side });
+    }
+    this.bodyPivot.add(this.headPivot);
+    return this.eyeSet.open;
+  }
+
+  private buildClassic(): THREE.Mesh {
     const mat = toon(0xffffff, { vertexColors: true });
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material = mat): THREE.Mesh => {
       const o = new THREE.Mesh(g, m);
@@ -245,7 +337,7 @@ export class Rabbit {
       part(ball(0), CREAM, [0, 0.02, 0.17], [0.025, 0.03, 0.015]),
     ]);
     this.headPivot.add(mesh(head));
-    this.eyes = mesh(
+    const eyes = mesh(
       merged([
         part(ball(1), INK, [-0.085, 0.16, 0.15], [0.04, 0.046, 0.03]),
         part(ball(1), INK, [0.085, 0.16, 0.15], [0.04, 0.046, 0.03]),
@@ -255,9 +347,9 @@ export class Rabbit {
         // (it used to sit 0.16 higher, as two dark blobs on his brow).
       ]).translate(0, -0.16, 0),
     );
-    this.eyes.castShadow = false;
-    this.eyes.position.set(0, 0.16, 0);
-    this.headPivot.add(this.eyes);
+    eyes.castShadow = false;
+    eyes.position.set(0, 0.16, 0);
+    this.headPivot.add(eyes);
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
       pivot.position.set(side * 0.075, 0.27, -0.01);
@@ -270,8 +362,11 @@ export class Rabbit {
       this.ears.push({ pivot, a: 0, v: 0, side });
     }
     this.bodyPivot.add(this.headPivot);
-    this.root.add(this.bodyPivot);
+    return eyes;
+  }
 
+  /** Stars, shadows and rings (both looks). */
+  private finish(): void {
     // Dizzy stars (one instanced mesh).
     this.stars = new THREE.InstancedMesh(starGeometry(), new THREE.MeshBasicMaterial({ color: 0xffd84a }), 5);
     this.stars.frustumCulled = false;
@@ -467,7 +562,7 @@ export class Rabbit {
     this.bodyPivot.scale.set(sxz, sy, sxz);
     // The head keeps most of its round shape when the body squashes or stretches (a flattened
     // head read as a creepy face); it only rides down with the body.
-    const hk = -0.8;
+    const hk = MOCHI ? -0.35 : -0.8;
     this.headPivot.scale.set(Math.pow(sxz, hk), Math.pow(sy, hk), Math.pow(sxz, hk));
     const hsxz = Math.pow(sxz, 1 + hk);
     const hsy = Math.pow(sy, 1 + hk);
@@ -492,7 +587,21 @@ export class Rabbit {
     if (now > this.blinkT + 3.2) this.blinkT = now + Math.random() * 1.5;
     const blink = now > this.blinkT && now < this.blinkT + 0.11 ? 0.12 : 1;
     const wide = 1 + panic * 0.25;
-    this.eyes.scale.set(wide, (v.stunned ? 0.35 : blink) * wide, 1);
+    const set = this.eyeSet;
+    if (set) {
+      // Mochi: happy arcs on a pop or a win, X while bonked, swirls on a KO, round and a touch
+      // larger when the crate locks on him; otherwise blinking ovals glancing toward the crate.
+      const happy = (du >= 0 && du < 1) || this.result === 'win';
+      const ko = this.result === 'lose' && base > STAND_MAX;
+      const kind = ko ? 'swirl' : v.stunned ? 'x' : happy ? 'closed' : 'open';
+      set.open.visible = kind === 'open';
+      set.closed.visible = kind === 'closed';
+      set.x.visible = kind === 'x';
+      set.swirl.visible = kind === 'swirl';
+      const round = panic >= 0.6 ? 1.18 : 1;
+      set.open.scale.set(round, blink * round, 1);
+      set.open.position.x = v.look > 0.1 ? Math.max(-0.012, Math.min(0.012, (v.lookX - wx) * 0.01)) : 0;
+    } else this.eyes.scale.set(wide, (v.stunned ? 0.35 : blink) * wide, 1);
 
     // Ears: damped springs driven by the body's vertical acceleration (they flop on hops),
     // pinned back in a panic, drooping when dizzy, wiggling on a dance.
