@@ -235,12 +235,14 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     hud.remeasure();
     world.resize(w, h, ins);
     const minY = world.rig.layout === 'docked' ? 6 : ins.top + 4;
-    siege.fitArcs((p) => {
+    const lift = siege.fitArcs((p) => {
       arcProbe.copy(p).project(world.camera);
       const x = ((arcProbe.x + 1) / 2) * w;
       const y = ((1 - arcProbe.y) / 2) * h;
       return y >= minY && x >= 4 && x <= w - 4 && (world.rig.layout !== 'docked' || x >= ins.dock + 8);
     });
+    // Arc lift and acorn hang height the frame allows (0.4 = the floor), for QA tools.
+    root.dataset.arc = `${lift.toFixed(1)},${siege.hoverY.toFixed(2)}`;
     // Column centres on the planter face (CSS px from the view's left), for QA tools.
     root.dataset.cols = Array.from({ length: COLS }, (_, c) => {
       arcProbe.set(cellX(c), ROWS / 2, FACE_Z).project(world.camera);

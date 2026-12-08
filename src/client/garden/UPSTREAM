@@ -78,4 +78,6 @@ Local edits inside copied files (beyond the import rewrite):
                kept 8 px plus the pop-in overshoot inside the view. setFoxTag compares fields (no key string).
   duel.ts      fox tag strings built only when the tag's source changes (tagKind / tagRef).
   garden.css   .fox-tag transform-origin 50% 50%; .fox-tag-in easing ease-out (peak scale 1.15, was a springy bezier).
+  fox.ts       fitArcs: lift floor 0.4 (ARC_LIFT_MIN, was 1.5) in 0.1 steps below 2; the 1.5 floor was hit on every phone frame and carried the arc behind the top HUD.
+  lib/world.ts PORTRAIT_34_GARDEN_POINTS top 13.95 -> 14.6 (a little sky for the arcs; taps shrink 1-2 px at most).
 New files (not upstream): day.ts, host.css, UPSTREAM.

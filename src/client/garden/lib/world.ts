@@ -367,8 +367,8 @@ const RABBIT_CENTRED_POINTS = [...RABBIT_POINTS, pt(-4.1, 13.2, -0.45)];
 const PORTRAIT_POINTS = [pt(-3.52, -0.3, 0.43), pt(3.52, -0.3, 0.43), pt(-3.52, BATTLE_TOP, 0.43), pt(3.52, BATTLE_TOP, 0.43)];
 /** Portrait 3/4: the board face, the battlements behind it and the held piece. */
 const PORTRAIT_34_POINTS = [pt(-3, -0.2, 0.43), pt(3, -0.2, 0.43), pt(-3, 10, 0.43), pt(3, 10, 0.43), pt(-3, BATTLE_TOP, -1.05), pt(3, BATTLE_TOP, -1.05), pt(-2.5, 11.9, 0.1), pt(2.5, 11.9, 0.1)];
-/** Garden portrait: the planter face, the crate and acorns hanging over it and Bramble on the right post. */
-const PORTRAIT_34_GARDEN_POINTS = [pt(-3, -0.2, 0.43), pt(3, -0.2, 0.43), pt(-3, 10, 0.43), pt(3, 10, 0.43), pt(-3, BATTLE_TOP, -1.05), pt(3, BATTLE_TOP, -1.05), pt(-2.9, 13.95, 0.1), pt(2.9, 13.95, 0.1), pt(3.75, 13.0, -0.45), ...GARDEN_POSTS];
+/** Garden portrait: the planter face, the crate and acorns hanging over it (with a little sky for their arcs: 14.6) and Bramble on the right post. */
+const PORTRAIT_34_GARDEN_POINTS = [pt(-3, -0.2, 0.43), pt(3, -0.2, 0.43), pt(-3, 10, 0.43), pt(3, 10, 0.43), pt(-3, BATTLE_TOP, -1.05), pt(3, BATTLE_TOP, -1.05), pt(-2.9, 14.6, 0.1), pt(2.9, 14.6, 0.1), pt(3.75, 13.0, -0.45), ...GARDEN_POSTS];
 type PortraitView = { yaw: number; pitch: number; fov: number; band: number; alignX: 'center' | 'left' };
 /**
  * Classic: from the left, so the rival fortress stands clear over the battlements (from the right

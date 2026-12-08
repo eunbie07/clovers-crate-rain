@@ -24,6 +24,8 @@ export const ACORN_HOVER_Y = ROWS + 3.1;
 const ACORN_HOVER_MIN = ROWS + 2.9;
 /** Acorn top over its centre (BOULDER_SCALE sized). */
 const ACORN_TOP = 0.45;
+/** Lowest arc fitArcs settles for (world units of lift over the straight line). */
+const ARC_LIFT_MIN = 0.4;
 /** Points kept per boulder trail, and their spacing (world units). */
 const TRAIL_N = 20;
 const TRAIL_STEP = 0.7;
@@ -532,7 +534,8 @@ export class Fox {
       }
     }
     const probe: Boulder = { ...this.boulders[0]!, idx: 1, fireT: 0, landT: 1, pos: new THREE.Vector3() };
-    for (let lift = 14; lift > 1.5; lift -= 0.5) {
+    // Down to a low lob (0.4): on every phone frame the old 1.5 floor still carried the arc's top behind the top HUD.
+    for (let lift = 14; lift > ARC_LIFT_MIN; lift -= lift > 2 ? 0.5 : 0.1) {
       let ok = true;
       for (const col of [0, COLS - 1]) {
         probe.col = col;
@@ -545,8 +548,8 @@ export class Fox {
         return lift;
       }
     }
-    this.arcLift = 1.5;
-    return 1.5;
+    this.arcLift = ARC_LIFT_MIN;
+    return ARC_LIFT_MIN;
   }
 
   cheer(now: number): void {
