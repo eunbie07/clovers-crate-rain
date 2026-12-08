@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "noEmit": true,
+    "lib": ["ES2023", "DOM"],
+    "types": ["node"],
+    "rootDir": "..",
+    "allowImportingTsExtensions": true
+  },
+  "include": ["../src/flatcheck/**/*", "../src/client/flat/sim.ts"]
+}

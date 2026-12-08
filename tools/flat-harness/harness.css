@@ -1,0 +1,26 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #222;
+}
+#stage {
+  position: absolute;
+  inset: 0;
+}
+/* Stand-in for game.ts's start sheet in attract captures. */
+#sheet {
+  box-sizing: border-box;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-top: 3px solid #5a3417;
+  border-radius: 18px 18px 0 0;
+  background: #fff8e8;
+  font: 700 22px Fredoka, sans-serif;
+  color: #5a3417;
+  text-align: center;
+  padding-top: 18px;
+}
