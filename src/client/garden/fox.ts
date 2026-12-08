@@ -12,7 +12,7 @@ import { COLS, FACE_Z, ROWS, cellX, cellY } from './bed';
 import { meadowHeight as terrainHeight } from './terrain';
 import { acornGeometry } from './produce';
 import { inkMaterial, outline, outlineGeometry, toon } from './toon';
-import { CHARACTER_STYLE } from './style';
+import { CHARACTER_SCALE, CHARACTER_STYLE } from './style';
 import { type Face, type MouthKind, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, mouthGeo, noseMouth, onHead, part as mochiPart, softShadow, taperBall, tintOutline, zone } from './mochi';
 import { type Blob, type Skin, buildSkin, skinMesh, ss } from './skin';
 
@@ -22,7 +22,7 @@ const MOCHI = CHARACTER_STYLE === 'mochi';
 const FORT_POS = new THREE.Vector3(8.4, 0, -6.5);
 /** Where Bramble sits: on top of the right corner post's cap. */
 export const PERCH = new THREE.Vector3(3.42, ROWS + 1.42, -0.45);
-const FOX_SCALE = 0.4;
+const FOX_SCALE = 0.4 * CHARACTER_SCALE;
 /** Acorns hang here over the planter (above the crate) while they follow Clover. */
 export const ACORN_HOVER_Y = ROWS + 3.1;
 /** Lowest hang height: just over the hovering crate's badge (HOVER_Y + 0.9 in rabbit.ts). */

@@ -145,3 +145,9 @@ Mochi pass 2 (not upstream):
                below, no 0.25 mini crate drifting in); rabbit.cheer on every pop with its step;
                RabbitView.final in the last ten seconds.
   bed.ts       landed acorns drawn at up to 0.85 size, resting on the cell floor (shadow under them).
+Character size (not upstream):
+  style.ts     NEW: CHARACTER_SCALE (mochi 1.3, classic 1): visual size of Clover and Bramble.
+  rabbit.ts    SCALE, RABBIT_H and headTop() multiplied by CHARACTER_SCALE (mochi Clover about
+               1.3x taller on his stack; the hovering crate, guide line and crate shadow clear him).
+  fox.ts       FOX_SCALE multiplied by CHARACTER_SCALE (Bramble matches Clover; acorn in paw keeps
+               its world size, release point read from the scaled paw).

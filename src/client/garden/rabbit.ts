@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROWS } from './bed';
 import { inkMaterial, outlineGeometry, toon } from './toon';
-import { CHARACTER_STYLE } from './style';
+import { CHARACTER_SCALE, CHARACTER_STYLE } from './style';
 import { type Blob, type Skin, buildSkin, skinMesh, ss } from './skin';
 import { type Face, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, mouthGeo, noseMouth, part as mochiPart, tintOutline, zone } from './mochi';
 
@@ -60,13 +60,13 @@ export const RABBIT_NAME = 'Clover';
 /** Clover stands on the crates, in their middle plane. */
 export const RABBIT_Z = 0;
 /** Model scale: big enough to read at a glance next to the crest blocks. */
-const SCALE = 1.7;
+const SCALE = 1.7 * CHARACTER_SCALE;
 /** Where the next crate waits: at the top of the planter, just over the knock-out ribbon. */
 export const HOVER_Y = ROWS + 1.9;
 /** Highest he stands (the planter's top rail; only an overflowed stack goes higher). */
 const STAND_MAX = ROWS + 0.9;
 /** Height of the rabbit model (ears up), for clearance. */
-export const RABBIT_H = 1.35;
+export const RABBIT_H = 1.35 * CHARACTER_SCALE;
 
 const FUR = 0xf2e2cc;
 const FUR_DARK = 0xd9bc98;
@@ -245,7 +245,7 @@ export class Rabbit {
   private reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   /** World point over his head (for the speech bubble). */
   headTop(out: THREE.Vector3): THREE.Vector3 {
-    return out.set(this.root.position.x, this.root.position.y + 1.75, RABBIT_Z);
+    return out.set(this.root.position.x, this.root.position.y + 1.75 * CHARACTER_SCALE, RABBIT_Z);
   }
 
   /** Visual x (world) of the rabbit, read by the camera-side callouts and the crest pose. */
