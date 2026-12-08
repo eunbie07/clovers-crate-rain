@@ -29,7 +29,7 @@ how-to icons, the 3D crates and the Now/Next icons show only these three. r2 day
 | Item | Before | After |
 |---|---|---|
 | Day chip | Day 3: Sunny Day | (same), with today's rule as one plain line under it (the twist blurb) |
-| Control line (new, always visible, above Start) | (none: inside How to play) | Tap to hop away from crates. Match 3. |
+| Control line (new, always visible, above Start) | (none: inside How to play) | Crates chase you. Tap to hop away. Match 3. |
 | Title | Clover's Crate Rain | (same) |
 | Holder line, fox | Beat Bramble the fox's 850 in 45 seconds | Bramble holds the Golden Carrot: 850 ("Be the first to take it." removed for the rule and control lines) |
 | Holder line, player | Beat u/X's 850 in 45 seconds | [Snoovatar or initial] u/X holds the Golden Carrot: 850 (name and "holds the Golden Carrot: 850" are each kept whole: a wrap only falls between them) |
