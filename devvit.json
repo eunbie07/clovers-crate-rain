@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
-  "name": "throne-of-chains",
+  "name": "crate-rain",
   "post": {
     "dir": "dist/client",
     "entrypoints": {
@@ -28,21 +28,21 @@
     "items": [
       {
         "label": "Create a new post",
-        "description": "throne-of-chains",
+        "description": "Clover's Crate Rain: evergreen post",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
       },
       {
         "label": "Create today's post",
-        "description": "Throne of Chains daily siege",
+        "description": "Clover's Crate Rain: today's daily garden climb",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/daily-post-create"
       },
       {
         "label": "Run self-test",
-        "description": "Throne of Chains server self-test (dev sub only)",
+        "description": "Clover's Crate Rain server self-test (dev sub only)",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/selftest"
@@ -70,6 +70,6 @@
     "dev": "vite build --watch"
   },
   "dev": {
-    "subreddit": "throne_of_chains_dev"
+    "subreddit": "crate_rain_dev"
   }
 }

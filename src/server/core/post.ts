@@ -94,7 +94,7 @@ export const recordHall = async (dayIndex: number): Promise<boolean> => {
 /** Evergreen post (always plays the current UTC day). */
 export const createPost = async () => {
   const post = await reddit.submitCustomPost({
-    title: 'Throne of Chains: a daily castle siege',
+    title: "Clover's Crate Rain: a daily garden climb",
   });
   await createSiegeLog(post.id, null);
   return post;
@@ -166,7 +166,8 @@ export const postDayClose = async (dayIndex: number): Promise<string | null> => 
   }
 };
 
-const DEMO_SUB = 'throne_of_chains_dev';
+/** The one dev/test subreddit name in server code (keep in sync with devvit.json `dev.subreddit`). */
+export const DEV_SUBREDDIT = 'crate_rain_dev';
 const DEMO_KEY = 'demo:postId';
 
 /**
@@ -175,7 +176,7 @@ const DEMO_KEY = 'demo:postId';
  * evergreen post just made by the install trigger, reused instead of creating a second one.
  */
 export const ensureDemoPost = async (created?: Awaited<ReturnType<typeof createPost>>): Promise<void> => {
-  if (context.subredditName !== DEMO_SUB) return;
+  if (context.subredditName !== DEV_SUBREDDIT) return;
   let id = await redis.get(DEMO_KEY);
   if (id) {
     try {
@@ -197,6 +198,6 @@ export const ensureDemoPost = async (created?: Awaited<ReturnType<typeof createP
   }
   const bare = id.replace(/^t3_/, '');
   console.log(
-    `[DEMO] ${JSON.stringify({ postId: id, url: `https://www.reddit.com/r/${DEMO_SUB}/comments/${bare}/` })}`
+    `[DEMO] ${JSON.stringify({ postId: id, url: `https://www.reddit.com/r/${DEV_SUBREDDIT}/comments/${bare}/` })}`
   );
 };

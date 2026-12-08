@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { UiResponse } from '@devvit/web/shared';
 import { context } from '@devvit/web/server';
-import { createDailyPost, createPost } from '../core/post';
+import { DEV_SUBREDDIT, createDailyPost, createPost } from '../core/post';
 import { runSelfTest } from '../core/selftest';
 
 export const menu = new Hono();
@@ -49,7 +49,7 @@ menu.post('/selftest', async (c) => {
     const r = await runSelfTest('menu');
     const showToast = r
       ? `Self-test: ${r.passed} passed, ${r.failed} failed (see logs)`
-      : 'Self-test is dev-only: it runs on r/throne_of_chains_dev only';
+      : `Self-test is dev-only: it runs on r/${DEV_SUBREDDIT} only`;
     return c.json<UiResponse>({ showToast }, 200);
   } catch (error) {
     console.error('[SELFTEST] crashed', error);

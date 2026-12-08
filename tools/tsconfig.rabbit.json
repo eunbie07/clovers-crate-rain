@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": ["node"],
+    "outDir": "../dist/types/rabbit",
+    "tsBuildInfoFile": "../dist/types/rabbit/tsconfig.tsbuildinfo",
+    "rootDir": "../src/rabbit",
+    "rewriteRelativeImportExtensions": true
+  },
+  "include": ["../src/rabbit/**/*"],
+  "exclude": [],
+  "references": [
+    {
+      "path": "./tsconfig.shared.json"
+    }
+  ]
+}

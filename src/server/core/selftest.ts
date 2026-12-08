@@ -1,18 +1,21 @@
 import { context, redis, reddit } from '@devvit/web/server';
 import type { T1, T3 } from '@devvit/web/shared';
-import { twistForDay } from '../../shared/engine/rules';
+import { R3_START_DAY_INDEX, twistForDay } from '../../shared/engine/rules';
 import type { Timeline } from '../../shared/engine/timeline';
+import { getTimeline } from '../../shared/engine/game';
+import { PERSONAS, botAct, createBot } from '../../rabbit/bot';
+import { TICK_MS, createRun, step } from '../../rabbit/run';
 import { generateHouseTimeline } from '../../shared/gen/bot';
 import { CREATOR, HOUSE_NAME } from '../../shared/api';
 import { dethroneText, milestoneReached, milestoneText } from '../../shared/social';
 import { setChampionFlair } from './flair';
-import { createPost } from './post';
+import { DEV_SUBREDDIT, createPost } from './post';
 import { checkSubmission, claimMilestone, dayIndexOf, dayString, keys, seedForDay } from './throne';
 import { hallEntryFor, hallFromHash, writeHallEntry } from './hall';
 import { safeAvatarUrl } from './avatar';
 
 /** Only our private test sub. Never runs on a real community. */
-const SELFTEST_SUB = 'throne_of_chains_dev';
+const SELFTEST_SUB = DEV_SUBREDDIT;
 const K = { str: 'selftest:str', throne: 'selftest:throne', hall: 'selftest:hall', milestones: 'selftest:milestones' };
 
 type Summary = { passed: number; failed: number };
@@ -159,6 +162,33 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
     };
   });
 
+  // A full rabbit-game run (bot vs the house ghost, as tools/rabbit-sim.ts) must pass the same
+  // validation as /api/submit, on today's rules and on the first r3 day.
+  await check('garden:run', async () => {
+    const persona = PERSONAS['average'];
+    if (!persona) throw new Error('no bot persona');
+    const verdicts: Record<string, unknown> = {};
+    let ok = true;
+    for (const day of new Set([index, R3_START_DAY_INDEX])) {
+      const dayRules = twistForDay(day).rules;
+      const seed = seedForDay(day);
+      const run = createRun(dayRules, seed, { opponent: generateHouseTimeline(dayRules, seed) });
+      const bot = createBot(persona, seed);
+      while (!run.game.over) {
+        botAct(bot, run);
+        step(run, run.t + TICK_MS);
+      }
+      const tl = getTimeline(run.game);
+      const now = Date.now();
+      const verdict = checkSubmission(JSON.parse(JSON.stringify(tl)), dayRules, now - tl.final.endT - 1_000, now);
+      ok = ok && verdict.ok;
+      verdicts[`${dayRules.ver}@${day}`] = verdict.ok
+        ? { score: tl.final.score, endT: tl.final.endT, reason: tl.final.reason }
+        : verdict.error;
+    }
+    return { ok, detail: verdicts };
+  });
+
   await check('hall:write-read', async () => {
     if (!house) throw new Error('no house timeline');
     await redis.del(K.hall);
@@ -221,7 +251,7 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
     }
     const after = await user.getUserFlairBySubreddit(sub);
     return {
-      ok: !!during?.flairText?.includes('Champion'),
+      ok: !!during?.flairText?.includes('Top Hopper'),
       detail: { before: before?.flairText ?? null, during: during?.flairText ?? null, after: after?.flairText ?? null },
     };
   });

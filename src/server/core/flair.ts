@@ -1,12 +1,11 @@
 import { reddit } from '@devvit/web/server';
-import { dayNumber } from '../../shared/social';
 
-/** Sets the 👑 champion user flair (shared by the throne take and the self-test). */
-export const setChampionFlair = (subredditName: string, username: string, dayIndex: number): Promise<void> =>
+/** Sets the "Top Hopper" champion user flair (shared by the top-spot take and the self-test). */
+export const setChampionFlair = (subredditName: string, username: string, _dayIndex: number): Promise<void> =>
   reddit.setUserFlair({
     subredditName,
     username,
-    text: `👑 Champion · Day ${dayNumber(dayIndex)}`,
+    text: 'Top Hopper',
     backgroundColor: '#b3261e',
     textColor: 'light',
   });
