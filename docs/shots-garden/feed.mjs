@@ -1,14 +1,15 @@
 // Feed card (splash.html) shots at the inline sizes, /api/splash stubbed: the House line, a short
-// and a long username, and the dark scheme.
+// and a long (20 character) username, and the dark scheme.
 // Usage (repo root, after npm run build): node --experimental-strip-types docs/shots-garden/feed.mjs
 import { chromium } from '/Users/a311/Documents/ChatGPT/dev/node_modules/playwright/index.mjs';
 import { spawn } from 'node:child_process';
+import { dayNumber } from '../../src/shared/social.ts';
 
 const OUT = new URL('.', import.meta.url).pathname;
 const PORT = 8796;
 const errors = [];
 const results = {};
-const splash = (username) => ({ type: 'splash', dayNumber: 3, champion: { username, score: 1222 }, total: 12, playsLeft: 3, streak: 2, latest: null });
+const splash = (username) => ({ type: 'splash', dayNumber: dayNumber(Math.floor(Date.now() / 86_400_000)), champion: { username, score: 612 }, total: 12, playsLeft: 3, streak: 2, latest: null });
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', 'dist/client'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=metal'] });
@@ -18,7 +19,7 @@ try {
     [320, 300, 'feed-320x300', 'sproutqueen', false],
     [343, 250, 'feed-343x250', 'sproutqueen', false],
     [600, 400, 'feed-600x400', 'sproutqueen', false],
-    [320, 300, 'feed-320x300-long', 'Sproutqueen_of_the_Long_Names', false],
+    [320, 300, 'feed-320x300-long', 'Sproutqueen_of_Hills', false],
     [400, 320, 'feed-400x320-dark', 'sproutqueen', true],
   ]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light' });
@@ -30,6 +31,7 @@ try {
     await page.waitForTimeout(1200);
     await page.screenshot({ path: `${OUT}${name}.png` });
     results[name] = await page.evaluate(() => ({
+      button: document.getElementById('start-button')?.textContent ?? null,
       headline: document.getElementById('headline-text')?.parentElement?.textContent?.trim() ?? null,
       overflowX: document.documentElement.scrollWidth > window.innerWidth,
       overflowY: document.documentElement.scrollHeight > window.innerHeight,

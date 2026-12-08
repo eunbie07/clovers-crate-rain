@@ -1,11 +1,15 @@
 // Browser QA for the start sheet (attract loop behind it) and the result card states, with /api/*
 // stubbed by route. Usage (repo root, after npm run build):
 //   node --experimental-strip-types docs/shots-garden/sheet.mjs [start|run|win|loss|ko|lastrun|offline|shared ...]
+// With BOT=<bot.iife.js> (see copy.mjs) the win run is played by the scripted player against
+// u/sproutqueen's 612, so the win card is a real, believable one (submission images).
 import { chromium } from '/Users/a311/Documents/ChatGPT/dev/node_modules/playwright/index.mjs';
 import { spawn } from 'node:child_process';
 import { twistForDay } from '../../src/shared/engine/rules.ts';
 import { validateTimeline } from '../../src/shared/engine/timeline.ts';
 import { generateHouseTimeline } from '../../src/shared/gen/bot.ts';
+import { dayNumber } from '../../src/shared/social.ts';
+import { readFileSync } from 'node:fs';
 
 const OUT = new URL('.', import.meta.url).pathname;
 const PORT = 8793;
@@ -19,6 +23,17 @@ const house = generateHouseTimeline(rules, seed);
 /** A rival nobody can beat (loss) and one with nothing on the board (win). */
 const strong = { ...house, events: [], final: { ...house.final, score: 2_400 } };
 const weak = { ...house, events: [], final: { ...house.final, score: 0 } };
+/** u/sproutqueen's run: the House's hops, scored to end on 612 (under what the scripted player makes) (the holder on the feed card and start sheet). */
+const QUEEN = 612;
+const queen = (() => {
+  const k = QUEEN / Math.max(1, house.final.score);
+  const events = house.events.map((e) => ({ ...e, scoreAfter: Math.round(e.scoreAfter * k) }));
+  if (events.length) events[events.length - 1].scoreAfter = QUEEN;
+  return { ...house, events, final: { ...house.final, score: QUEEN } };
+})();
+const BOT = process.env.BOT ? readFileSync(process.env.BOT, 'utf8') : null;
+/** One day number everywhere (the app computes it from the date; the stub says the same). */
+const DAY_NO = dayNumber(DAY);
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const results = {};
 const errors = [];
@@ -29,12 +44,12 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=me
 
 const todayBody = (over = {}) => ({
   type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed,
-  rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 2, bestStreak: 4,
+  rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: DAY_NO, total: 12, streak: 2, bestStreak: 4,
   threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null, ...over,
 });
 const logBody = {
-  type: 'log', day: '', leaderboard: [{ username: 'sproutqueen', score: 1240 }, { username: 'tester', score: 610 }],
-  log: [{ user: 'sproutqueen', prev: 'House Champion', score: 1240, t: Date.now() - 600_000 }], hall: [],
+  type: 'log', day: '', leaderboard: [{ username: 'sproutqueen', score: 612 }, { username: 'tester', score: 610 }],
+  log: [{ user: 'sproutqueen', prev: 'House Champion', score: 612, t: Date.now() - 600_000 }], hall: [],
 };
 
 /** Ranked API: `start` / `submit` build the replies; every POST is recorded. */
@@ -47,8 +62,16 @@ const rankedApi = ({ opponent = house, opponentName = 'House Champion', left = 2
   return { status: 404, body: { status: 'error', code: 'not_found', message: 'nope' } };
 };
 
-const open = async (w, h, api) => {
+const open = async (w, h, api, bot = false) => {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: false });
+  if (bot) {
+    await ctx.addInitScript({ content: `${BOT}\nwindow.__rbot = __rbot;` });
+    await ctx.route('**/gardenview.js', async (route) => {
+      const res = await route.fetch();
+      const body = (await res.text()).replace(/(\w+)\.onFinish=(\w+);/, '$1.onFinish=$2;window.__duel=$1;');
+      await route.fulfill({ response: res, body });
+    });
+  }
   const page = await ctx.newPage();
   const tag = `${w}x${h}`;
   page.on('console', (m) => { if (m.type() === 'error' && !(api === null && /Failed to load resource.*503/.test(m.text()))) errors.push(`[${tag}] ${m.text()}`); });
@@ -113,17 +136,44 @@ const resultCard = (page) => page.evaluate(() => {
   };
 });
 
-/** One full ranked run; `idle` = never hop (the planter overflows). */
-const fullRun = async (name, api, { idle = false, w = 390, h = 844 } = {}) => {
-  const { ctx, page, calls } = await open(w, h, api);
+/** The scripted player (BOT) taps the column it picks until the run ends. */
+const botPlay = (page) => page.evaluate(() => {
+  const { createBot, botAct, PERSONAS } = window.__rbot;
+  const duel = window.__duel;
+  const root = document.querySelector('.garden-view');
+  const canvas = root.querySelector('canvas');
+  const bot = createBot(PERSONAS.sharp, 'sheet');
+  let id = 1;
+  const loop = () => {
+    const run = duel.run;
+    if (duel.mode === 'playing' && run && !duel.paused) {
+      const shadow = { ...run, rabbit: { ...run.rabbit } };
+      botAct(bot, shadow);
+      if (shadow.rabbit.goal !== run.rabbit.goal) {
+        const r = root.getBoundingClientRect();
+        const o = { clientX: r.left + Number(root.dataset.cols.split(',')[shadow.rabbit.goal]), clientY: r.top + r.height * 0.55, pointerId: id++, bubbles: true, isPrimary: true, pointerType: 'mouse' };
+        canvas.dispatchEvent(new PointerEvent('pointerdown', o));
+        canvas.dispatchEvent(new PointerEvent('pointerup', o));
+      }
+    }
+    if (duel.mode !== 'ended') requestAnimationFrame(loop);
+  };
+  loop();
+});
+
+/** One full ranked run; `idle` = never hop (the planter overflows); `bot` = the scripted player hops. */
+const fullRun = async (name, api, { idle = false, bot = false, w = 390, h = 844 } = {}) => {
+  const { ctx, page, calls } = await open(w, h, api, bot);
   await startEnabled(page);
   await page.waitForTimeout(2500);
   const before = runCalls(calls).length;
   await page.click('#start-btn');
   await page.waitForTimeout(400);
   const clean = await page.evaluate(() => ({ you: document.getElementById('you-score')?.textContent, time: document.getElementById('time')?.textContent }));
-  if (idle) await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
-  else await hop(page, 50000);
+  if (idle || bot) {
+    if (bot) await botPlay(page);
+    await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
+  } else await hop(page, 50000);
   await page.locator('#result:not(.hidden)').waitFor({ timeout: 15000 });
   await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
   await page.waitForTimeout(1300);
@@ -152,10 +202,14 @@ try {
   }
 
   if (want('run') || want('win')) {
-    const { ctx, page } = await fullRun('win', rankedApi({
-      opponent: weak, opponentName: 'House Champion',
-      submit: (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 4, playersToday: 9, siegeNumber: 13 }),
-    }));
+    // With BOT: a real run against u/sproutqueen's 612 (she holds the carrot on the start sheet too).
+    const champ = { champion: { username: 'sproutqueen', score: QUEEN, ver: 2, timeline: queen }, house: null };
+    const base = rankedApi({
+      opponent: BOT ? queen : weak, opponentName: BOT ? 'u/sproutqueen' : 'House Champion',
+      submit: (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 3 }, playsLeft: 2, streak: 2, bestStreak: 4, playersToday: 9, siegeNumber: 13 }),
+    });
+    const api = BOT ? (path, body) => (path === '/api/today' ? todayBody({ playsLeft: 3, ...champ }) : base(path, body)) : base;
+    const { ctx, page } = await fullRun('win', api, { bot: !!BOT });
     // Share it, then the card's already-shared state.
     if (await page.locator('#share-btn:enabled').count()) {
       await page.click('#share-btn');

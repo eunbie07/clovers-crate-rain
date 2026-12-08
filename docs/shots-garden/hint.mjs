@@ -1,5 +1,6 @@
 // First-run hint check: shows on run 1 only, taps pass through it, gone within 3 s, absent on run 2,
-// and a page whose localStorage throws still starts a run. Offline (api 503).
+// the first acorns in on run 1 bring one short line (gone within 2.5 s), and a page whose
+// localStorage throws still starts a run. Offline (api 503).
 // Usage (repo root, after npm run build): node docs/shots-garden/hint.mjs docs/shots-garden  (writes hint-*.png)
 import { chromium } from '/Users/a311/Documents/ChatGPT/dev/node_modules/playwright/index.mjs';
 import { spawn } from 'node:child_process';
@@ -32,12 +33,30 @@ try {
     await page.waitForTimeout(2200);
     const gone = await page.evaluate(() => document.querySelector('.first-hint') === null);
     res[`${w}`] = { hintSeen: true, elementAtTap: hit, colBefore: before, colAfter: after, goneAfter3s: gone, stored: await page.evaluate(() => localStorage.getItem('crate-rain-hinted')) };
+    // Same (first) run: the first acorns in bring one short line, gone within 2.5 s, never over a tap.
+    // Hop around (so the planter does not fill) until acorns land.
+    let cue = false;
+    for (let i = 0, end = Date.now() + 45000; !cue && Date.now() < end; i++) {
+      const p = await page.evaluate((k) => { const root = document.querySelector('.garden-view'); const r = root.getBoundingClientRect(); const xs = root.dataset.cols.split(','); return { x: r.left + Number(xs[[0, 5, 2, 4, 1, 3][k % 6]]), y: r.top + r.height * 0.55 }; }, i);
+      await page.mouse.click(p.x, p.y);
+      cue = await page.waitForSelector('.acorn-cue', { timeout: 400 }).then(() => true).catch(() => false);
+    }
+    if (cue) {
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `${OUT}/hint-acorn-${w}x${h}.png` });
+      res[`${w}`].acornCue = await page.evaluate(() => { const p = document.querySelector('.acorn-cue p'); const r = p.getBoundingClientRect(); return { text: p.textContent, inView: r.left >= 0 && r.right <= innerWidth, pointerEvents: getComputedStyle(document.querySelector('.acorn-cue')).pointerEvents }; });
+      await page.waitForTimeout(2300);
+      res[`${w}`].acornCueGone = await page.evaluate(() => document.querySelector('.acorn-cue') === null);
+    } else res[`${w}`].acornCue = 'no acorns landed';
     // Second run in the same storage: no hint.
     await page.reload();
     await page.waitForFunction(() => !document.getElementById('start-btn').disabled, null, { timeout: 20000 });
     await page.click('#start-btn');
     await page.waitForTimeout(500);
     res[`${w}`].secondRunHint = await page.evaluate(() => document.querySelector('.first-hint') !== null);
+    await page.evaluate(() => new MutationObserver(() => { if (document.querySelector('.acorn-cue')) window.__cue = true; }).observe(document.body, { childList: true, subtree: true }));
+    await page.waitForTimeout(25000);
+    res[`${w}`].secondRunAcornCue = await page.evaluate(() => window.__cue === true);
     await ctx.close();
   }
   // Storage that throws: the run still starts.

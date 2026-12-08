@@ -8,6 +8,7 @@ import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { twistForDay } from '../../src/shared/engine/rules.ts';
 import { generateHouseTimeline } from '../../src/shared/gen/bot.ts';
+import { dayNumber } from '../../src/shared/social.ts';
 
 const OUT = new URL('.', import.meta.url).pathname;
 const PORT = 8795;
@@ -21,11 +22,14 @@ const early = house.events.filter((e) => e.t < 6000);
 /** A rival who scores early then stops: the player passes them. */
 const passable = { ...house, events: early, final: { ...house.final, score: early.at(-1)?.scoreAfter ?? 0 } };
 const strong = { ...house, events: [], final: { ...house.final, score: 2_400 } };
+/** The holder on the start sheet: 612, as on the feed card and the sheet.mjs win. */
+const held = { ...house, final: { ...house.final, score: 612 } };
 const BOT = process.env.BOT ? readFileSync(process.env.BOT, 'utf8') : null;
 const errors = [];
 const results = {};
 const AVATAR = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#ff4500"/><circle cx="20" cy="18" r="9" fill="#fff"/></svg>')}`;
-const LONG = 'Sproutqueen_of_the_Long_Names';
+/** Reddit's longest name (20 characters). */
+const LONG = 'Sproutqueen_of_Hills';
 
 const server = spawn('python3', ['-m', 'http.server', String(PORT), '--directory', 'dist/client'], { stdio: 'ignore' });
 await new Promise((r) => setTimeout(r, 800));
@@ -33,7 +37,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=me
 
 const today = (over = {}) => ({
   type: 'today', houseScore: house.final.score, day: new Date(DAY * 86_400_000).toISOString().slice(0, 10), dayIndex: DAY, twist, seed,
-  rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: 3, total: 12, streak: 2, bestStreak: 4,
+  rulesVer: rules.ver, champion: null, house, playsLeft: 3, username: 'tester', dayNumber: dayNumber(DAY), total: 12, streak: 2, bestStreak: 4,
   threadId: null, threadUrl: null, subreddit: 'CratesRain', subscribed: false, yesterday: null, ...over,
 });
 const api = ({ todayOver = {}, opponent = house, opponentName = 'House Champion', submit }) => (path, body) => {
@@ -80,7 +84,7 @@ const text = (page, id) => page.evaluate((i) => { const e = document.getElementB
 try {
   if (want('start')) {
     for (const [w, h] of [[390, 844], [315, 640]]) {
-      for (const [kind, over] of [['house', {}], ['user', { champion: { username: LONG, score: 1222, ver: 2, timeline: house }, championAvatar: null, house: null }], ['avatar', { champion: { username: 'sproutqueen', score: 1222, ver: 2, timeline: house }, championAvatar: AVATAR, house: null }]]) {
+      for (const [kind, over] of [['house', {}], ['user', { champion: { username: LONG, score: 612, ver: 2, timeline: held }, championAvatar: null, house: null }], ['avatar', { champion: { username: 'sproutqueen', score: 612, ver: 2, timeline: held }, championAvatar: AVATAR, house: null }]]) {
         if (kind === 'avatar' && w === 315) continue;
         const { ctx, page } = await open(w, h, api({ todayOver: over, submit: () => ({}) }));
         await page.waitForTimeout(2500);
@@ -100,9 +104,11 @@ try {
   }
   if (want('run')) {
     if (!BOT) throw new Error('run needs BOT=<bot.iife.js> (see Usage)');
-    for (const [w, h, opp, oppName, submit] of [
-      [390, 844, passable, 'u/sproutqueen', (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 4, playersToday: 9 })],
-      [315, 640, strong, LONG, (s) => ({ type: 'submit', result: 'defended', beatOpponent: false, yourScore: s, throneScore: 2400, rank: 5, champion: { username: LONG, score: 2400, ver: 1 }, playsLeft: 1, streak: 1, bestStreak: 1, playersToday: 9 })],
+    const took = (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 4, playersToday: 9 });
+    for (const [w, h, opp, oppName, submit, res] of [
+      [315, 640, passable, `u/${LONG}`, took, 'win'],
+      [390, 844, passable, `u/${LONG}`, (s) => ({ type: 'submit', result: 'took_throne', beatOpponent: true, yourScore: s, throneScore: s, rank: 1, champion: { username: 'tester', score: s, ver: 1 }, playsLeft: 2, streak: 2, bestStreak: 4, playersToday: 9 }), 'win'],
+      [315, 640, strong, `u/${LONG}`, (s) => ({ type: 'submit', result: 'defended', beatOpponent: false, yourScore: s, throneScore: 2400, rank: 5, champion: { username: LONG, score: 2400, ver: 1 }, playsLeft: 1, streak: 1, bestStreak: 1, playersToday: 9 }), 'loss'],
     ]) {
       const { ctx, page } = await open(w, h, api({ opponent: opp, opponentName: oppName, submit }));
       await page.waitForTimeout(1500);
@@ -144,9 +150,17 @@ try {
         };
         loop();
       });
-      const shotWhen = (fn, name, timeout) => page.waitForFunction(fn, null, { timeout, polling: 'raf' }).then(() => shot(page, name).then(() => true)).catch(() => false);
-      const passShot = w === 390 ? await shotWhen(() => [...document.querySelectorAll('#callouts .callout')].some((c) => c.textContent.startsWith('Passed')), `copy-pass-${w}x${h}`, 46000) : false;
-      const leadShot = await shotWhen(() => { const g = document.getElementById('fox-tag'); return g.classList.contains('say') && !g.hidden; }, `copy-lead-${w}x${h}`, 40000);
+      const shotWhen = (fn, name, timeout, delay = 0) => page.waitForFunction(fn, null, { timeout, polling: 'raf' }).then(() => page.waitForTimeout(delay)).then(() => shot(page, name).then(() => true)).catch(() => false);
+      const passShot = res === 'win' ? await shotWhen(() => [...document.querySelectorAll('#callouts .callout')].some((c) => c.textContent.startsWith('Passed')), `copy-pass-${w}x${h}`, 46000, 300) : false;
+      // The lead chip once its 0.4 s pop-in is over (a shot at its first frame caught it half faded in).
+      const leadShot = await page.waitForFunction(() => { const g = document.getElementById('fox-tag'); return g.classList.contains('say') && !g.hidden; }, null, { timeout: 40000, polling: 'raf' }).then(() => page.waitForTimeout(450)).then(() => shot(page, res === 'win' ? `copy-lead-${w}x${h}` : `copy-lead-loss-${w}x${h}`).then(() => true)).catch(() => false);
+      // HUD: the rival's name whole (no ellipsis), clear of the score.
+      const hudName = await page.evaluate(() => {
+        const n = document.getElementById('rival-name');
+        const s = document.getElementById('rival-score').getBoundingClientRect();
+        const r = n.getBoundingClientRect();
+        return { text: n.textContent, font: getComputedStyle(n).fontSize, wrap: n.classList.contains('wrap'), cut: n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1, overlapsScore: r.bottom > s.top + 1 };
+      });
       await page.waitForFunction(() => (window.__duel.run?.t ?? 0) > 22000 || window.__duel.mode === 'ended', null, { timeout: 46000, polling: 'raf' });
       await shot(page, `crate-play-${w}x${h}`, { x: 0, y: h * 0.45, width: w, height: h * 0.55 });
       const bar = await page.locator('#bottom').boundingBox();
@@ -154,8 +168,8 @@ try {
       await page.locator('#result:not(.hidden)').waitFor({ timeout: 60000 });
       await page.locator('#result-msg').waitFor({ state: 'hidden', timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(1300);
-      await shot(page, `copy-result-${w === 390 ? 'win' : 'loss'}-${w}x${h}`);
-      results[`run-${w}`] = { passShot, leadShot, lead: await page.evaluate(() => window.__lead), callouts: await page.evaluate(() => window.__seen), next: await text(page, 'result-next'), title: await text(page, 'result-title'), margin: await text(page, 'result-margin'), cut: await overflow(page, '#result .btn, #result-next') };
+      await shot(page, `copy-result-${res}-${w}x${h}`);
+      results[`run-${res}-${w}`] = { hudName, passShot, leadShot, lead: await page.evaluate(() => window.__lead), callouts: await page.evaluate(() => window.__seen), next: await text(page, 'result-next'), title: await text(page, 'result-title'), margin: await text(page, 'result-margin'), cut: await overflow(page, '#result .btn, #result-next') };
       await ctx.close();
     }
   }
