@@ -18,10 +18,11 @@ Most falling-block games give you the crate. I wanted to flip that: you are the 
 
 ## What it does
 
-- **Lure and dodge.** You do not place crates. Tap a column and Clover hops there. The next crate follows him, locks on after a short warning, and drops. You hop away and it lands where he was. Three or more matching crates that touch pop, and what sits above falls and can chain. A chain sends acorns at your rival.
+- **Lure and dodge.** You do not place crates. Tap a column and Clover hops there. The next crate follows him, locks on after a short warning, and drops. You hop away and it lands where he was. Three or more matching crates that touch pop (three crate kinds from Dec 9 UTC: blueberry, turnip and clover; a crate every 2 seconds), and what sits above falls and can chain. A chain sends acorns at your rival.
 - **Beat today's holder and your run becomes the next player's rival.** You race the holder's run: their score pace, and the acorns their chains send at you. Beat their score in 45 seconds and you hold the Golden Carrot.
-- **Daily.** A new post every day at 00:05 UTC with one seed for everyone. A twist on a 5-day cycle (Sunny Day, Mole Day, Lazy Mole Day, Acorn Season, Messy Shed). 3 ranked runs a day. A streak counted in UTC days (Sprout at 3, Gardener at 7, Harvest Keeper at 14). Sundown: the last 10 seconds score x1.5 for you and the rival.
+- **Daily.** A new post every day at 00:05 UTC with one seed for everyone. A twist on a 5-day cycle (Sunny Day, Mole Day, Lazy Mole Day, Acorn Season, Messy Shed). 3 ranked runs a day, then an unranked Practice mode that sends nothing. A streak counted in UTC days (Sprout at 3, Gardener at 7, Harvest Keeper at 14). Sundown: the last 10 seconds score x1.5 for you and the rival.
 - **Reddit features that are implemented:**
+  - A win reads "You beat u/name!" first; the Golden Carrot, its sound and the Top Hopper flair come only after the server confirms the takeover.
   - The holder is shown as u/name on the feed card, and with their avatar on the start sheet.
   - Post to comments puts a one-line result under the day's Garden Gossip comment from your own account, only when you press it. It names the player you beat.
   - The app replies in a pinned (stickied) Garden Gossip thread when the Golden Carrot changes hands, at run-count milestones and at day close.
@@ -31,13 +32,13 @@ Most falling-block games give you the crate. I wanted to flip that: you are the 
 | Judging criterion | What answers it |
 |---|---|
 | Delightful UX | You are the target, so the first ten seconds teach themselves. Crates differ in shape as well as color. The warning and lock cue is shown beside the column. |
-| Polish | Three.js garden with code-drawn characters, synthesized music that builds across the run, pop effects that grow with chain length, a result card with an honest loss state. |
+| Polish | Three.js garden with code-drawn characters, synthesized music that builds across the run, pop effects that grow with chain length, a result card whose loss state leads with something true you achieved (a new best, a chain, lasting all 45 seconds), first-run cues that appear one at a time at the moment each thing happens, and a frame-time guard that lowers the render resolution on slow phones. The music follows the game clock. |
 | Reddit-y | Real usernames as rivals, avatar, Top Hopper flair, Garden Gossip thread, one-tap post to comments. |
 | Daily content | New post and seed each day, 5-day twist cycle, 3 ranked runs, streaks, Sundown. |
 
 ## How we built it
 
-Devvit Web with a Hono server and Redis. The game view is Three.js, and the 3D models, characters and textures are drawn in code, and music and sound effects are generated with Web Audio. The only bundled third-party asset is the Fredoka UI font (three weights, from @fontsource/fredoka, SIL Open Font License 1.1). No AI-generated images are shipped. The engine in `src/shared/engine` is deterministic and uses integer scoring, so the same rules and seed give the same planter on every phone. The rabbit layer in `src/rabbit/run.ts` sits on top of the engine and handles homing, the lock and the hop.
+Devvit Web with a Hono server and Redis. 174 unit tests pass (`npm run test:unit`). The game view is Three.js, and the 3D models, characters and textures are drawn in code, and music and sound effects are generated with Web Audio. The only bundled third-party asset is the Fredoka UI font (three weights, from @fontsource/fredoka, SIL Open Font License 1.1). No AI-generated images are shipped. The engine in `src/shared/engine` is deterministic and uses integer scoring, so the same rules and seed give the same planter on every phone. The rabbit layer in `src/rabbit/run.ts` sits on top of the engine and handles homing, the lock and the hop.
 
 ## How this relates to my other entry
 
