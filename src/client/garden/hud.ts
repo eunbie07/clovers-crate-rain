@@ -1,0 +1,317 @@
+// The garden game's HUD: cream cards over the canvas (markup in ./markup). Writes to the DOM only
+// when a shown value changes.
+
+import { drawProduceIcon as drawIcon } from './produce';
+
+/** Lookups stay inside the view root (the host page has its own cards and ids). */
+let scope: HTMLElement = document.documentElement;
+export const setHudRoot = (root: HTMLElement): void => {
+  scope = root;
+};
+/** Elements this page does not have (the garden's own cards) are detached stand-ins. */
+const $ = <T extends HTMLElement = HTMLElement>(id: string): T => (scope.querySelector(`#${id}`) ?? document.createElement('div')) as T;
+
+export type ResultView = {
+  win: boolean;
+  ko: boolean;
+  you: number;
+  rival: number;
+  rivalName: string;
+  bestChain: number;
+  smashed: number;
+  taken: number;
+  /** Rabbit Run extras (null in Classic). */
+  rabbit: { bonks: number; close: number } | null;
+  /** This device's record after this run (best, streak), the share line and tomorrow's teaser. */
+  daily: { best: number; newBest: boolean; streak: number; share: string; tomorrow: string } | null;
+};
+
+export type CalloutKind = '' | 'small' | 'rival' | 'good';
+
+/** Message priority: one message on screen at a time, a higher (or equal) one replaces it. */
+export const PRIO = { info: 1, chain: 2, danger: 3, bonk: 4 } as const;
+
+export class Hud {
+  private hud = $('hud');
+  private top = $('top');
+  private bottom = $('bottom');
+  private you = $('you-score');
+  private rival = $('rival-score');
+  private time = $('time');
+  private tugYou = $('tug-you');
+  private tugKnob = $('tug-knob');
+  private lastStand = $('laststand');
+  private lsMult = $('ls-mult');
+  private callouts = $('callouts');
+  private slot = this.callouts.querySelector<HTMLElement>('.callout-slot')!;
+  /** What holds the one message slot (a callout or the bubble over Clover) and until when. */
+  private shown: { text: string; prio: number; until: number } | null = null;
+  private slotT = 0;
+  private calloutKey = '';
+  private best = $('best');
+  private bubble = $('bubble');
+  private bubbleT = 0;
+  private combo = $('combo');
+  private smashed = $('smashed');
+  private mute = $<HTMLButtonElement>('mute');
+  private q = [$<HTMLCanvasElement>('q0'), $<HTMLCanvasElement>('q1'), $<HTMLCanvasElement>('q2')];
+  private qShown = [-2, -2, -2];
+  private cache = new Map<HTMLElement, string>();
+  private startCard = $('card-start');
+  private resultCard = $('card-result');
+  private pauseCard = $('card-pause');
+  private volleyKey = '';
+  private volleyMini = $('volley-mini');
+  private clock = scope.querySelector<HTMLElement>('.clock');
+  /** Same query as the docked-panel rule in garden.css (wide screens: one card on the left). */
+  private dockQuery = window.matchMedia('(min-aspect-ratio: 5/4) and (min-width: 900px)');
+
+  onStart: () => void = () => {};
+  onAgain: () => void = () => {};
+  onResume: () => void = () => {};
+  onMute: () => void = () => {};
+  onShare: () => void = () => {};
+
+  constructor() {
+    $('btn-start').addEventListener('click', () => this.onStart());
+    $('btn-again').addEventListener('click', () => this.onAgain());
+    $('btn-resume').addEventListener('click', () => this.onResume());
+    $('btn-share').addEventListener('click', () => this.onShare());
+    this.mute.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.onMute();
+    });
+    for (const c of scope.querySelectorAll<HTMLCanvasElement>('canvas.crest-ico')) {
+      const g = c.getContext('2d');
+      if (g) drawIcon(g, Number(c.dataset.crest ?? 0), c.width);
+    }
+  }
+
+  private set(el: HTMLElement, text: string): void {
+    if (this.cache.get(el) === text) return;
+    this.cache.set(el, text);
+    el.textContent = text;
+  }
+
+  /** Screen space the HUD covers (for the camera fit). `dock` is set when the panels sit on the left. */
+  insets(): { top: number; bottom: number; dock: number } {
+    const t = this.top.getBoundingClientRect();
+    const b = this.bottom.getBoundingClientRect();
+    const r = scope.getBoundingClientRect();
+    scope.style.setProperty('--top-h', `${Math.round(t.bottom - r.top)}px`);
+    const dock = this.dockQuery.matches ? Math.max(t.right, b.right) - r.left : 0;
+    return { top: t.bottom - r.top + 6, bottom: r.bottom - b.top + 6, dock };
+  }
+
+  setDay(rivalName: string, dayLine: string, twistTag: string, twistLine: string): void {
+    for (const el of scope.querySelectorAll<HTMLElement>('.rival-ref')) el.textContent = rivalName;
+    this.set($('rival-name'), rivalName);
+    this.set($('start-day'), dayLine);
+    this.set($('twist-tag'), twistTag);
+    this.set($('start-twist'), twistLine);
+  }
+
+  showHud(on: boolean): void {
+    this.hud.classList.toggle('hidden-hud', !on);
+  }
+
+  setScores(you: number, rival: number, ratio: number): void {
+    this.set(this.you, String(you));
+    this.set(this.rival, String(rival));
+    const pct = `${(ratio * 100).toFixed(1)}%`;
+    if (this.cache.get(this.tugYou) !== pct) {
+      this.cache.set(this.tugYou, pct);
+      this.tugYou.style.width = pct;
+      this.tugKnob.style.left = pct;
+    }
+  }
+
+  setTime(sec: number): void {
+    this.set(this.time, sec.toFixed(1));
+    const low = sec < 10;
+    if (this.time.classList.contains('low') !== low) this.time.classList.toggle('low', low);
+  }
+
+  setQueue(queue: number[]): void {
+    for (let i = 0; i < 3; i++) {
+      const v = queue[i] ?? -1;
+      if (this.qShown[i] === v) continue;
+      this.qShown[i] = v;
+      const c = this.q[i];
+      const g = c?.getContext('2d');
+      if (c && g) drawIcon(g, v, c.width);
+    }
+  }
+
+  setStats(best: number, comboMult: number, smashed: number): void {
+    this.set(this.best, String(best));
+    this.set(this.combo, `x${comboMult.toFixed(2)}`);
+    this.set(this.smashed, String(smashed));
+  }
+
+  /**
+   * Incoming acorns: a short chip in the score card under the clock (in place of the twist tag), so
+   * it never covers the board or runs off a narrow screen. `text` null hides it.
+   */
+  setVolley(text: string | null, secs: number, urgent: boolean): void {
+    if (text === null) {
+      if (!this.volleyMini.hidden) {
+        this.volleyMini.hidden = true;
+        this.clock?.classList.remove('volley-on');
+      }
+      this.volleyKey = '';
+      return;
+    }
+    if (this.volleyMini.hidden) {
+      this.volleyMini.hidden = false;
+      this.clock?.classList.add('volley-on');
+    }
+    this.set(this.volleyMini, `${text} ${secs.toFixed(1)}s`);
+    const key = urgent ? 'u' : 'n';
+    if (key !== this.volleyKey) {
+      this.volleyKey = key;
+      this.volleyMini.classList.toggle('urgent', urgent);
+    }
+  }
+
+  setLastStand(on: boolean, mult: string): void {
+    if (this.lastStand.hidden === on) this.lastStand.hidden = !on;
+    this.set(this.lsMult, mult);
+  }
+
+  /** True when a message of priority `prio` may take the slot now. */
+  private free(prio: number): boolean {
+    const sh = this.shown;
+    return !sh || performance.now() >= sh.until || prio >= sh.prio;
+  }
+
+  /**
+   * One message at a time, in one slot over the board: a message of equal or higher priority
+   * (PRIO: bonk > danger > chain > info) replaces the one on screen, a lower one is dropped.
+   * Short words only. Where the slot sits is set by `placeCallouts`.
+   */
+  callout(text: string, kind: CalloutKind = '', prio: number = PRIO.info): void {
+    const now = performance.now();
+    if (this.shown && now < this.shown.until && this.shown.text === text) return;
+    if (!this.free(prio)) return;
+    this.hideBubble();
+    const el = document.createElement('div');
+    el.className = `callout ${kind}`;
+    el.textContent = text;
+    this.slot.replaceChildren(el);
+    // Shrink to fit the slot width.
+    const max = this.slot.clientWidth;
+    if (max > 0 && el.offsetWidth > max) el.style.fontSize = `${(parseFloat(getComputedStyle(el).fontSize) * max) / el.offsetWidth}px`;
+    const dur = prio >= PRIO.danger ? 1100 : 1000;
+    el.style.animationDuration = `${dur}ms`;
+    this.shown = { text, prio, until: now + dur };
+    window.clearTimeout(this.slotT);
+    this.slotT = window.setTimeout(() => el.remove(), dur + 30);
+  }
+
+  private hideBubble(): void {
+    window.clearTimeout(this.bubbleT);
+    this.bubble.hidden = true;
+  }
+
+  /** Rabbit Run: a short comic word over the rabbit; placed every frame by `placeBubble`. */
+  say(text: string, kind: 'rival' | 'good', prio: number = PRIO.bonk): void {
+    if (!this.free(prio)) return;
+    // The bubble is the message slot while it shows: the callout line clears.
+    window.clearTimeout(this.slotT);
+    this.slot.replaceChildren();
+    this.shown = { text, prio, until: performance.now() + 1000 };
+    const b = this.bubble;
+    b.textContent = text;
+    b.className = `bubble ${kind}`;
+    void b.offsetWidth; // restart the pop animation
+    b.classList.add('bubble-in');
+    b.hidden = false;
+    window.clearTimeout(this.bubbleT);
+    this.bubbleT = window.setTimeout(() => (b.hidden = true), 1000);
+  }
+
+  /** Puts the bubble's tail at (x, y) CSS px. */
+  placeBubble(x: number, y: number): void {
+    if (this.bubble.hidden) return;
+    // The `translate` property (not `transform`): the pop animation's `scale` must not scale the offset.
+    this.bubble.style.translate = `${Math.round(x - this.bubble.offsetWidth / 2)}px ${Math.round(y - this.bubble.offsetHeight - 8)}px`;
+  }
+
+  clearCallouts(): void {
+    this.hideBubble();
+    this.shown = null;
+    window.clearTimeout(this.slotT);
+    this.slot.replaceChildren();
+  }
+
+  /** Puts the callout column at (centre x, top y) with a width, in CSS px. Writes only on change. */
+  placeCallouts(cx: number, top: number, width: number, docked: boolean): void {
+    const key = `${Math.round(cx)},${Math.round(top)},${Math.round(width)},${docked}`;
+    if (key === this.calloutKey) return;
+    this.calloutKey = key;
+    const st = this.callouts.style;
+    st.left = `${Math.round(cx - width / 2)}px`;
+    st.top = `${Math.round(top)}px`;
+    st.width = `${Math.round(width)}px`;
+    this.callouts.classList.toggle('docked', docked);
+  }
+
+  /** Height of the callout slot (CSS px). */
+  calloutHeight(): number {
+    return this.callouts.offsetHeight;
+  }
+
+  setMuted(m: boolean): void {
+    this.mute.classList.toggle('off', m);
+    this.mute.textContent = m ? 'Muted' : 'Sound';
+  }
+
+  showStart(on: boolean): void {
+    this.startCard.hidden = !on;
+  }
+
+  showPause(on: boolean): void {
+    this.pauseCard.hidden = !on;
+  }
+
+  showResult(r: ResultView | null): void {
+    if (!r) {
+      this.resultCard.hidden = true;
+      return;
+    }
+    const diff = r.you - r.rival;
+    $('result-kicker').textContent = r.ko ? 'Planter full' : r.win ? 'You win today' : 'Not this time';
+    $('result-title').textContent = r.win ? 'Best garden on the hill!' : `${r.rivalName} wins the ribbon`;
+    $('result-margin').textContent = r.ko
+      ? 'The crates piled over the top rail.'
+      : r.win
+        ? `Ahead by ${diff} points.`
+        : diff === 0
+          ? 'A tie goes to the fox.'
+          : `Short by ${-diff} points.`;
+    $('r-you').textContent = String(r.you);
+    $('r-rival').textContent = String(r.rival);
+    $('r-chain').textContent = String(r.bestChain);
+    $('r-smashed').textContent = String(r.smashed);
+    $('r-taken').textContent = String(r.taken);
+    $('r-bonks-row').hidden = $('r-close-row').hidden = !r.rabbit;
+    if (r.rabbit) {
+      $('r-bonks').textContent = String(r.rabbit.bonks);
+      $('r-close').textContent = String(r.rabbit.close);
+    }
+    const d = r.daily;
+    $('r-best').textContent = d ? String(d.best) : '-';
+    $('r-newbest').hidden = !d?.newBest;
+    $('r-streak').textContent = d ? `${d.streak} ${d.streak === 1 ? 'day' : 'days'}` : '-';
+    $('share-line').textContent = d?.share ?? '';
+    $('r-tomorrow').textContent = d?.tomorrow ?? '';
+    $('btn-share').textContent = 'Copy result';
+    this.resultCard.hidden = false;
+  }
+
+  /** Feedback on the share button after a copy attempt. */
+  shareDone(ok: boolean): void {
+    $('btn-share').textContent = ok ? 'Copied' : 'Select the line above';
+  }
+}

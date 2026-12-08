@@ -1,0 +1,50 @@
+Upstream: /Users/a311/Documents/works/throne-3d (branch main)
+Base commit: 888f594 (888f594 and 30d886b have identical src/garden, src/client, src/rabbit, src/shared engine)
+
+Copied files (this repo path <- upstream path):
+  src/client/garden/audio.ts      <- src/garden/audio.ts
+  src/client/garden/bed.ts        <- src/garden/bed.ts
+  src/client/garden/cue.ts        <- src/garden/cue.ts
+  src/client/garden/daily.ts      <- src/garden/daily.ts   (imported by duel.ts only; never runs here, see duel.ts onFinish)
+  src/client/garden/duel.ts       <- src/garden/duel.ts
+  src/client/garden/fox.ts        <- src/garden/fox.ts
+  src/client/garden/garden.css    <- src/garden/garden.css
+  src/client/garden/hud.ts        <- src/garden/hud.ts
+  src/client/garden/markup.ts     <- src/garden/markup.ts
+  src/client/garden/produce.ts    <- src/garden/produce.ts
+  src/client/garden/rabbit.ts     <- src/garden/rabbit.ts
+  src/client/garden/terrain.ts    <- src/garden/terrain.ts
+  src/client/garden/toon.ts       <- src/garden/toon.ts
+  src/client/garden/world.ts      <- src/garden/world.ts
+  src/client/garden/lib/audio.ts    <- src/client/audio.ts
+  src/client/garden/lib/crests.ts   <- src/client/crests.ts
+  src/client/garden/lib/frame.ts    <- src/client/frame.ts
+  src/client/garden/lib/fx.ts       <- src/client/fx.ts
+  src/client/garden/lib/merge.ts    <- src/client/merge.ts
+  src/client/garden/lib/terrain.ts  <- src/client/terrain.ts
+  src/client/garden/lib/textures.ts <- src/client/textures.ts
+  src/client/garden/lib/world.ts    <- src/client/world.ts
+  src/rabbit/{run,bot}.ts identical to upstream; run.test.ts differs only by the `void test(` lint convention.
+
+Not copied: src/garden/main.ts (replaced by src/client/gardenview.ts), debug.ts, daily.test.ts,
+src/client/day.ts (its Today type is src/client/garden/day.ts), the chooser.
+
+Mechanical import rewrite applied to src/client/garden/*.ts (redo it on new upstream copies):
+  sed -i '' -e "s#from '\.\./client/day'#from './day'#" -e "s#from '\.\./client/#from './lib/#" \
+            -e "s#from '\.\./shared/#from '../../shared/#" -e "s#from '\.\./rabbit/#from '../../rabbit/#" *.ts
+
+Local edits inside copied files (beyond the import rewrite):
+  duel.ts      import type Timeline; showResult(): when onFinish is set, play the fanfare and call it
+               instead of recording the daily record / showing the garden result card; new block
+               "host app": onFinish, setToday(today), setOpponent(ghost, ghostName), get stats.
+  hud.ts       `$` looks up inside a root set by setHudRoot() (new export) and returns a detached
+               stand-in for missing elements (the cards live in game.html); .clock / .crest-ico /
+               .rival-ref queries use the root; insets() is relative to the root and writes --top-h
+               on the root (no documentElement, no window.innerHeight).
+  garden.css   `:root {` and `html, body.game-garden {` became `.game-garden {` (scoped to the view root).
+  lib/audio.ts readStore/writeStore/isMuted/setMuted come from this repo's src/client/audio.ts
+               (one mute switch for the page); its own MUTE_KEY, muted state and localStorage removed.
+  lib/world.ts CameraRig.front is false (no ?cam query read from window.location).
+  produce.ts   line 19 `let g` -> `const g` (lint prefer-const).
+  daily.ts     line 23 `let raw: string | null = null;` -> `let raw: string | null;` (lint).
+New files (not upstream): day.ts, host.css, UPSTREAM.

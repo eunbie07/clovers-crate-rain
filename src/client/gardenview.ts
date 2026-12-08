@@ -1,0 +1,505 @@
+// Clover's Crate Rain as a PlayView: the garden (src/client/garden, copied from upstream, see
+// garden/UPSTREAM) built inside game.ts's container. game.ts owns the start / result / pause cards,
+// the server and the submit; this file owns the scene, the in-play HUD, input and the frame loop.
+// Loaded with a dynamic import (three.js stays out of the entry chunk).
+
+import './garden/garden.css';
+import './garden/host.css';
+import * as THREE from 'three';
+import { maxHeight, columnHeight } from '../shared/engine/board';
+import { getTimeline, type GameState } from '../shared/engine/game';
+import type { Timeline, TimelineEvent } from '../shared/engine/timeline';
+import { HOUSE_LABEL } from '../shared/api';
+import { TWIST_INFO } from '../shared/twists';
+import { rabbitCol } from '../rabbit/run';
+import type { Today as HostToday } from './data';
+import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview';
+import { pixelRatioFor } from './quality';
+import { shortName, type RunOpponent, type RunResult } from './run';
+import { isMuted, setMuted, suspendAudio, unlockAudio } from './garden/audio';
+import { Duel } from './garden/duel';
+import { Rabbit } from './garden/rabbit';
+import { Fx } from './garden/lib/fx';
+import { Hud, setHudRoot } from './garden/hud';
+import { Fox } from './garden/fox';
+import { Bed, COLS, FACE_Z, ROWS, cellX } from './garden/bed';
+import { GardenWorld } from './garden/world';
+import { FOX_NAME, GARDEN_MARKUP } from './garden/markup';
+import type { Today } from './garden/day';
+
+const DAY_MS = 86_400_000;
+/** How long a lost WebGL context may take to come back (visible page) before the view gives up. */
+const RESTORE_MS = 3000;
+
+/** Only the in-play HUD of the garden markup: game.ts has the cards. */
+const HUD_MARKUP = GARDEN_MARKUP.slice(0, Math.max(0, GARDEN_MARKUP.indexOf('<section id="card-start"')));
+
+/** The house ghost is Bramble (the fox on the rim); a real champion keeps their own name. */
+const rivalLabel = (name: string): string => (name === HOUSE_LABEL ? FOX_NAME : shortName(name));
+
+const gardenDay = (t: HostToday, ghost: Timeline, ghostName: string): Today => {
+  const info = TWIST_INFO[t.twistId];
+  return {
+    day: t.day,
+    dayNumber: t.dayNumber,
+    date: new Date(t.day * DAY_MS).toISOString().slice(0, 10),
+    seed: t.seed,
+    twistId: t.twistId,
+    twistName: info.name,
+    twistBlurb: info.blurb,
+    rules: t.rules,
+    ghost,
+    ghostName: rivalLabel(ghostName),
+  };
+};
+
+/** Score after the last event at or before t. */
+const scoreAt = (events: TimelineEvent[], t: number): number => {
+  let s = 0;
+  for (const e of events) {
+    if (e.t > t) break;
+    s = e.scoreAfter;
+  }
+  return s;
+};
+
+/** Lead tracking from the two timelines (both step functions change only at events). */
+const leadStats = (mine: Timeline, ghost: Timeline): Pick<RunResult, 'firstLeadT' | 'leadFromT' | 'leadMs'> => {
+  const end = mine.final.endT;
+  const times = [...new Set([0, ...mine.events.map((e) => e.t), ...ghost.events.map((e) => e.t)])].filter((t) => t <= end).sort((a, b) => a - b);
+  let firstLeadT: number | null = null;
+  let leadFromT: number | null = null;
+  let leadMs = 0;
+  times.forEach((t, i) => {
+    const next = times[i + 1] ?? end;
+    if (scoreAt(mine.events, t) > scoreAt(ghost.events, t)) {
+      firstLeadT ??= t;
+      leadFromT ??= t;
+      leadMs += next - t;
+    } else leadFromT = null;
+  });
+  return { firstLeadT, leadFromT, leadMs };
+};
+
+/** First of the tallest columns (where a knock-out overflowed). */
+const tallestCol = (s: GameState): number => {
+  let best = 0;
+  for (let c = 1; c < s.rules.cols; c++) if (columnHeight(s.board, c) > columnHeight(s.board, best)) best = c;
+  return best;
+};
+
+const disposeScene = (root: THREE.Object3D): void => {
+  const mats = new Set<THREE.Material>();
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line || o instanceof THREE.Sprite) {
+      o.geometry.dispose();
+      const m: THREE.Material | THREE.Material[] = o.material;
+      for (const x of Array.isArray(m) ? m : [m]) mats.add(x);
+    }
+  });
+  for (const m of mats) {
+    for (const v of Object.values(m)) if (v instanceof THREE.Texture) v.dispose();
+    if (m instanceof THREE.ShaderMaterial) for (const u of Object.values(m.uniforms)) if (u.value instanceof THREE.Texture) u.value.dispose();
+    m.dispose();
+  }
+};
+
+/** After a restored context every material and texture must be uploaded again. */
+const markDirty = (root: THREE.Object3D): void => {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Sprite)) return;
+    const m: THREE.Material | THREE.Material[] = o.material;
+    for (const x of Array.isArray(m) ? m : [m]) {
+      x.needsUpdate = true;
+      for (const v of Object.values(x)) if (v instanceof THREE.Texture) v.needsUpdate = true;
+    }
+  });
+};
+
+export const createGardenView: PlayViewFactory = (container: HTMLElement, today: HostToday, host: PlayHost): PlayView => {
+  const root = document.createElement('div');
+  root.className = 'game-garden garden-view';
+  const canvas = document.createElement('canvas');
+  canvas.id = 'scene';
+  canvas.tabIndex = -1;
+  canvas.setAttribute('aria-label', 'The garden planter. Clover hops along the top of the crates; each crate drops into the column he stands on.');
+  root.append(canvas);
+  root.insertAdjacentHTML('beforeend', HUD_MARKUP);
+  container.append(root);
+  setHudRoot(root);
+
+  let world: GardenWorld;
+  try {
+    world = new GardenWorld(canvas);
+  } catch (err) {
+    root.remove();
+    throw err;
+  }
+  const touch = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  world.renderer.setPixelRatio(pixelRatioFor('full', window.devicePixelRatio, touch));
+
+  /** The rival of the current (or next) run, as game.ts passed it. */
+  let rival: RunOpponent = { ghost: today.ghost, ghostName: today.ghostName };
+  const fx = new Fx();
+  const wall = new Bed();
+  const siege = new Fox(fx);
+  const rabbit = new Rabbit();
+  world.scene.add(wall.group, siege.group, rabbit.group, fx.group);
+  const hud = new Hud();
+  const duel = new Duel(gardenDay(today, rival.ghost, rival.ghostName), wall, siege, fx, hud, world.rig, rabbit);
+  world.scene.add(duel.cue.group);
+
+  const showDay = (): void => {
+    const d = gardenDay(today, rival.ghost, rival.ghostName);
+    hud.setDay(d.ghostName, `Day ${d.dayNumber}  |  ${d.date}`, d.twistName, `${d.twistName}: ${d.twistBlurb}`);
+  };
+  showDay();
+  hud.setMuted(isMuted());
+
+  // ------------------------------------------------------------------ run state
+
+  let reported = true;
+  let dangerHit = false;
+  let failed = false;
+  let destroyed = false;
+  let readySent = false;
+  let raf = 0;
+
+  const live = (): boolean => duel.mode === 'playing' && !reported;
+
+  const finish = (): void => {
+    if (reported) return;
+    reported = true;
+    const s = duel.s;
+    const st = duel.stats;
+    const timeline = getTimeline(s);
+    const ghostScore = rival.ghost.final.score;
+    const ko = s.endReason === 'KO';
+    host.onRunEnd({
+      score: s.score,
+      maxChain: st.maxChain,
+      stonesBlocked: st.smashed,
+      dangerHit,
+      bestCombo: st.bestCombo,
+      ghostScore,
+      ghostName: rival.ghostName,
+      win: !ko && s.score > ghostScore,
+      ko,
+      koT: ko ? (s.endT ?? s.t) : null,
+      koCol: ko ? tallestCol(s) : null,
+      ...leadStats(timeline, rival.ghost),
+      timeline,
+    });
+  };
+  duel.onFinish = finish;
+
+  const fail = (reason: FailReason): void => {
+    if (failed || destroyed) return;
+    // A run the engine already finished still counts: report it before giving up.
+    if (!reported && duel.s.over) {
+      try {
+        finish();
+      } catch (err) {
+        console.error('Could not report the finished run:', err);
+      }
+    }
+    failed = true;
+    cancelAnimationFrame(raf);
+    host.onFail(reason, live() ? rival : null);
+  };
+
+  // ------------------------------------------------------------------ layout
+
+  let w = 1;
+  let h = 1;
+  siege.setCamera(world.camera);
+  const arcProbe = new THREE.Vector3();
+  let ins = hud.insets();
+  const layout = (): void => {
+    const cw = root.clientWidth;
+    const ch = root.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+    w = cw;
+    h = ch;
+    ins = hud.insets();
+    world.resize(w, h, ins);
+    const minY = world.rig.layout === 'docked' ? 6 : ins.top + 4;
+    siege.fitArcs((p) => {
+      arcProbe.copy(p).project(world.camera);
+      const x = ((arcProbe.x + 1) / 2) * w;
+      const y = ((1 - arcProbe.y) / 2) * h;
+      return y >= minY && x >= 4 && x <= w - 4 && (world.rig.layout !== 'docked' || x >= ins.dock + 8);
+    });
+    // Column centres on the planter face (CSS px from the view's left), for QA tools.
+    root.dataset.cols = Array.from({ length: COLS }, (_, c) => {
+      arcProbe.set(cellX(c), ROWS / 2, FACE_Z).project(world.camera);
+      return Math.round(((arcProbe.x + 1) / 2) * w);
+    }).join(',');
+  };
+  layout();
+
+  const faceY = (y: number): number => {
+    arcProbe.set(0, y, FACE_Z).project(world.camera);
+    return ((1 - arcProbe.y) / 2) * h;
+  };
+
+  /** The message slot sits over the planter (upstream main.ts placeCallouts). */
+  const placeCallouts = (): void => {
+    arcProbe.set(0, 0, FACE_Z).project(world.camera);
+    const cx = ((arcProbe.x + 1) / 2) * w;
+    arcProbe.set(COLS / 2, 0, FACE_Z).project(world.camera);
+    const half = Math.abs(((arcProbe.x + 1) / 2) * w - cx);
+    const ko = faceY(ROWS);
+    const stack = faceY(Math.max(1, duel.maxStack));
+    const need = hud.calloutHeight();
+    const room = stack - ko - 14;
+    const docked = world.rig.layout === 'docked';
+    const top = room >= need ? ko + 8 + (room - need) * 0.3 : Math.max(docked ? 8 : ins.top + 4, ko - need - 6);
+    hud.placeCallouts(cx, top, Math.min(w - 16, half * 2 + 60), false);
+  };
+
+  // ------------------------------------------------------------------ input (canvas / view only)
+
+  const ac = new AbortController();
+  const on = { signal: ac.signal };
+  hud.onMute = () => {
+    unlockAudio();
+    setMuted(!isMuted());
+    hud.setMuted(isMuted());
+  };
+
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -FACE_Z);
+  const hit = new THREE.Vector3();
+  /** The column under a screen point: a ray onto the planter face, clamped to the planter. */
+  const runColumnAt = (clientX: number, clientY: number): number | null => {
+    const r = canvas.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return null;
+    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, world.camera);
+    if (!ray.ray.intersectPlane(plane, hit)) return null;
+    return Math.max(0, Math.min(COLS - 1, Math.floor(hit.x + COLS / 2)));
+  };
+
+  let steerId: number | null = null;
+  const steerTo = (e: PointerEvent): void => {
+    const col = runColumnAt(e.clientX, e.clientY);
+    if (col !== null) duel.tap(col);
+  };
+  canvas.addEventListener(
+    'pointermove',
+    (e) => {
+      if (e.pointerId === steerId) steerTo(e);
+    },
+    on,
+  );
+  const endSteer = (e: PointerEvent): void => {
+    if (e.pointerId === steerId) steerId = null;
+  };
+  canvas.addEventListener('pointerup', endSteer, on);
+  canvas.addEventListener('pointercancel', endSteer, on);
+  canvas.addEventListener(
+    'pointerdown',
+    (e) => {
+      unlockAudio();
+      steerId = e.pointerId;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic or already-released pointers cannot be captured; steering still works.
+      }
+      steerTo(e);
+    },
+    on,
+  );
+
+  const RUN_KEYS: Record<string, -1 | 1> = { ArrowLeft: -1, a: -1, A: -1, ArrowRight: 1, d: 1, D: 1 };
+  let heldDir: -1 | 0 | 1 = 0;
+  const release = (): void => {
+    heldDir = 0;
+    duel.steer({ kind: 'hold', dir: 0 });
+  };
+  root.addEventListener(
+    'keyup',
+    (e) => {
+      const dir = RUN_KEYS[e.key];
+      if (dir !== undefined && dir === heldDir) release();
+    },
+    on,
+  );
+  root.addEventListener(
+    'keydown',
+    (e) => {
+      const dir = RUN_KEYS[e.key];
+      if (dir !== undefined) {
+        e.preventDefault();
+        if (e.repeat) return;
+        unlockAudio();
+        heldDir = dir;
+        duel.steer({ kind: 'hold', dir });
+        return;
+      }
+      if (e.repeat) return;
+      const n = Number(e.key);
+      if (Number.isInteger(n) && n >= 1 && n <= COLS) duel.tap(n - 1);
+    },
+    on,
+  );
+  canvas.addEventListener('blur', release, on);
+  window.addEventListener(
+    'blur',
+    () => {
+      release();
+      host.onBlur();
+    },
+    on,
+  );
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      if (document.hidden) {
+        release();
+        host.onBlur();
+        suspendAudio(true);
+      } else if (!duel.paused) suspendAudio(false);
+      if (!document.hidden && contextLost && lostTimer === 0) lostTimer = window.setTimeout(() => fail('context-lost'), RESTORE_MS);
+    },
+    on,
+  );
+
+  const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(() => layout()) : null;
+  ro?.observe(root);
+
+  // ------------------------------------------------------------------ context loss
+
+  let contextLost = false;
+  let pausedByLoss = false;
+  let lostTimer = 0;
+  canvas.addEventListener(
+    'webglcontextlost',
+    (e) => {
+      e.preventDefault();
+      if (destroyed || failed) return;
+      contextLost = true;
+      if (live() && !duel.paused) {
+        duel.setPaused(true);
+        pausedByLoss = true;
+      }
+      window.clearTimeout(lostTimer);
+      lostTimer = document.hidden ? 0 : window.setTimeout(() => fail('context-lost'), RESTORE_MS);
+    },
+    on,
+  );
+  canvas.addEventListener(
+    'webglcontextrestored',
+    () => {
+      if (destroyed || failed) return;
+      contextLost = false;
+      window.clearTimeout(lostTimer);
+      lostTimer = 0;
+      markDirty(world.scene);
+      if (pausedByLoss) duel.setPaused(false);
+      pausedByLoss = false;
+    },
+    on,
+  );
+
+  // ------------------------------------------------------------------ loop
+
+  let last = performance.now();
+  const frame = (): void => {
+    if (destroyed || failed) return;
+    try {
+      const t = performance.now();
+      const dt = Math.min(0.1, (t - last) / 1000);
+      last = t;
+      if (contextLost) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      const step = duel.paused ? 0 : dt;
+      duel.update(step);
+      if (live() && maxHeight(duel.s.board) >= duel.s.rules.rows - 2) dangerHit = true;
+      world.update(step);
+      fx.update(step, world.pointScale);
+      placeCallouts();
+      rabbit.headTop(arcProbe).project(world.camera);
+      hud.placeBubble(((arcProbe.x + 1) / 2) * w, ((1 - arcProbe.y) / 2) * h);
+      if (duel.run) {
+        const col = String(rabbitCol(duel.run));
+        if (root.dataset.col !== col) root.dataset.col = col;
+      }
+      world.render();
+      if (!readySent) {
+        readySent = true;
+        host.onReady();
+      }
+      raf = requestAnimationFrame(frame);
+    } catch (err) {
+      console.error('Garden frame failed:', err);
+      fail('error');
+    }
+  };
+  raf = requestAnimationFrame(frame);
+
+  // ------------------------------------------------------------------ the view
+
+  return {
+    kind: '3d',
+    startRun: (opp?: RunOpponent) => {
+      if (destroyed || failed || live()) return;
+      rival = opp ?? { ghost: today.ghost, ghostName: today.ghostName };
+      duel.setOpponent(rival.ghost, rivalLabel(rival.ghostName));
+      showDay();
+      dangerHit = false;
+      reported = false;
+      unlockAudio();
+      suspendAudio(false);
+      duel.start();
+      layout();
+      canvas.focus({ preventScroll: true });
+    },
+    pauseRun: () => {
+      if (!live() || duel.s.over) return false;
+      duel.setPaused(true);
+      release();
+      return true;
+    },
+    resumeRun: () => {
+      if (contextLost) return;
+      duel.setPaused(false);
+      last = performance.now();
+    },
+    relayout: () => layout(),
+    restart: (next: HostToday) => {
+      if (destroyed || failed) return;
+      today = next;
+      rival = { ghost: today.ghost, ghostName: today.ghostName };
+      reported = true;
+      duel.setToday(gardenDay(today, rival.ghost, rival.ghostName));
+      showDay();
+      readySent = false;
+    },
+    destroy: () => {
+      if (destroyed) return;
+      destroyed = true;
+      // Never report from here: a torn-down run does not count.
+      reported = true;
+      duel.onFinish = null;
+      cancelAnimationFrame(raf);
+      window.clearTimeout(lostTimer);
+      ac.abort();
+      ro?.disconnect();
+      hud.clearCallouts();
+      try {
+        disposeScene(world.scene);
+        world.renderer.dispose();
+        world.renderer.forceContextLoss();
+      } catch (err) {
+        console.warn('Garden teardown:', err);
+      }
+      root.remove();
+    },
+  };
+};

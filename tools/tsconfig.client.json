@@ -19,6 +19,9 @@
   "references": [
     {
       "path": "./tsconfig.shared.json"
+    },
+    {
+      "path": "./tsconfig.rabbit.json"
     }
   ]
 }

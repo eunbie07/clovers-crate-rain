@@ -1,0 +1,521 @@
+// Rabbit Run: Clover, the rabbit inside the planter on top of the stack, plus the target rings for
+// homing boulders and the shadow of the crate committed to his column.
+// Low-poly flat-shaded parts with baked vertex colours, merged per moving bone (body, head, eyes,
+// each ear), garden dungarees, and pooled stars and rings. Display only: the run logic lives in
+// src/rabbit/run.ts and is fed in through `update`.
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { ROWS } from './bed';
+import { inkMaterial, outlineGeometry, toon } from './toon';
+
+export const RABBIT_NAME = 'Clover';
+/** Clover stands on the crates, in their middle plane. */
+export const RABBIT_Z = 0;
+/** Model scale: big enough to read at a glance next to the crest blocks. */
+const SCALE = 1.7;
+/** Where the next crate waits: at the top of the planter, just over the knock-out ribbon. */
+export const HOVER_Y = ROWS + 1.3;
+/** Height of the rabbit model (ears up), for clearance. */
+export const RABBIT_H = 1.35;
+
+const FUR = 0xf2e2cc;
+const FUR_DARK = 0xd9bc98;
+const CREAM = 0xfffaf0;
+const PINK = 0xe89aa4;
+const INK = 0x1d1410;
+
+/** One coloured, non-indexed part for merging (position, normal, color). */
+const part = (geo: THREE.BufferGeometry, color: number, pos: [number, number, number], scale: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0]): THREE.BufferGeometry => {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  g.deleteAttribute('uv');
+  g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...pos), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale)));
+  g.computeVertexNormals();
+  const n = (g.attributes.position as THREE.BufferAttribute).count;
+  const c = new THREE.Color(color);
+  const arr = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    arr[i * 3] = c.r;
+    arr[i * 3 + 1] = c.g;
+    arr[i * 3 + 2] = c.b;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  return g;
+};
+
+const merged = (parts: THREE.BufferGeometry[]): THREE.BufferGeometry => {
+  const g = mergeGeometries(parts, false);
+  if (!g) throw new Error('rabbit merge failed');
+  return g;
+};
+
+const ball = (detail = 1): THREE.BufferGeometry => new THREE.IcosahedronGeometry(1, detail);
+
+/** Dungarees: sky-blue cotton, a front pocket with a stitched carrot, yellow buttons. */
+const tabardTexture = (): THREE.CanvasTexture => {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#6fb6ff';
+  g.fillRect(0, 0, 256, 128);
+  g.strokeStyle = 'rgba(255,255,255,0.7)';
+  g.setLineDash([6, 5]);
+  g.lineWidth = 3;
+  g.strokeRect(96, 36, 64, 52);
+  g.setLineDash([]);
+  g.fillStyle = '#ff8a2a';
+  g.beginPath();
+  g.moveTo(118, 50);
+  g.lineTo(140, 56);
+  g.lineTo(122, 80);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#3e9e3a';
+  g.fillRect(114, 44, 6, 8);
+  g.fillStyle = '#ffd23a';
+  for (const x of [84, 172]) {
+    g.beginPath();
+    g.arc(x, 20, 9, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+};
+
+/** Acorn landing mark: a soft brown shadow with a dashed gold rim (no crosshair, nothing on his body). */
+const ringTexture = (): THREE.CanvasTexture => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grd = g.createRadialGradient(64, 64, 4, 64, 64, 54);
+  grd.addColorStop(0, 'rgba(255,255,255,0.55)');
+  grd.addColorStop(0.75, 'rgba(255,255,255,0.3)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.beginPath();
+  g.arc(64, 64, 56, 0, Math.PI * 2);
+  g.fill();
+  g.strokeStyle = '#ffffff';
+  g.lineWidth = 7;
+  g.setLineDash([14, 9]);
+  g.beginPath();
+  g.arc(64, 64, 56, 0, Math.PI * 2);
+  g.stroke();
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+};
+
+/** Acorn mark colours: following him, and locked. */
+const MARK_TRACK = 0xe0a040;
+const MARK_LOCK = 0xff8a10;
+
+const blobTexture = (): THREE.CanvasTexture => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grd = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  grd.addColorStop(0, 'rgba(0,0,0,0.75)');
+  grd.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+};
+
+const starGeometry = (): THREE.BufferGeometry => {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 0.075 : 0.032;
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    if (i === 0) s.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else s.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: false });
+  g.translate(0, 0, -0.0125);
+  return g;
+};
+
+/** What the run looks like this frame, for the rabbit's body language. */
+export type RabbitView = {
+  /** Position in columns (fractional while running). */
+  x: number;
+  /** Stack surface (world y) under the column behind him and the one ahead (equal when standing). */
+  ya: number;
+  yb: number;
+  dir: -1 | 0 | 1;
+  stunned: boolean;
+  /** 0..1: something is locked or falling onto his column. */
+  threat: number;
+  /** 0..1: how much he looks up at what hangs over him. */
+  look: number;
+  /** World x of what he looks at. */
+  lookX: number;
+};
+
+export type RingView = { col: number; y: number; locked: boolean; n: number; urgency: number };
+
+export class Rabbit {
+  readonly group = new THREE.Group();
+  private root = new THREE.Group();
+  private bodyPivot = new THREE.Group();
+  private headPivot = new THREE.Group();
+  private eyes: THREE.Mesh;
+  private ears: { pivot: THREE.Group; a: number; v: number; side: number }[] = [];
+  private stars: THREE.InstancedMesh;
+  private rings: THREE.Mesh[] = [];
+  private ringMats: THREE.MeshBasicMaterial[] = [];
+  private shadow: THREE.Mesh;
+  private crestShadow: THREE.Mesh;
+  private m = new THREE.Matrix4();
+  private q = new THREE.Quaternion();
+  private e = new THREE.Euler();
+  private v = new THREE.Vector3();
+  private s = new THREE.Vector3();
+  private yaw = 0;
+  private lastHop = 0;
+  private prevY = 0;
+  private baseY = 0;
+  private fallV = 0;
+  private prevVy = 0;
+  private squashT = -10;
+  private bonkT = -10;
+  private danceT = -10;
+  private closeT = -10;
+  private blinkT = 0;
+  private result: 'none' | 'win' | 'lose' = 'none';
+  private reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+  /** World point over his head (for the speech bubble). */
+  headTop(out: THREE.Vector3): THREE.Vector3 {
+    return out.set(this.root.position.x, this.root.position.y + 1.75, RABBIT_Z);
+  }
+
+  /** Visual x (world) of the rabbit, read by the camera-side callouts and the crest pose. */
+  worldX = 0;
+  /** Visual y (world) of his feet. */
+  worldY = 0;
+
+  constructor() {
+    const mat = toon(0xffffff, { vertexColors: true });
+    const mesh = (g: THREE.BufferGeometry, m: THREE.Material = mat): THREE.Mesh => {
+      const o = new THREE.Mesh(g, m);
+      o.castShadow = true;
+      o.add(new THREE.Mesh(outlineGeometry(g, 0.012), inkMaterial()));
+      return o;
+    };
+
+    // Body: round sitting body, cream belly, big back feet, front paws, tail puff.
+    const body = merged([
+      part(ball(1), FUR, [0, 0.27, 0], [0.25, 0.28, 0.24]),
+      part(ball(1), CREAM, [0, 0.22, 0.1], [0.16, 0.19, 0.13]),
+      part(ball(1), FUR_DARK, [-0.15, 0.055, 0.04], [0.085, 0.055, 0.16]),
+      part(ball(1), FUR_DARK, [0.15, 0.055, 0.04], [0.085, 0.055, 0.16]),
+      part(ball(0), CREAM, [-0.085, 0.07, 0.19], [0.055, 0.05, 0.07]),
+      part(ball(0), CREAM, [0.085, 0.07, 0.19], [0.055, 0.05, 0.07]),
+      part(ball(1), CREAM, [0, 0.17, -0.24], [0.09, 0.09, 0.08]),
+    ]);
+    this.bodyPivot.add(mesh(body));
+
+    // Dungarees: a short flared bib in sky blue.
+    const tabGeo = new THREE.CylinderGeometry(0.215, 0.268, 0.25, 12, 1, true, -0.62, 1.24);
+    const tabard = new THREE.Mesh(
+      tabGeo,
+      toon(0xffffff, { map: tabardTexture(), side: THREE.DoubleSide }),
+    );
+    tabard.position.set(0, 0.29, 0.01);
+    tabard.castShadow = true;
+    this.bodyPivot.add(tabard);
+
+    // Head: round head, cheeks, nose; eyes separate so they can blink.
+    this.headPivot.position.set(0, 0.5, 0.03);
+    const head = merged([
+      part(ball(1), FUR, [0, 0.13, 0.02], [0.2, 0.18, 0.18]),
+      part(ball(1), CREAM, [-0.065, 0.06, 0.14], [0.075, 0.062, 0.06]),
+      part(ball(1), CREAM, [0.065, 0.06, 0.14], [0.075, 0.062, 0.06]),
+      part(ball(0), PINK, [0, 0.105, 0.195], [0.032, 0.024, 0.022]),
+      part(ball(0), CREAM, [0, 0.02, 0.17], [0.025, 0.03, 0.015]),
+    ]);
+    this.headPivot.add(mesh(head));
+    this.eyes = mesh(
+      merged([
+        part(ball(1), INK, [-0.085, 0.16, 0.15], [0.04, 0.046, 0.03]),
+        part(ball(1), INK, [0.085, 0.16, 0.15], [0.04, 0.046, 0.03]),
+        part(ball(0), 0xffffff, [-0.073, 0.178, 0.178], [0.013, 0.013, 0.008]),
+        part(ball(0), 0xffffff, [0.097, 0.178, 0.178], [0.013, 0.013, 0.008]),
+      ]),
+    );
+    this.eyes.castShadow = false;
+    this.eyes.position.set(0, 0.16, 0);
+    this.eyes.geometry.translate(0, -0.16, 0);
+    this.headPivot.add(this.eyes);
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.075, 0.27, -0.01);
+      const ear = merged([
+        part(ball(1), FUR, [0, 0.21, 0], [0.065, 0.23, 0.035]),
+        part(ball(1), PINK, [0, 0.21, 0.018], [0.038, 0.17, 0.02]),
+      ]);
+      pivot.add(mesh(ear));
+      this.headPivot.add(pivot);
+      this.ears.push({ pivot, a: 0, v: 0, side });
+    }
+    this.bodyPivot.add(this.headPivot);
+    this.root.add(this.bodyPivot);
+
+    // Dizzy stars (one instanced mesh).
+    this.stars = new THREE.InstancedMesh(starGeometry(), new THREE.MeshBasicMaterial({ color: 0xffd84a }), 5);
+    this.stars.frustumCulled = false;
+    this.stars.visible = false;
+    this.root.add(this.stars);
+
+    // Soft contact shadow on the crate he stands on.
+    const blob = blobTexture();
+    this.shadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.62, 0.44),
+      new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, opacity: 0.55 }),
+    );
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.renderOrder = 2;
+    this.group.add(this.root, this.shadow);
+    // Shadow of the committed crate: grows on the stack top (and on him) as it comes down.
+    this.crestShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.0, 0.75),
+      // Drawn over him (no depth test) so it reads on his head as well as on the crates.
+      new THREE.MeshBasicMaterial({ map: blob, transparent: true, depthWrite: false, depthTest: false, opacity: 0.3, color: 0x1a0500 }),
+    );
+    this.crestShadow.rotation.x = -Math.PI / 2 + 0.35;
+    this.crestShadow.renderOrder = 5;
+    this.group.add(this.crestShadow);
+
+    // Target rings for homing boulders: tilted toward the viewer so they read from every camera.
+    const rt = ringTexture();
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.MeshBasicMaterial({ map: rt, transparent: true, depthWrite: false, color: MARK_TRACK });
+      const ring = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), m);
+      ring.renderOrder = 4;
+      ring.visible = false;
+      this.rings.push(ring);
+      this.ringMats.push(m);
+      this.group.add(ring);
+    }
+    this.group.visible = false;
+  }
+
+  reset(x: number, y = 0): void {
+    this.worldX = x - 2.5;
+    this.worldY = this.baseY = y;
+    this.fallV = 0;
+    this.yaw = 0;
+    this.squashT = this.bonkT = this.danceT = this.closeT = -10;
+    this.result = 'none';
+    for (const ear of this.ears) ear.a = ear.v = 0;
+    this.stars.visible = false;
+    for (const r of this.rings) r.visible = false;
+  }
+
+  bonk(now: number): void {
+    this.bonkT = now;
+  }
+
+  cheer(now: number): void {
+    if (now - this.danceT > 0.5) this.danceT = now;
+  }
+
+  close(now: number): void {
+    this.closeT = now;
+  }
+
+  setResult(r: 'none' | 'win' | 'lose'): void {
+    this.result = r;
+  }
+
+  /** Shadow of the committed crate on the stack top at (x, y), growing with `k` (0..1); null hides it. */
+  setCrestShadow(x: number | null, y: number, k: number): void {
+    this.crestShadow.visible = x !== null;
+    if (x === null) return;
+    this.crestShadow.position.set(x, y + 0.04, RABBIT_Z + 0.12);
+    this.crestShadow.scale.setScalar(0.5 + 0.9 * k);
+    (this.crestShadow.material as THREE.MeshBasicMaterial).opacity = 0.35 + 0.65 * k;
+  }
+
+  /** The crate shadow on screen (debug and QA): world point and size, or null. */
+  crestShadowShown(): { x: number; y: number; scale: number } | null {
+    const s = this.crestShadow;
+    return s.visible ? { x: s.position.x, y: s.position.y, scale: s.scale.x } : null;
+  }
+
+  setRings(rings: RingView[], now: number): void {
+    for (let i = 0; i < this.rings.length; i++) {
+      const ring = this.rings[i]!;
+      const r = rings[i];
+      ring.visible = !!r;
+      if (!r) continue;
+      const mat = this.ringMats[i]!;
+      mat.color.setHex(r.locked ? MARK_LOCK : MARK_TRACK);
+      // A shadow that grows and darkens as the acorn comes (lying on the stack top).
+      const pulse = r.locked ? 1 + 0.05 * Math.sin(now * (12 + r.urgency * 14)) : 1;
+      const size = (0.85 + 0.15 * (r.n - 1) + 0.35 * r.urgency) * pulse;
+      ring.scale.set(size, size * 0.8, 1);
+      mat.opacity = r.locked ? 0.95 : 0.65;
+      ring.position.set(r.col - 2.5, r.y + 0.06 + 0.5 * size * Math.sin(0.22), RABBIT_Z + 0.1);
+      ring.rotation.set(-Math.PI / 2 + 0.22, 0, r.locked ? 0 : now * 0.8);
+    }
+  }
+
+  /** Target rings on screen (debug and QA). */
+  ringsShown(): { x: number; locked: boolean }[] {
+    return this.rings.flatMap((r, i) => (r.visible ? [{ x: r.position.x, locked: this.ringMats[i]!.color.getHex() === MARK_LOCK }] : []));
+  }
+
+  update(now: number, dt: number, v: RabbitView): void {
+    const g = this.root;
+    const wx = v.x - 2.5;
+    this.worldX = wx;
+    const frac = v.x - Math.floor(v.x);
+    const moving = frac > 1e-3;
+    const panic = Math.min(1, v.threat);
+    const motion = this.reduce ? 0.5 : 1;
+
+    // Hop: one arc per column crossed, over the taller of the two columns (a higher hop for a
+    // taller step); squash when a hop lands. Standing, he rides the stack: straight up with a
+    // rising row, and down with gravity when crates under him burst.
+    let base: number;
+    let hop = 0;
+    if (moving) {
+      const right = v.dir >= 0;
+      const y0 = right ? v.ya : v.yb;
+      const y1 = right ? v.yb : v.ya;
+      const u = right ? frac : 1 - frac;
+      const dh = Math.abs(y1 - y0);
+      const peak = Math.max(y0, y1) + (0.22 + 0.12 * panic + 0.05 * dh) * motion;
+      const apex = y1 > y0 + 0.1 ? 0.62 : y1 < y0 - 0.1 ? 0.38 : 0.5;
+      base = u < apex ? y0 + (peak - y0) * Math.sin((u / apex) * (Math.PI / 2)) : peak + (y1 - peak) * (1 - Math.cos(((u - apex) / (1 - apex)) * (Math.PI / 2)));
+      hop = Math.max(0, base - Math.max(y0, y1)) + 0.15 * Math.sin(Math.PI * u);
+      this.baseY = base;
+      this.fallV = 0;
+    } else {
+      const target = v.ya;
+      if (target >= this.baseY) {
+        this.baseY = target;
+        this.fallV = 0;
+      } else {
+        this.fallV += 30 * dt;
+        this.baseY = Math.max(target, this.baseY - this.fallV * dt);
+      }
+      base = this.baseY;
+    }
+    this.worldY = base;
+    const hopIdx = Math.floor(v.x + 0.5);
+    if (!moving && this.lastHop !== hopIdx) this.squashT = now;
+    if (!moving) this.lastHop = hopIdx;
+
+    // Dance on chains, bonk squash, near-miss flinch, end-of-run mood.
+    let spin = 0;
+    const du = (now - this.danceT) / 0.65;
+    if (du >= 0 && du < 1 && !v.stunned) {
+      hop += Math.sin(Math.PI * du) * 0.32 * motion;
+      spin = du * Math.PI * 2;
+    }
+    if (this.result === 'win') {
+      const k = (now * 1.6) % 1;
+      hop += Math.abs(Math.sin(Math.PI * k * 2)) * 0.22 * motion;
+      spin = Math.sin(now * 3) * 0.9;
+    }
+
+    let sy = 1 + Math.sin(now * 3.1) * 0.015;
+    let sxz = 1;
+    if (moving) {
+      const st = Math.min(0.35, hop);
+      sy *= 1 + st * 0.55;
+      sxz = 1 - st * 0.25;
+    }
+    const su = (now - this.squashT) / 0.14;
+    if (su >= 0 && su < 1) {
+      const k = Math.sin(Math.PI * su) * 0.22;
+      sy *= 1 - k;
+      sxz *= 1 + k * 0.6;
+    }
+    const bu = (now - this.bonkT) / 0.5;
+    if (bu >= 0 && bu < 1) {
+      // Flattened, then boings back with a wobble.
+      const k = bu < 0.25 ? 1 - bu / 0.25 : Math.exp(-(bu - 0.25) * 7) * Math.cos((bu - 0.25) * 22);
+      sy *= 1 - 0.55 * Math.max(-0.4, k);
+      sxz *= 1 + 0.35 * Math.max(-0.4, k);
+    }
+    if (this.result === 'lose') sy *= 0.92;
+
+    // Facing: profile toward where he runs, otherwise toward the viewer; a tremble when targeted.
+    const targetYaw = v.stunned ? 0.15 : moving || v.dir !== 0 ? (v.dir || (frac < 0.5 ? 1 : -1)) * 1.15 : 0.15;
+    this.yaw += (targetYaw - this.yaw) * Math.min(1, dt * 16);
+    const tremble = panic > 0 && !moving && !v.stunned ? Math.sin(now * 70) * 0.012 * panic * motion : 0;
+    g.position.set(wx + tremble, base + (moving ? 0 : hop), RABBIT_Z);
+    g.rotation.set(0, this.yaw + spin, 0);
+    g.scale.setScalar(SCALE);
+    this.bodyPivot.scale.set(sxz, sy, sxz);
+    this.bodyPivot.rotation.x = moving ? 0.28 : 0;
+    const cu = (now - this.closeT) / 0.5;
+    if (cu >= 0 && cu < 1) this.bodyPivot.rotation.z = Math.sin(cu * Math.PI) * 0.25 * (frac < 0.5 ? 1 : -1);
+    else this.bodyPivot.rotation.z = 0;
+
+    // Head: look up at what hangs over him; dizzy circles while stunned; sad droop on a loss.
+    const hp = this.headPivot;
+    if (v.stunned) {
+      hp.rotation.set(Math.sin(now * 7) * 0.18, Math.sin(now * 5) * 0.2, Math.cos(now * 7) * 0.22);
+    } else {
+      const lookYaw = Math.max(-0.6, Math.min(0.6, (v.lookX - wx) * 0.4)) - this.yaw * 0.5;
+      const pitch = this.result === 'lose' ? 0.3 : -0.55 * v.look;
+      hp.rotation.x += (pitch - hp.rotation.x) * Math.min(1, dt * 10);
+      hp.rotation.y += ((v.look > 0.1 ? lookYaw : 0) - hp.rotation.y) * Math.min(1, dt * 8);
+      hp.rotation.z += (0 - hp.rotation.z) * Math.min(1, dt * 8);
+    }
+
+    // Blink every few seconds (eyes wide when panicking).
+    if (now > this.blinkT + 3.2) this.blinkT = now + Math.random() * 1.5;
+    const blink = now > this.blinkT && now < this.blinkT + 0.11 ? 0.12 : 1;
+    const wide = 1 + panic * 0.25;
+    this.eyes.scale.set(wide, (v.stunned ? 0.35 : blink) * wide, 1);
+
+    // Ears: damped springs driven by the body's vertical acceleration (they flop on hops),
+    // pinned back in a panic, drooping when dizzy, wiggling on a dance.
+    const y = g.position.y;
+    const vy = dt > 0 ? (y - this.prevY) / dt : 0;
+    const ay = dt > 0 ? (vy - this.prevVy) / dt : 0;
+    this.prevY = y;
+    this.prevVy = vy;
+    for (const ear of this.ears) {
+      const base = v.stunned ? 1.25 : this.result === 'lose' ? 1.0 : -0.12 + panic * 0.75 + (moving ? 0.45 : 0);
+      const wig = du >= 0 && du < 1 ? Math.sin(now * 30 + ear.side) * 0.3 : 0;
+      const acc = (base + wig - ear.a) * 160 - ear.v * 13 + Math.max(-60, Math.min(60, ay)) * 0.35 * motion;
+      ear.v += acc * Math.min(dt, 0.05);
+      ear.a += ear.v * Math.min(dt, 0.05);
+      ear.a = Math.max(-0.6, Math.min(1.6, ear.a));
+      // Folded ears tip back and splay out to the sides (never forward into the head), so they
+      // keep their long silhouette; they keep their length when the body squashes.
+      const fold = Math.min(0.85, Math.max(-0.45, ear.a * 0.6));
+      ear.pivot.rotation.set(-fold, 0, ear.side * (0.16 + Math.max(0, ear.a) * 0.45 + (v.stunned ? 0.35 : 0)));
+      ear.pivot.scale.set(1 / Math.max(0.6, sxz), 1 / Math.max(0.45, sy), 1);
+    }
+
+    // Stars orbit his head while stunned.
+    this.stars.visible = v.stunned;
+    if (v.stunned) {
+      for (let i = 0; i < 5; i++) {
+        const a = now * 5 + (i / 5) * Math.PI * 2;
+        this.v.set(Math.cos(a) * 0.3, 1.0 + Math.sin(a * 2) * 0.03, Math.sin(a) * 0.3);
+        this.e.set(0, -this.yaw - spin, a * 2);
+        this.q.setFromEuler(this.e);
+        this.s.setScalar(1 + 0.2 * Math.sin(now * 9 + i));
+        this.m.compose(this.v, this.q, this.s);
+        this.stars.setMatrixAt(i, this.m);
+      }
+      this.stars.instanceMatrix.needsUpdate = true;
+    }
+
+    const under = frac < 0.5 ? v.ya : v.yb;
+    this.shadow.position.set(wx, (moving ? under : base) + 0.015, RABBIT_Z + 0.02);
+    this.shadow.scale.setScalar(SCALE * (1 - Math.min(0.4, Math.max(0, (moving ? base - under : hop)) * 0.5)));
+  }
+}

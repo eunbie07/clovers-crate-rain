@@ -19,8 +19,6 @@ import {
 import { unlockAudio } from './audio';
 import type { RunOpponent, RunResult } from './run.ts';
 import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview.ts';
-import { createView2D } from './view2d.ts';
-import { VIEW_FALLBACK_KEY, chooseView, debugFlag, readSession, writeSession } from './viewmode.ts';
 import {
   CREATOR,
   HOUSE_LABEL,
@@ -33,7 +31,7 @@ import { dayNumber, formatCountdown, msUntilNextUtcDay, siegeNumberLine, startTa
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
-const NO_PLAYS_MSG = 'No sieges left today. Come back tomorrow.';
+const NO_PLAYS_MSG = 'No runs left today. Come back tomorrow.';
 const NEW_DAY_MSG = "A new day started. Here's today's board.";
 const DAY_MS = 86_400_000;
 /** Fresh id for one start attempt (kept across a retry after a lost response). */
@@ -64,10 +62,10 @@ const displayName = (name: string): string =>
 const streakText = (n: number): string => `Day ${n}`;
 
 /**
- * Renders the Throne Log + top-10 leaderboard into a .board container (textContent only: names
+ * Renders the Carrot Log + top-10 leaderboard into a .board container (textContent only: names
  * are user data) and shows its `wrapId` disclosure when there is anything to show. With `empty`,
  * a board with no entries shows that line instead of hiding (the desktop side column). With
- * `hall`, the Hall of Kings follows (always shown, with an empty line when nobody has been crowned).
+ * `hall`, the Hall of Hoppers follows (always shown, with an empty line when nobody has been crowned).
  */
 const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: string, hall = false): void => {
   const box = el(id);
@@ -97,7 +95,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     box.append(h, list);
   };
   section(
-    'Throne Log',
+    'Carrot Log',
     'ul',
     data.log
       .slice(0, 5)
@@ -113,7 +111,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
   );
   if (empty && box.childElementCount === 0) {
     const h = document.createElement('h2');
-    h.textContent = 'Throne Log';
+    h.textContent = 'Carrot Log';
     const p = document.createElement('p');
     p.className = 'empty';
     p.textContent = empty;
@@ -124,13 +122,13 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
       `Day ${dayNumber(e.dayIndex)} · ${e.house ? `held by ${HOUSE_LABEL}` : displayName(e.user)} · ${e.score.toLocaleString('en-US')}`,
       e.house ? HOUSE_NAME : e.user,
     ]);
-    section('Hall of Kings', 'ul', lines);
+    section('Hall of Hoppers', 'ul', lines);
     if (lines.length === 0) {
       const h = document.createElement('h2');
-      h.textContent = 'Hall of Kings';
+      h.textContent = 'Hall of Hoppers';
       const p = document.createElement('p');
       p.className = 'empty';
-      p.textContent = 'No kings crowned yet.';
+      p.textContent = 'No Top Hoppers yet.';
       box.append(h, p);
     }
   }
@@ -142,7 +140,7 @@ const showBoard = async (id: string, wrapId: string): Promise<LogResponse | null
   if (!r.ok || r.data.type !== 'log') return null;
   renderBoard(id, wrapId, r.data, undefined, id === 'result-board');
   // Desktop side column (CSS shows it only on wide screens).
-  renderBoard('side-board', 'side', r.data, `Nobody has taken the throne today. ${HOUSE_LABEL} is still on it.`);
+  renderBoard('side-board', 'side', r.data, `Nobody has taken the Golden Carrot today. ${HOUSE_LABEL} still holds it.`);
   return r.data;
 };
 
@@ -173,7 +171,7 @@ const progressLine = (p: Progress): string | null => {
     const pct = Math.max(1, Math.ceil((p.rank / p.players) * 100));
     if (pct <= 50) return `Top ${pct}% today`;
   }
-  if (p.champ && p.score === 0) return `Beat ${p.champ.name}'s ${p.champ.score.toLocaleString('en-US')} to take the throne`;
+  if (p.champ && p.score === 0) return `Beat ${p.champ.name}'s ${p.champ.score.toLocaleString('en-US')} to take the Golden Carrot`;
   if (p.champ && p.score === p.champ.score) return `Tied ${p.champ.name}. One more point takes it.`;
   // Behind the rival you just faced: the margin line already says it.
   const faced = shown !== null && p.champ?.name === shown.r.ghostName && p.champ.score === shown.r.ghostScore;
@@ -243,10 +241,10 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   // A blank or knocked-out run: open the rules right away (the KO cause line stays).
   (el('result-howto') as HTMLDetailsElement).open = r.ko || r.score === 0;
   el('result-title').textContent = r.ko
-    ? 'Knocked out'
+    ? 'Planter overflowed'
     : r.win
-      ? 'You took the throne!'
-      : 'The champion holds';
+      ? 'You took the Golden Carrot!'
+      : 'The Top Hopper held on';
   setText(
     'result-sub',
     r.ko && r.koT !== null
@@ -299,12 +297,12 @@ const showStreak = (streak: number, best: number): void => {
 /** After the last ranked siege of the day: tomorrow's twist, when the board turns, and the throne now. */
 const showTomorrow = (day: number, holder: string, score: number, took: boolean): void => {
   const info = TWIST_INFO[twistForDay(day + 1).id];
-  el('t-done').textContent = `That's your ${MAX_PLAYS_PER_DAY} sieges for today.`;
+  el('t-done').textContent = `That's your ${MAX_PLAYS_PER_DAY} runs for today.`;
   el('t-twist').textContent = `Tomorrow's twist: ${info.name}`;
   el('t-blurb').textContent = info.blurb;
   el('t-throne').textContent = took
-    ? `Throne now held by you (${num(score)}).`
-    : `Throne now held by ${holder} (${num(score)}).`;
+    ? `You hold the Golden Carrot (${num(score)}).`
+    : `${holder} holds the Golden Carrot (${num(score)}).`;
   el('result-tomorrow').classList.remove('hidden');
 };
 
@@ -312,13 +310,13 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   const holder = displayName(s.champion.username);
   target = s.result === 'took_throne' ? null : s.throneScore;
   if (s.result === 'took_throne') {
-    el('result-title').textContent = 'You took the throne!';
+    el('result-title').textContent = 'You took the Golden Carrot!';
     // The throne holder's run is the ghost every later siege today races (run/start).
-    setText('result-sub', "You're the ghost now. Everyone who sieges today races your exact moves.");
+    setText('result-sub', "You're the one to beat now. Everyone who hops today races your exact moves.");
   } else if (s.result === 'defended') {
-    el('result-title').textContent = 'The champion holds';
+    el('result-title').textContent = 'The Top Hopper held on';
     if (s.beatOpponent)
-      setText('result-sub', `You won your duel, but ${holder} took the throne first with ${s.throneScore.toLocaleString('en-US')}.`);
+      setText('result-sub', `You won your duel, but ${holder} took the Golden Carrot first with ${s.throneScore.toLocaleString('en-US')}.`);
   }
   el('r-rank').textContent = s.rank === null ? '' : `#${s.rank}`;
   showCell('r-rank-cell', s.rank !== null);
@@ -340,7 +338,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   }
   const out = s.playsLeft <= 0;
   // After taking it the sub line already says you hold it; naming yourself again only confuses.
-  setText('result-server', out || s.result === 'took_throne' ? null : `${holder} holds the throne`);
+  setText('result-server', out || s.result === 'took_throne' ? null : `${holder} holds the Golden Carrot`);
   if (out) showTomorrow(day, holder, s.throneScore, s.result === 'took_throne');
 };
 
@@ -375,7 +373,7 @@ const showStartInfo = (today: Today): void => {
   setText(
     'start-yesterday',
     today.yesterday
-      ? `Yesterday: ${displayName(today.yesterday.username)} held the throne with ${today.yesterday.score.toLocaleString('en-US')}`
+      ? `Yesterday: ${displayName(today.yesterday.username)} held the Golden Carrot with ${today.yesterday.score.toLocaleString('en-US')}`
       : null
   );
   el('credit').textContent = `by u/${CREATOR} · launched Dec 7, 2026`;
@@ -396,7 +394,7 @@ const loadFonts = async (): Promise<void> => {
   }
 };
 
-/** WebGL at all (the 3D view needs it); the probe context is released right away. */
+/** WebGL at all (the garden needs it); the probe context is released right away. */
 const hasWebGL = (): boolean => {
   try {
     const c = document.createElement('canvas');
@@ -413,10 +411,8 @@ const boot = async (): Promise<void> => {
   /** Today's house ghost score, when the house still held the throne at load. */
   let todayHouse: number | null = null;
 
-  /** The play surface (3D by default, the Phaser scene as fallback); null while the 3D view loads. */
+  /** The play surface (the garden); null while it loads, and after it failed (WebGL card up). */
   let view: PlayView | null = null;
-  /** A run the 3D view could not finish: restarted (same opponent) once the 2D view is ready. */
-  let handover: RunOpponent | null = null;
 
   const startBtn = button('start-btn');
   const againBtn = button('again-btn');
@@ -433,7 +429,7 @@ const boot = async (): Promise<void> => {
   let runId: string | null = null;
   /** Finished run the server has not confirmed yet; kept so a failed submit can be retried. */
   let pending: { id: string; result: RunResult } | null = null;
-  /** Last run the server recorded: the one "Share to the Siege Log" posts. */
+  /** Last run the server recorded: the one "Share to Garden Gossip" posts. */
   let sharedRunId: string | null = null;
   let playsLeft = today.playsLeft;
   let subscribed = today.subscribed;
@@ -446,10 +442,10 @@ const boot = async (): Promise<void> => {
   const updateStart = (): void => {
     startBtn.disabled = !ready || (ranked() && playsLeft <= 0);
     startBtn.textContent = ranked()
-      ? `Siege the Throne (${playsLeft} left)`
+      ? `Start hopping (${playsLeft} left)`
       : today.online
         ? 'Play unranked'
-        : 'Siege the Throne';
+        : 'Start hopping';
   };
 
   const updateAgain = (): void => {
@@ -463,7 +459,7 @@ const boot = async (): Promise<void> => {
       countdown = undefined;
       const beat = target === null ? '' : `, beat ${num(target)}`;
       againBtn.textContent = ranked()
-        ? `Siege again, ${playsLeft} left${beat}`
+        ? `Hop again, ${playsLeft} left${beat}`
         : today.online
           ? `Play unranked again${beat}`
           : `Play again${beat}`;
@@ -475,7 +471,7 @@ const boot = async (): Promise<void> => {
         void switchToToday();
         return;
       }
-      nextSiege.textContent = `Next siege in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
+      nextSiege.textContent = `Next run in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
     };
     tick();
     countdown ??= window.setInterval(tick, 1000);
@@ -505,7 +501,7 @@ const boot = async (): Promise<void> => {
     try {
       navigateTo(today.threadUrl);
     } catch (err) {
-      console.error('Could not open the Siege Log:', err);
+      console.error('Could not open Garden Gossip:', err);
     }
   };
 
@@ -523,13 +519,13 @@ const boot = async (): Promise<void> => {
     shareBtn.textContent = 'Posting…';
     const r = await shareRun(id);
     if (r.ok && r.data.type === 'share') {
-      shareBtn.textContent = 'Shared to the Siege Log';
-      showToast('Posted to the Siege Log');
+      shareBtn.textContent = 'Shared to Garden Gossip';
+      showToast('Posted to Garden Gossip');
       updateSocial();
       return;
     }
     if (r.ok || r.error?.code !== 'conflict') shareBtn.disabled = false;
-    shareBtn.textContent = 'Share to the Siege Log';
+    shareBtn.textContent = 'Share to Garden Gossip';
     setText(
       'result-msg',
       r.ok ? 'Could not share.' : (r.error?.message ?? 'Could not share.')
@@ -583,7 +579,7 @@ const boot = async (): Promise<void> => {
       } else {
         setText(
           msgId,
-          r.error?.message ?? 'Could not reach the throne. Try again.'
+          r.error?.message ?? 'Could not reach the garden. Try again.'
         );
         btn.disabled = false;
       }
@@ -605,10 +601,10 @@ const boot = async (): Promise<void> => {
   const onRunEnd = async (result: RunResult): Promise<void> => {
     showLocalResult(result, todayHouse, dailyGoal(today.day));
     shareBtn.disabled = false;
-    shareBtn.textContent = 'Share to the Siege Log';
+    shareBtn.textContent = 'Share to Garden Gossip';
     updateSocial();
     if (!ranked() || !runId) {
-      if (today.online) setText('result-server', 'Unranked run: it does not count for the throne.');
+      if (today.online) setText('result-server', 'Unranked run: it does not count for the Golden Carrot.');
       updateAgain();
       return;
     }
@@ -624,7 +620,7 @@ const boot = async (): Promise<void> => {
     busy = true;
     retryBtn.classList.add('hidden');
     updateAgain();
-    setText('result-msg', 'Sending your siege to the throne…');
+    setText('result-msg', 'Sending your run to the garden…');
     const r = await submitRun(p.id, p.result.timeline, shown?.r === p.result && shown.goalOk);
     busy = false;
     if (r.ok && r.data.type === 'submit') {
@@ -638,7 +634,7 @@ const boot = async (): Promise<void> => {
     } else if (!r.ok && r.error?.code === 'conflict') {
       // An earlier attempt is still being recorded (a finished one replays its result with 200):
       // keep the run so Retry fetches the real outcome.
-      setText('result-msg', 'Still recording your siege. Tap Retry in a moment.');
+      setText('result-msg', 'Still recording your run. Tap Retry in a moment.');
       retryBtn.classList.remove('hidden');
     } else if (
       !r.ok &&
@@ -715,11 +711,11 @@ const boot = async (): Promise<void> => {
     // r3 rules: deeper chain steps smash more boulders, and the last seconds score extra.
     for (const li of document.querySelectorAll('.smash-rule'))
       li.textContent = today.rules.smashPerStep
-        ? 'Pops smash their boulders. Chain steps smash more: 1, then 2, then 3.'
-        : 'Pops smash the boulders they throw at you.';
+        ? 'Their chains come at you as acorns. Pops crack them: 1, then 2, then 3 as your chain grows.'
+        : 'Their chains come at you as acorns. Pops crack them.';
     const ls = today.rules.lastStandMs ?? 0;
     for (const li of document.querySelectorAll('.last-stand-rule')) {
-      li.textContent = `Last ${ls / 1000} seconds: every pop scores x${((today.rules.lastStandMultHundredths ?? 100) / 100).toFixed(1)}.`;
+      li.textContent = `Sundown, the last ${ls / 1000} seconds: every pop scores x${((today.rules.lastStandMultHundredths ?? 100) / 100).toFixed(1)}.`;
       li.classList.toggle('hidden', ls <= 0);
     }
     showStartInfo(today);
@@ -741,7 +737,7 @@ const boot = async (): Promise<void> => {
         // Who the champion took the throne from (newest log entry, when it is theirs).
         const last = log?.log[0];
         if (today.ghostName === champ && last && displayName(last.user) === champ)
-          setText('start-from', `${champ} took the throne from ${displayName(last.prev)}.`);
+          setText('start-from', `${champ} took the Golden Carrot from ${displayName(last.prev)}.`);
       });
     }
     updateStart();
@@ -788,93 +784,114 @@ const boot = async (): Promise<void> => {
     view?.restart(today);
   };
 
-  /**
-   * A run handed over from a failed 3D view: it restarts from 0 s in 2D (same opponent, a fresh engine,
-   * so the timeline stays clean) behind the pause card, and the clock starts on "Tap to resume".
-   */
-  const startHandover = (opp: RunOpponent): void => {
-    if (!view) return;
-    view.startRun(opp);
-    if (!view.pauseRun()) return;
-    window.clearInterval(countTimer);
-    countTimer = undefined;
-    pauseState = 'paused';
-    el('pause-title').textContent = 'Switched to 2D';
-    setText('pause-sub', 'The 3D view stopped working, so this siege restarts from the beginning in 2D.');
-    pauseEl.classList.remove('counting', 'hidden');
-    if (!document.hidden) resumeBtn.focus();
-  };
-
-  const debug = debugFlag(window.location.search);
-  /** Debug only: `?debug=1&fail3d=webgl|import|context` forces a 3D failure path. */
-  const forcedFail = debug ? new URLSearchParams(window.location.search).get('fail3d') : null;
-  /** How long the 3D chunk may take to load before the 2D view takes over (debug: `?debug=1&import3dms=`). */
-  const importMs = (debug && Number(new URLSearchParams(window.location.search).get('import3dms'))) || 10_000;
+  /** How long the garden chunk may take to load before the WebGL card shows. */
+  const importMs = 10_000;
 
   const host: PlayHost = {
     onReady: () => {
       ready = true;
       updateStart();
-      const opp = handover;
-      handover = null;
-      if (opp) startHandover(opp);
     },
     onRunEnd: (result) => void onRunEnd(result),
     onBlur: () => pause(),
-    onFail: (reason, run) => fallBack(reason, run),
+    onFail: (reason, run) => failView(reason, run),
   };
 
   const container = el('game-container');
-  const use2D = (): void => {
-    view = createView2D(container, today, host);
-    el('app').dataset.view = '2d';
-  };
 
-  /** Drops the 3D view for this session and continues in 2D (restarting a live run there). */
-  const fallBack = (reason: FailReason, run: RunOpponent | null): void => {
-    console.warn(`3D view unavailable (${reason}); using the 2D view.`);
-    writeSession(VIEW_FALLBACK_KEY, reason);
+  /**
+   * The garden cannot run here (no WebGL, chunk failed or stalled, frame error, context lost). No
+   * other game takes over: a card says so and offers a retry. A ranked run in progress is
+   * discarded (its timeline is never submitted), but the server already counted its start.
+   */
+  let webglCard: HTMLElement | null = null;
+  const failView = (reason: FailReason, run: RunOpponent | null): void => {
+    console.warn(`Garden view unavailable (${reason}).`);
     const old = view;
     view = null;
     try {
       old?.destroy();
     } catch (err) {
-      console.warn('3D view teardown:', err);
+      console.warn('Garden view teardown:', err);
     }
     container.replaceChildren();
     ready = false;
+    const lostRanked = run !== null && runId !== null;
+    if (run !== null) {
+      // The run is gone: back to the start card (pause card down, nothing to submit).
+      runId = null;
+      window.clearInterval(countTimer);
+      countTimer = undefined;
+      pauseState = 'none';
+      pauseEl.classList.add('hidden');
+      pauseEl.classList.remove('counting');
+      el('result').classList.add('hidden');
+      el('start').classList.remove('hidden');
+    }
     updateStart();
-    handover = run;
-    use2D();
+    webglCard?.remove();
+    const card = document.createElement('section');
+    card.className = 'overlay webgl-card';
+    card.setAttribute('role', 'alert');
+    const inner = document.createElement('div');
+    inner.className = 'card';
+    const h = document.createElement('h1');
+    h.textContent = 'This game needs WebGL.';
+    const p = document.createElement('p');
+    p.className = 'sub';
+    p.textContent = 'Try the Reddit app or another browser.';
+    inner.append(h, p);
+    if (lostRanked) {
+      const lost = document.createElement('p');
+      lost.className = 'sub';
+      lost.textContent = "Your run did not count, but it used one of today's three.";
+      inner.append(lost);
+    }
+    const retry = document.createElement('button');
+    retry.className = 'btn';
+    retry.type = 'button';
+    retry.textContent = 'Try again';
+    retry.addEventListener('click', () => {
+      card.remove();
+      webglCard = null;
+      void loadView();
+    });
+    inner.append(retry);
+    card.append(inner);
+    el('app').append(card);
+    webglCard = card;
+    retry.focus();
   };
 
-  const load3D = async (): Promise<void> => {
+  const loadView = async (): Promise<void> => {
+    if (!hasWebGL()) {
+      failView('no-webgl', null);
+      return;
+    }
     let factory: PlayViewFactory;
     try {
-      if (forcedFail === 'import') throw new Error('forced import failure (debug)');
       // A stalled chunk request must not leave the start button disabled: give up after a while.
-      // The race settles once, so an import that arrives later never replaces the 2D view.
       let timer = 0;
       const stalled = new Promise<never>((_, reject) => {
-        timer = window.setTimeout(() => reject(new Error(`3D chunk still loading after ${importMs} ms`)), importMs);
+        timer = window.setTimeout(() => reject(new Error(`garden chunk still loading after ${importMs} ms`)), importMs);
       });
       try {
-        factory = (await Promise.race([import('./three/view3d.ts'), stalled])).createView3D;
+        factory = (await Promise.race([import('./gardenview.ts'), stalled])).createGardenView;
       } finally {
         window.clearTimeout(timer);
       }
     } catch (err) {
-      console.warn('3D view failed to load:', err);
-      fallBack('import-failed', null);
+      console.warn('Garden view failed to load:', err);
+      failView('import-failed', null);
       return;
     }
+    if (view || webglCard) return;
     try {
-      if (forcedFail === 'context') throw new Error('forced context failure (debug)');
       view = factory(container, today, host);
-      el('app').dataset.view = '3d';
+      el('app').dataset.view = 'garden';
     } catch (err) {
-      console.warn('3D view could not start:', err);
-      fallBack('context-failed', null);
+      console.warn('Garden view could not start:', err);
+      failView('context-failed', null);
     }
   };
 
@@ -916,16 +933,7 @@ const boot = async (): Promise<void> => {
   }
   applyToday();
 
-  const choice = chooseView({
-    search: window.location.search,
-    fallback: readSession(VIEW_FALLBACK_KEY),
-    webgl: forcedFail !== 'webgl' && hasWebGL(),
-  });
-  if (choice.view === '3d') void load3D();
-  else {
-    if (choice.reason === 'no-webgl') writeSession(VIEW_FALLBACK_KEY, 'no-webgl');
-    use2D();
-  }
+  void loadView();
 
   // Rotation / window resize / Reddit expanded-mode changes: re-lay out once the size settles.
   let resizeTimer: number | undefined;

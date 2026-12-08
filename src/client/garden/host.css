@@ -1,0 +1,28 @@
+/* Crate Rain on Reddit: the garden view inside game.html (not part of upstream). The view root
+   fills game.ts's container; game.css's page-level .side / .stats rules must not reach the HUD. */
+.garden-view {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.garden-view .scores .side {
+  position: static;
+  top: auto;
+  left: auto;
+  z-index: auto;
+  width: auto;
+  max-height: none;
+  overflow: visible;
+}
+.garden-view #bottom .stats {
+  margin: 0;
+}
+.garden-view #bottom .stats div {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.garden-view #scene:focus {
+  outline: none;
+}

@@ -1,13 +1,13 @@
-// The contract between game.ts (cards, server, pause, social) and a play surface. Two
-// implementations: the Phaser scene (view2d.ts wrapping scenes/Play.ts, always bundled) and the
-// three.js view (three/view3d.ts, loaded with a dynamic import). game.ts only talks to this.
+// The contract between game.ts (cards, server, pause, social) and a play surface. game.ts loads
+// the garden (gardenview.ts, three.js, dynamic import) and only talks to this. view2d.ts and
+// three/view3d.ts are older implementations kept in the repo but no longer loaded.
 
 import type { Today } from './data';
 import type { RunOpponent, RunResult } from './run.ts';
 
 export type ViewKind = '2d' | '3d';
 
-/** Why a 3D view gave up; game.ts then switches to 2D and remembers it for the session. */
+/** Why the view gave up; game.ts then shows the WebGL card (no other game takes over). */
 export type FailReason = 'no-webgl' | 'context-failed' | 'import-failed' | 'slow-frames' | 'context-lost' | 'error';
 
 /** Callbacks a view makes into game.ts. */
@@ -20,7 +20,7 @@ export type PlayHost = {
   onBlur: () => void;
   /**
    * The view cannot continue. `run` is set when a run was in progress: the engine timeline so far is
-   * discarded (never submitted) and game.ts restarts that same run (same opponent) in 2D.
+   * discarded (never submitted). A run the engine had already finished is reported first.
    */
   onFail: (reason: FailReason, run: RunOpponent | null) => void;
 };
@@ -46,9 +46,9 @@ export type PlayView = {
   relayout: () => void;
   /** New day or reconnect from the idle start card: rebuild for `today`, then host.onReady again. */
   restart: (today: Today) => void;
-  /** Tear down (fallback switch). Must not emit onRunEnd. */
+  /** Tear down (after a failure). Must not emit onRunEnd. */
   destroy: () => void;
 };
 
-/** Builds a view inside `container` for `today`. May throw (3D: no WebGL / context failure). */
+/** Builds a view inside `container` for `today`. May throw (no WebGL / context failure). */
 export type PlayViewFactory = (container: HTMLElement, today: Today, host: PlayHost) => PlayView;

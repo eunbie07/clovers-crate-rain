@@ -1,0 +1,754 @@
+// Drives the deterministic engine with a game clock and turns its events into the 3D siege.
+// The engine (src/shared) is untouched; everything here is presentation derived from its state.
+
+import { columnHeight } from '../../shared/engine/board';
+import { advance, applyInput, createGame, type GameEvent, type GameState } from '../../shared/engine/game';
+import { attackStonesFor, comboMultHundredths, inLastStand } from '../../shared/engine/rules';
+import { botAct, createBot, PERSONAS, type RabbitBot } from '../../rabbit/bot';
+import { TICK_MS, createRun, input as runInput, rabbitCol, step as runStep, stunned, warnMs, type RabbitEvent, type RabbitInput, type RabbitRun } from '../../rabbit/run';
+import { readStore, sfx, writeStore } from './audio';
+import { recordDaily, shareLine } from './daily';
+import { GARDEN_TWISTS, TITLE } from './markup';
+import { twistForDay } from '../../shared/engine/rules';
+import { PRODUCE } from './produce';
+import type { Fx } from './lib/fx';
+import { PRIO, type Hud } from './hud';
+import type { Fox as Siege } from './fox';
+import type { Today } from './day';
+import type { Timeline } from '../../shared/engine/timeline';
+import { HOVER_Y, RABBIT_H, RABBIT_Z, type Rabbit, type RingView } from './rabbit';
+import { CrateCue } from './cue';
+import { COLS, FACE_Z, ROWS, cellX, cellY, type Bed as Wall } from './bed';
+import type { CameraRig } from './lib/world';
+import * as THREE from 'three';
+
+type Mode = 'idle' | 'playing' | 'ended';
+/** Which game: Classic (tap a column to drop) or Rabbit Run (crests drop on the rabbit). */
+export type GameKind = 'classic' | 'rabbit';
+
+const shortName = (n: string): string => n.replace(/^Old /, '');
+
+export class Duel {
+  s: GameState;
+  mode: Mode = 'idle';
+  game: GameKind = 'rabbit';
+  /** Rabbit Run state (null in Classic). */
+  run: RabbitRun | null = null;
+  /** Debug only: a scripted rabbit plays (capture tools). */
+  bot: RabbitBot | null = null;
+  private bonks = 0;
+  private closeCalls = 0;
+  private crestX = 0;
+  private crestPop = 1;
+  /** Run time (ms) the last crate landed (the badge charges from here to the next lock). */
+  private lastLandT = 0;
+  private lockV = -10;
+  private locks = 0;
+  /** The next crate's badge, landing ring and drop line. */
+  readonly cue = new CrateCue();
+  private rings: RingView[] = [];
+  private ringMap = new Map<number, RingView>();
+  paused = false;
+  /** Visual clock (s): runs whenever not paused, drives every animation. */
+  vclock = 0;
+  private runStartV = 0;
+  private runClock = 0;
+  private ghostIdx = 0;
+  private ghostScore = 0;
+  private tug = 0.5;
+  private maxChain = 0;
+  private smashed = 0;
+  private taken = 0;
+  private bestCombo = 100;
+  private popStacks = 0;
+  private leadSign = 0;
+  private leadCalloutT = -10;
+  private lastStandShown = false;
+  private lastBeat = -1;
+  private ko = false;
+  private endV = -1;
+  private resultShown = false;
+  private volleyChains: (number | null)[] = [];
+  private heights: number[] = new Array<number>(COLS).fill(0);
+  private laneCol: number | null = null;
+  private tmp = new THREE.Vector3();
+  private colors = PRODUCE.map((c) => new THREE.Color(c.crate));
+  private boneCol = new THREE.Color(0xf3e5c4);
+  /** Visual-clock times of recent moments (read by the screenshot script). */
+  readonly dbg = { chainStep: 0, chainV: -10, landV: -10, launchV: -10, smashV: -10, bonkV: -10, closeV: -10, aimLockV: -10 };
+
+  constructor(
+    private today: Today,
+    private wall: Wall,
+    private siege: Siege,
+    private fx: Fx,
+    private hud: Hud,
+    private rig: CameraRig,
+    private rabbit: Rabbit,
+  ) {
+    this.s = createGame(today.rules, today.seed, { opponent: today.ghost });
+    wall.onPop = (info, cells) => this.onPopVisual(info, cells.length);
+    wall.onLand = () => sfx.land();
+    wall.onStoneBreak = (x, y) => {
+      this.fx.chunks(this.tmp.set(x, y, 0.3), 0x8a8378, 6, 4, 0.25, 2);
+      this.fx.dust(this.tmp, 0xb9a888, 3, 0.6, 1.2, 1, 0.4);
+    };
+    siege.onSmash = () => {
+      this.dbg.smashV = this.vclock;
+      sfx.smash();
+      this.rig.shake(0.12);
+    };
+    siege.onCrash = (p, ko) => {
+      this.dbg.landV = this.vclock;
+      sfx.crash(ko);
+      this.rig.shake(ko ? 0.9 : 0.5);
+      if (ko) this.wall.breach(p.x, this.vclock);
+    };
+    siege.onRivalHit = () => sfx.farHit();
+    siege.onLaunch = () => {
+      this.dbg.launchV = this.vclock;
+      sfx.launch();
+    };
+    this.prepare();
+  }
+
+  // ------------------------------------------------------------------ lifecycle
+
+  prepare(): void {
+    const { rules, seed, ghost } = this.today;
+    if (this.game === 'rabbit') {
+      this.run = createRun(rules, seed, { opponent: ghost });
+      this.s = this.run.game;
+      this.wall.reset(this.s.board.cells);
+      this.rabbit.reset(this.run.rabbit.x, this.wall.surfaceY(Math.round(this.run.rabbit.x)));
+      this.crestX = cellX(Math.round(this.run.rabbit.x));
+      this.wall.handPose = { x: this.crestX, y: HOVER_Y, z: -0.2, s: 1 };
+      if (this.bot) this.bot = createBot(this.bot.p, seed);
+    } else {
+      this.run = null;
+      this.s = createGame(rules, seed, { opponent: ghost });
+      this.wall.handPose = null;
+    }
+    this.rabbit.group.visible = this.game === 'rabbit';
+    this.bonks = 0;
+    this.closeCalls = 0;
+    this.lastLandT = 0;
+    this.lockV = -10;
+    this.locks = 0;
+    this.mode = 'idle';
+    this.paused = false;
+    this.runClock = 0;
+    this.ghostIdx = 0;
+    this.ghostScore = 0;
+    this.tug = 0.5;
+    this.maxChain = 0;
+    this.smashed = 0;
+    this.taken = 0;
+    this.bestCombo = 100;
+    this.popStacks = 0;
+    this.leadSign = 0;
+    this.leadCalloutT = -10;
+    this.lastStandShown = false;
+    this.lastBeat = -1;
+    this.ko = false;
+    this.endV = -1;
+    this.resultShown = false;
+    this.volleyChains = this.volleySources();
+    this.wall.reset(this.s.board.cells);
+    this.siege.reset([]);
+    this.siege.setDamage(0);
+    this.wall.setDamage(0);
+    this.fx.clear();
+    this.hud.clearCallouts();
+    this.hud.setLastStand(false, '');
+    this.hud.setVolley(null, 0, false);
+    this.updateHud(0);
+  }
+
+  start(): void {
+    if (this.mode !== 'idle') this.prepare();
+    this.mode = 'playing';
+    this.runStartV = this.vclock;
+    this.runClock = 0;
+    this.siege.reset(this.s.attacks.map((a) => this.runStartV + a.arriveT / 1000));
+    this.hud.showHud(true);
+    this.hud.callout(this.game === 'rabbit' ? 'Go!' : 'Defend the wall!', 'small', PRIO.info);
+  }
+
+  /** Picks the game for the next run (only between runs). */
+  setGame(g: GameKind): void {
+    if (this.mode === 'playing' || g === this.game) return;
+    this.game = g;
+    this.prepare();
+  }
+
+  /** Debug only: let a scripted rabbit play (persona name) or hand control back (null). */
+  setBot(persona: string | null): void {
+    const p = persona ? PERSONAS[persona] : undefined;
+    this.bot = p ? createBot(p, this.today.seed) : null;
+  }
+
+  setPaused(p: boolean): void {
+    this.paused = p;
+  }
+
+  /** Map game ms to the visual clock. */
+  private v(tMs: number): number {
+    return this.runStartV + tMs / 1000;
+  }
+
+  // ------------------------------------------------------------------ input
+
+  setLane(col: number | null): void {
+    this.laneCol = col;
+    this.wall.setLane(this.mode === 'playing' ? col : null);
+  }
+
+  tap(col: number): void {
+    if (this.mode !== 'playing' || this.paused || this.s.over) return;
+    if (this.run) {
+      this.steer({ kind: 'goal', col });
+      return;
+    }
+    this.wall.flashLane(col);
+    this.handle(applyInput(this.s, col, Math.floor(this.runClock * 1000)));
+  }
+
+  /** Rabbit Run: run to a column or hold a direction. */
+  steer(cmd: RabbitInput): void {
+    if (!this.run || this.mode !== 'playing' || this.paused || this.s.over) return;
+    runInput(this.run, cmd);
+  }
+
+  /** World y Clover stands at in column c (the stack top as shown). */
+  standY(c: number): number {
+    return this.wall.surfaceY(c);
+  }
+
+  /** Height of the tallest column (rows). */
+  get maxStack(): number {
+    let m = 0;
+    for (const h of this.heights) m = Math.max(m, h);
+    return m;
+  }
+
+  // ------------------------------------------------------------------ frame
+
+  update(dt: number): void {
+    if (this.paused) return;
+    this.vclock += dt;
+    const now = this.vclock;
+    if (this.mode === 'playing') {
+      this.runClock += dt;
+      const t = Math.floor(this.runClock * 1000);
+      if (this.run) this.stepRabbit(t);
+      else this.handle(advance(this.s, t));
+      this.updateHud(Math.min(t, this.s.rules.durationMs));
+    }
+    if (this.mode === 'ended' && !this.resultShown && now - this.endV > 1.8) this.showResult();
+
+    for (let c = 0; c < COLS; c++) this.heights[c] = columnHeight(this.s.board, c);
+    const playing = this.mode === 'playing' && !this.s.over;
+    if (this.run) this.updateRabbit(now, dt, playing);
+    const lane = playing ? (this.run ? this.rabbitLane() : this.laneCol) : null;
+    this.wall.setLane(lane);
+    this.wall.setLaneAlert(playing && !!this.run?.crest.falling);
+    const color = playing ? (this.s.queue[0] ?? null) : null;
+    // No landing preview in Rabbit Run: Clover stands where it would go.
+    const landRow = !this.run && lane !== null && (this.heights[lane] ?? ROWS) < ROWS ? (this.heights[lane] ?? 0) : null;
+    this.wall.setHand(color, landRow);
+    this.wall.setDanger(playing ? this.heights : [], now);
+    this.wall.update(now, dt);
+    this.siege.update(now, dt, this.heights, playing);
+    this.rig.update(dt);
+  }
+
+  // ------------------------------------------------------------------ Rabbit Run
+
+  /** Steps the run to game time t (tick by tick when a debug bot plays) and plays its events. */
+  private stepRabbit(t: number): void {
+    const run = this.run;
+    if (!run) return;
+    const evs: RabbitEvent[] = [];
+    if (this.bot) {
+      while (run.t + TICK_MS <= t && !run.game.over) {
+        botAct(this.bot, run);
+        for (const e of runStep(run, run.t + TICK_MS)) evs.push(e);
+      }
+    } else {
+      for (const e of runStep(run, t)) evs.push(e);
+    }
+    let batch: GameEvent[] = [];
+    const flush = (): void => {
+      if (batch.length > 0) this.handle(batch);
+      batch = [];
+    };
+    for (const e of evs) {
+      if (e.type === 'engine') {
+        batch.push(e.e);
+        continue;
+      }
+      flush();
+      this.onRabbitEvent(e);
+    }
+    flush();
+  }
+
+  private onRabbitEvent(e: Exclude<RabbitEvent, { type: 'engine' }>): void {
+    const now = this.vclock;
+    switch (e.type) {
+      case 'hop':
+        sfx.hop();
+        break;
+      case 'crestLock':
+        sfx.lock();
+        this.lockV = now;
+        this.locks++;
+        // Teach by doing: the first few times a crate locks onto him, one word says what to do.
+        if (this.locks <= 3 && this.run && e.col === rabbitCol(this.run)) this.hud.callout('Hop!', '', PRIO.danger);
+        this.wall.flashLane(e.col);
+        break;
+      case 'crestLand':
+        this.crestPop = 0;
+        this.lastLandT = e.t;
+        if (!e.placed) {
+          sfx.reject();
+          this.hud.callout('Row full!', 'rival', PRIO.danger);
+        }
+        break;
+      case 'aim':
+        this.siege.aim(e.attack, e.idx, e.col);
+        break;
+      case 'aimLock':
+        this.siege.aim(e.attack, e.idx, e.col, true);
+        sfx.ringLock();
+        this.dbg.aimLockV = now;
+        break;
+      case 'bonk':
+        this.bonks++;
+        this.dbg.bonkV = now;
+        this.rabbit.bonk(now);
+        sfx.bonk();
+        this.rig.shake(0.18);
+        this.tmp.set(cellX(e.col), this.wall.surfaceY(e.col) + RABBIT_H, RABBIT_Z + 0.3);
+        this.fx.sparkBurst(this.tmp, 0xffe27a, 16, 3.5, 0.3, 0.5, 3);
+        this.hud.say('BONK!', 'rival', PRIO.bonk);
+        break;
+      case 'nearMiss':
+        this.closeCalls++;
+        this.dbg.closeV = now;
+        this.rabbit.close(now);
+        sfx.close();
+        this.hud.say('Close!', 'good', PRIO.chain);
+        // A whoosh of dust where he just was.
+        this.tmp.set(cellX(e.col), this.wall.surfaceY(e.col) + 0.35, RABBIT_Z + 0.3);
+        this.fx.dust(this.tmp, 0xe8dcc0, 6, 0.35, 0.9, 0.5, 0.6, 0.6);
+        this.fx.sparkBurst(this.tmp, 0xfff4d0, 10, 3, 0.22, 0.35, 1);
+        break;
+    }
+  }
+
+  /** The lane highlight follows the committed crate, or the rabbit. */
+  private rabbitLane(): number | null {
+    const run = this.run;
+    if (!run) return null;
+    return run.crest.falling ? run.crest.col : rabbitCol(run);
+  }
+
+  /** Rabbit pose, hovering crest, target rings: everything Rabbit Run shows besides the engine. */
+  private updateRabbit(now: number, dt: number, playing: boolean): void {
+    const run = this.run;
+    if (!run) return;
+    const t = run.t;
+    const here = rabbitCol(run);
+    const c = run.crest;
+    // The crate: waits at the top of the planter over him (lagging a touch), quivers just before
+    // it commits, then falls the whole way down to the stack top in its column. The fall keeps a
+    // constant gravity, so when the gap is short it first holds at the top with a wobble; it reaches
+    // the stack exactly at landT, the tick the engine drops it.
+    const hereY = this.wall.surfaceY(here);
+    // Never down on his ears when the stack is near the top.
+    const top = Math.max(HOVER_Y, this.rabbit.worldY + RABBIT_H + 1.25);
+    let y = top + Math.sin(now * 3) * 0.06;
+    const z = 0;
+    let wobble = 0;
+    let shadowK = 0;
+    if (c.falling) {
+      this.crestX = cellX(c.col);
+      const landY = this.wall.surfaceY(c.col) + 0.5;
+      const full = HOVER_Y - 0.5;
+      const d = Math.max(0, top - landY);
+      const fall = warnMs(run.tun) * Math.sqrt(Math.min(1, d / full));
+      const left = Math.max(0, c.landT - t);
+      const total = Math.max(1, c.landT - c.lockT);
+      if (left > fall) {
+        y = top;
+        wobble = Math.sin(now * 38) * 0.07;
+      } else {
+        const k = 1 - left / Math.max(1, fall);
+        y = top - d * k * k;
+      }
+      shadowK = 1 - left / total;
+    } else {
+      const toLock = run.nextLockT - t;
+      this.crestX += (this.rabbit.worldX - this.crestX) * Math.min(1, dt * 12);
+      if (toLock < 300 && toLock > 0 && playing) {
+        const k = 1 - toLock / 300;
+        y += k * 0.18;
+        this.crestX += Math.sin(now * 60) * 0.02 * k;
+      }
+    }
+    this.crestPop = Math.min(1, this.crestPop + dt * 5);
+    const pop = this.crestPop < 1 ? 1 - Math.pow(1 - this.crestPop, 3) : 1;
+    const sinceLock = now - this.lockV;
+    const punch = c.falling && sinceLock < 0.2 ? Math.sin((sinceLock / 0.2) * Math.PI) * 0.16 : 0;
+    this.wall.handPose = { x: this.crestX + wobble, y: y + (1 - pop) * 0.6, z, s: (0.25 + 0.75 * pop) * (1 + punch) };
+
+    // The rule on the board: the badge fills while the crate follows him, snaps orange at the lock
+    // and drains over the warning; the ring on the landing spot and the drop line count with it.
+    const charging = run.nextLockT - this.lastLandT;
+    const charge = Math.min(1, Math.max(0, 1 - (run.nextLockT - t) / Math.max(1, charging)));
+    const tcol = c.falling ? c.col : Math.max(0, Math.min(COLS - 1, Math.round(this.crestX + (COLS - 1) / 2)));
+    this.cue.update(now, {
+      crateX: this.crestX + wobble,
+      crateY: y + (1 - pop) * 0.6,
+      badgeY: c.falling ? top : y + (1 - pop) * 0.6,
+      charge: c.falling ? null : charge,
+      left: c.falling ? Math.min(1, Math.max(0, (c.landT - t) / Math.max(1, c.landT - c.lockT))) : null,
+      targetX: c.falling ? cellX(c.col) : this.crestX,
+      targetY: this.wall.surfaceY(tcol),
+      lineBottom: tcol === here || Math.abs(this.rabbit.worldX - (c.falling ? cellX(c.col) : this.crestX)) < 0.5 ? this.rabbit.worldY + RABBIT_H + 0.2 : 0,
+      sinceLock,
+      visible: playing && pop > 0.6,
+    });
+    // The crate's shadow: on Clover's head when he is under it, otherwise on the stack top.
+    const under = c.falling && c.col === here && Math.abs(this.rabbit.worldX - cellX(c.col)) < 0.45;
+    this.rabbit.setCrestShadow(playing && c.falling ? cellX(c.col) : null, under ? this.rabbit.worldY + RABBIT_H + 0.05 : this.wall.surfaceY(c.col), shadowK);
+
+    // Rings: one per targeted column (stones that are still coming), amber while tracking, red when locked.
+    this.ringMap.clear();
+    let threat = 0;
+    for (const m of run.aims) {
+      const a = this.s.attacks[m.attack];
+      if (!a || m.idx >= a.remaining) continue;
+      const urgency = Math.min(1, Math.max(0, 1 - (m.landT - t) / run.tun.boulderLockMs));
+      const r = this.ringMap.get(m.col);
+      if (r) {
+        r.n++;
+        r.locked ||= m.locked;
+        r.urgency = Math.max(r.urgency, urgency);
+      } else this.ringMap.set(m.col, { col: m.col, y: this.wall.surfaceY(m.col), locked: m.locked, n: 1, urgency });
+      if (m.col === here) threat = Math.max(threat, m.locked ? 0.6 + 0.4 * urgency : 0.25);
+    }
+    this.rings.length = 0;
+    if (playing) for (const r of this.ringMap.values()) this.rings.push(r);
+    this.rabbit.setRings(this.rings, now);
+    if (c.falling && c.col === here) threat = 1;
+
+    const over = c.col === here || Math.abs(this.crestX - this.rabbit.worldX) < 0.6;
+    const toLock = run.nextLockT - t;
+    const look = !playing ? 0 : c.falling ? (over ? 1 : 0.3) : toLock < 500 ? 0.75 : 0.35;
+    const r = run.rabbit;
+    const a = Math.max(0, Math.min(COLS - 1, Math.floor(r.x)));
+    const b = Math.max(0, Math.min(COLS - 1, Math.ceil(r.x)));
+    this.rabbit.update(now, dt, {
+      x: r.x,
+      ya: a === here ? hereY : this.wall.surfaceY(a),
+      yb: b === here ? hereY : this.wall.surfaceY(b),
+      dir: r.goal > r.x ? 1 : r.goal < r.x ? -1 : 0,
+      stunned: stunned(run),
+      threat: playing ? threat : 0,
+      look,
+      lookX: this.crestX,
+    });
+  }
+
+  private handle(evs: GameEvent[]): void {
+    const now = this.vclock;
+    let sync = false;
+    for (const e of evs) {
+      switch (e.type) {
+        case 'drop':
+          // Rabbit Run: the crate has already fallen the whole way (handPose); it just settles.
+          this.wall.drop(e.col, e.row, e.color, now, this.run ? cellY(e.row) + 0.08 : undefined);
+          sfx.drop();
+          break;
+        case 'buffered':
+          sfx.drop();
+          break;
+        case 'reject':
+          if (e.reason === 'full') {
+            sfx.reject();
+            this.hud.callout('Row full!', 'rival', PRIO.danger);
+          }
+          break;
+        case 'pop':
+          this.wall.pop(e.cells, e.stones, e.falls, e.step, now);
+          this.bestCombo = Math.max(this.bestCombo, comboMultHundredths(this.s.rules, e.comboStacks));
+          if (e.comboStacks > this.popStacks) {
+            sfx.comboUp(e.comboStacks);
+            this.hud.callout(`Combo x${(comboMultHundredths(this.s.rules, e.comboStacks) / 100).toFixed(2)}`, 'small', PRIO.info);
+          }
+          this.popStacks = e.comboStacks;
+          break;
+        case 'resolveEnd':
+          this.maxChain = Math.max(this.maxChain, e.chain);
+          sync = true;
+          break;
+        case 'rise':
+          this.wall.rise(e.row, now);
+          sfx.rise();
+          this.rig.shake(0.08);
+          this.fx.dust(this.tmp.set(0, 0.2, 0.8), 0xb9a888, 10, 2.5, 1.4, 1.2, 0.4, 0.5);
+          sync = true;
+          break;
+        case 'attackIncoming': {
+          const a = this.s.attacks[e.id];
+          if (a) this.siege.fire(e.id, a.cols, now, this.v(e.deadline));
+          sfx.incoming();
+          break;
+        }
+        case 'stonesBlocked':
+          this.siege.smash(e.id, e.remaining, e.count, now);
+          this.smashed += e.count;
+          this.hud.callout(e.count > 1 ? `Popped ${e.count}!` : 'Popped!', 'good', PRIO.chain);
+          break;
+        case 'stonesLand': {
+          const used = new Set<number>();
+          const rows = e.cols.map((c) => {
+            const i = e.cells.findIndex((cell, k) => cell.c === c && !used.has(k));
+            if (i < 0) return -1;
+            used.add(i);
+            return e.cells[i]?.r ?? -1;
+          });
+          const dive = this.siege.land(e.id, rows, now);
+          this.wall.land(e.cells, now, dive);
+          this.taken += e.cells.length;
+          if (e.cells.length > 0) this.hud.callout(e.cells.length > 1 ? `${e.cells.length} acorns in` : 'Acorn in', 'rival', PRIO.chain);
+          sync = true;
+          break;
+        }
+        case 'ko':
+          this.ko = true;
+          this.hud.callout('Planter full!', 'rival', PRIO.bonk);
+          this.rig.shake(1);
+          this.wall.breach(cellX(e.col), now);
+          break;
+        case 'end':
+          this.onEnd();
+          sync = true;
+          break;
+      }
+    }
+    if (sync) this.wall.sync(this.s.board.cells, now);
+  }
+
+  private onPopVisual(info: { x: number; y: number; step: number; color: number; count: number }, n: number): void {
+    const col = this.colors[info.color] ?? this.boneCol;
+    this.tmp.set(info.x, info.y, FACE_Z + 0.2);
+    this.fx.sparkBurst(this.tmp, col, 10 + n * 3, 5 + info.step, 0.42, 0.6, 5);
+    this.fx.sparkBurst(this.tmp, this.boneCol, 6 + n, 3, 0.3, 0.5, 4);
+    this.fx.chunks(this.tmp, col, Math.min(14, 3 + n * 2), 4.5, 0.2, 3);
+    this.fx.dust(this.tmp, 0xd8c8a8, 3, 0.6, 1.1, 0.8, 0.5, 0.45);
+    sfx.pop(info.step);
+    if (info.step >= 3) sfx.thump(info.step);
+    this.siege.answer(info.x, info.y, this.vclock, info.step);
+    sfx.shoot();
+    if (info.step >= 2) {
+      if (this.run) this.rabbit.cheer(this.vclock);
+      this.dbg.chainStep = info.step;
+      this.dbg.chainV = this.vclock;
+      this.hud.callout(`${info.step} chain!`, info.step >= 4 ? '' : 'small', PRIO.chain);
+      this.rig.kick(0.012 * info.step);
+      this.rig.shake(0.04 * info.step);
+    }
+  }
+
+  private onEnd(): void {
+    if (this.mode !== 'playing') return;
+    this.mode = 'ended';
+    this.endV = this.vclock;
+    this.wall.setLane(null);
+    this.hud.setVolley(null, 0, false);
+    this.hud.setLastStand(false, '');
+    if (!this.ko) this.hud.callout(this.s.score > this.today.ghost.final.score ? 'You win!' : 'Sundown!', '', PRIO.bonk);
+    if (this.run) this.rabbit.setResult(!this.ko && this.s.score > this.today.ghost.final.score ? 'win' : 'lose');
+  }
+
+  // ------------------------------------------------------------------ host app (Crate Rain on Reddit)
+
+  /** Set by the host: called once, instead of the garden's own result card, when a run is over. */
+  onFinish: (() => void) | null = null;
+
+  /** Rebuilds for another day (only between runs). */
+  setToday(today: Today): void {
+    if (this.mode === 'playing') return;
+    this.today = today;
+    this.prepare();
+  }
+
+  /** The rival for the next run: the champion's recorded run (only between runs). */
+  setOpponent(ghost: Timeline, ghostName: string): void {
+    this.setToday({ ...this.today, ghost, ghostName });
+  }
+
+  /** Run stats the host submits. */
+  get stats(): { maxChain: number; smashed: number; bestCombo: number; ko: boolean } {
+    return { maxChain: this.maxChain, smashed: this.smashed, bestCombo: this.bestCombo, ko: this.ko };
+  }
+
+  /** The last result's plain-text share line. */
+  shareText = '';
+
+  private showResult(): void {
+    this.resultShown = true;
+    // Crate Rain on Reddit: the host app owns the result card, streaks and sharing.
+    if (this.onFinish) {
+      sfx.fanfare(!this.ko && this.s.score > this.today.ghost.final.score);
+      this.onFinish();
+      return;
+    }
+    const rival = this.today.ghost.final.score;
+    const win = !this.ko && this.s.score > rival;
+    sfx.fanfare(win);
+    const rec = recordDaily({ read: readStore, write: writeStore }, this.today.day, this.s.score);
+    const next = twistForDay(this.today.day + 1).id;
+    const tw = GARDEN_TWISTS[next];
+    this.shareText = shareLine({
+      title: TITLE,
+      dayNumber: this.today.dayNumber,
+      you: this.s.score,
+      rival,
+      rivalName: this.today.ghostName,
+      win,
+      ko: this.ko,
+      bestChain: this.maxChain,
+      bonks: this.bonks,
+      streak: rec.streak,
+    });
+    this.hud.showResult({
+      win,
+      ko: this.ko,
+      you: this.s.score,
+      rival,
+      rivalName: this.today.ghostName,
+      bestChain: this.maxChain,
+      smashed: this.smashed,
+      taken: this.taken,
+      rabbit: this.run ? { bonks: this.bonks, close: this.closeCalls } : null,
+      daily: {
+        best: rec.best,
+        newBest: rec.newBest && rec.prevBest > 0,
+        streak: rec.streak,
+        share: this.shareText,
+        tomorrow: tw ? `Tomorrow: ${tw.name}. ${tw.blurb}` : 'Tomorrow: a new garden.',
+      },
+    });
+  }
+
+  // ------------------------------------------------------------------ HUD and display state
+
+  /** Ghost chain that produced each attack (null when it cannot be matched). Display only. */
+  private volleySources(): (number | null)[] {
+    const rules = this.s.rules;
+    const chains: number[] = [];
+    let last: number | null = null;
+    for (const e of this.today.ghost.events) {
+      if (e.chain < rules.attackMinChain) continue;
+      if (last !== null && e.t - last < rules.attackCooldownMs) continue;
+      if (attackStonesFor(rules, e.chain) <= 0) continue;
+      last = e.t;
+      chains.push(e.chain);
+    }
+    return this.s.attacks.map((a) => {
+      const chain = chains[a.id];
+      return chain !== undefined && attackStonesFor(rules, chain) === a.stones ? chain : null;
+    });
+  }
+
+  private updateHud(t: number): void {
+    const s = this.s;
+    const rules = s.rules;
+    const remain = Math.max(0, rules.durationMs - Math.min(t, s.endT ?? t)) / 1000;
+    this.hud.setTime(remain);
+
+    const gev = this.today.ghost.events;
+    while (this.ghostIdx < gev.length && (gev[this.ghostIdx]?.t ?? Infinity) <= t) {
+      const ge = gev[this.ghostIdx];
+      if (ge) {
+        const gain = ge.scoreAfter - this.ghostScore;
+        this.ghostScore = ge.scoreAfter;
+        if (ge.chain >= 2 && this.mode === 'playing') {
+          this.hud.callout(`${shortName(this.today.ghostName)} +${gain}`, 'rival', PRIO.info);
+          this.siege.cheer(this.vclock);
+        }
+      }
+      this.ghostIdx++;
+    }
+    const total = s.score + this.ghostScore;
+    const target = total === 0 ? 0.5 : s.score / total;
+    this.tug += (target - this.tug) * 0.12;
+    this.hud.setScores(s.score, this.ghostScore, this.tug);
+    this.hud.setQueue(s.queue);
+    this.hud.setStats(this.maxChain, this.bestCombo / 100, this.run ? this.bonks : this.smashed);
+
+    // Lead changes.
+    const lead = s.score - this.ghostScore;
+    const sign = lead > 0 ? 1 : lead < 0 ? -1 : 0;
+    if (this.mode === 'playing' && sign !== 0 && sign !== this.leadSign && t > 0) {
+      if (this.vclock - this.leadCalloutT > 2) {
+        this.hud.callout(sign > 0 ? 'You lead!' : `${shortName(this.today.ghostName)} leads`, sign > 0 ? 'good' : 'rival', PRIO.info);
+        if (sign > 0) sfx.leadUp();
+        else sfx.leadDown();
+        this.leadCalloutT = this.vclock;
+      }
+      this.leadSign = sign;
+    }
+    // Siege damage on both sides, from the lead and the hits taken (display only).
+    const scale = Math.max(250, this.today.ghost.final.score * 0.45);
+    this.siege.setDamage(Math.min(1, Math.max(0, lead / scale)));
+    this.wall.setDamage(this.ko ? 1 : Math.min(1, Math.max(0, -lead / scale) * 0.75 + Math.min(0.5, this.taken * 0.07)));
+
+    // Last Stand (r3 days).
+    const ls = this.mode === 'playing' && !s.over && inLastStand(rules, t);
+    const mult = `x${((rules.lastStandMultHundredths ?? 100) / 100).toFixed(1)}`;
+    this.hud.setLastStand(ls, mult);
+    if (ls && !this.lastStandShown) {
+      this.lastStandShown = true;
+      this.hud.callout(`Sundown ${mult}`, '', PRIO.danger);
+    }
+    if (ls) {
+      const beat = Math.floor(t / 1000);
+      if (beat !== this.lastBeat) {
+        this.lastBeat = beat;
+        sfx.heartbeat();
+      }
+    }
+
+    // Incoming volley banner: the next attack, from a countdown before it flies until impact.
+    const active = this.mode === 'playing' && !s.over;
+    let text: string | null = null;
+    let secs = 0;
+    let urgent = false;
+    if (active) {
+      let oldest: (typeof s.pending)[number] | null = null;
+      let n = 0;
+      for (const a of s.pending) {
+        if (a.remaining <= 0) continue;
+        oldest ??= a;
+        n += a.remaining;
+      }
+      const next = s.attacks[s.nextAttack];
+      if (oldest) {
+        text = `${n} ${n === 1 ? 'acorn' : 'acorns'}`;
+        secs = Math.max(0, (oldest.deadline - t) / 1000);
+        urgent = true;
+      } else if (next && t >= next.arriveT - rules.attackCountdownMs) {
+        const chain = this.volleyChains[next.id];
+        text = chain ? `${shortName(this.today.ghostName)} winds up` : 'Acorns soon';
+        secs = Math.max(0, (next.arriveT - t) / 1000);
+      }
+    }
+    this.hud.setVolley(text, secs, urgent);
+  }
+}
