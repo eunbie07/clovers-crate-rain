@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clover's Crate Rain</title>
+<style>
+@font-face{font-family:'Fredoka';font-weight:500;src:url('file:///Users/a311/Documents/works/chain-duel-garden/node_modules/@fontsource/fredoka/files/fredoka-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'Fredoka';font-weight:600;src:url('file:///Users/a311/Documents/works/chain-duel-garden/node_modules/@fontsource/fredoka/files/fredoka-latin-600-normal.woff2') format('woff2')}
+@font-face{font-family:'Fredoka';font-weight:700;src:url('file:///Users/a311/Documents/works/chain-duel-garden/node_modules/@fontsource/fredoka/files/fredoka-latin-700-normal.woff2') format('woff2')}
+:root{--ink:#5a3417;--ink-soft:#6e4727;--cream:#fff8e8;--carrot-dark:#b8540c;--tan:#e6c98f}
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden}
+body{--u:min(1vw,1vh);background:#fdf1d6;font-family:'Fredoka','Arial Rounded MT Bold',system-ui,sans-serif;color:var(--ink);display:grid;place-items:center}
+.card{position:relative;width:calc(100vw - 9*var(--u));height:calc(100vh - 9*var(--u));background:var(--cream);border:calc(.45*var(--u)) solid var(--tan);border-radius:calc(7*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.hero{position:relative;width:calc(40*var(--u));height:calc(25*var(--u));margin-bottom:calc(2.2*var(--u));zoom:1.25}
+.disc{position:absolute;left:50%;top:50%;width:calc(24*var(--u));height:calc(24*var(--u));transform:translate(-50%,-50%);border-radius:50%;background:#fbe6b0}
+.hero svg{position:absolute;overflow:visible}
+.clover{left:calc(4*var(--u));top:0;width:calc(19.5*var(--u));height:calc(25*var(--u))}
+.carrot{left:calc(21.5*var(--u));top:calc(.5*var(--u));width:calc(18*var(--u));height:calc(24*var(--u));transform:rotate(8deg)}
+.spark{position:absolute;width:calc(3.2*var(--u));height:calc(3.2*var(--u))}
+h1{font-weight:700;font-size:calc(9.2*var(--u));line-height:1.05;letter-spacing:-.01em}
+.tag{margin-top:calc(2.2*var(--u));font-weight:600;font-size:calc(5.8*var(--u));line-height:1.18;color:#a8661f}
+hr{width:calc(70*var(--u));border:0;border-top:calc(.3*var(--u)) solid var(--tan);margin:calc(2.8*var(--u)) 0}
+.sub{font-weight:500;font-size:calc(4.6*var(--u));line-height:1.28;color:var(--ink)}
+</style></head>
+<body><main class="card">
+<div class="hero" aria-hidden="true">
+  <div class="disc"></div>
+  <svg class="clover" viewBox="-24 -64 48 62">
+    <ellipse cx="0" cy="-2" rx="15" ry="4" fill="#3a2410" opacity=".0"/>
+    <g transform="translate(0 -10)">
+      <g><path d="M-9.5 -22Q-14 -40 -10 -48Q-5 -52 -3.5 -44Q-2 -34 -4 -22Z" fill="#fff6ee" stroke="#5a3417" stroke-width="1.8" stroke-linejoin="round"/><path d="M-8.4 -26Q-10.5 -38 -8.6 -44.5Q-6.4 -46 -5.8 -41Q-5 -33 -6 -26Z" fill="#ffb8a8"/></g>
+      <g><path d="M9.5 -22Q14 -40 10 -48Q5 -52 3.5 -44Q2 -34 4 -22Z" fill="#fff6ee" stroke="#5a3417" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.4 -26Q10.5 -38 8.6 -44.5Q6.4 -46 5.8 -41Q5 -33 6 -26Z" fill="#ffb8a8"/></g>
+    </g>
+    <ellipse cx="0" cy="-6" rx="10.5" ry="7" fill="#fff6ee" stroke="#5a3417" stroke-width="1.6"/>
+    <ellipse cx="0" cy="-21" rx="16" ry="14.5" fill="#fff6ee" stroke="#5a3417" stroke-width="1.8"/>
+    <ellipse cx="-10.8" cy="-14.4" rx="4.4" ry="2.7" fill="#ffa3b0" opacity=".9"/>
+    <ellipse cx="10.8" cy="-14.4" rx="4.4" ry="2.7" fill="#ffa3b0" opacity=".9"/>
+    <ellipse cx="-7.2" cy="-17.6" rx="2.5" ry="3" fill="#2b1a0f"/><ellipse cx="7.2" cy="-17.6" rx="2.5" ry="3" fill="#2b1a0f"/>
+    <ellipse cx="-7.2" cy="-16.3" rx="1.6" ry="1.2" fill="#8a4a24"/><ellipse cx="7.2" cy="-16.3" rx="1.6" ry="1.2" fill="#8a4a24"/>
+    <circle cx="-8" cy="-18.8" r="1.05" fill="#fff"/><circle cx="6.4" cy="-18.8" r="1.05" fill="#fff"/>
+    <path d="M-1 -15h2l-1 1.2Z" fill="#e0607a" stroke="#e0607a" stroke-width=".6" stroke-linejoin="round"/>
+    <path d="M-2 -12.9Q-1 -11.7 0 -12.9Q1 -11.7 2 -12.9" fill="none" stroke="#7a2a1e" stroke-width=".8" stroke-linecap="round"/>
+  </svg>
+  <svg class="carrot" viewBox="0 0 64 64">
+    <defs><linearGradient id="gc-body" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a0"/><stop offset=".45" stop-color="#ffc928"/><stop offset="1" stop-color="#d98a0b"/></linearGradient></defs>
+    <path d="M30 20Q22 8 15 9Q19 18 28 23Z M34 20Q38 6 46 5Q45 16 36 22Z M32 19Q30 6 33 2Q38 9 36 20Z" fill="#5cc05a" stroke="#2b7a2a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M20 26Q32 15 45 25Q47 30 44 36L30 61Q28 63 26 60L18 35Q16 30 20 26Z" fill="url(#gc-body)" stroke="#5a3417" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M24 34L30 36M27 44L32 45M29 52L33 52" stroke="#b86e08" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M24 29Q28 25 33 25" fill="none" stroke="#fffbe0" stroke-width="3" stroke-linecap="round" opacity=".85"/>
+  </svg>
+  <svg class="spark" style="left:0;top:calc(4*var(--u))" viewBox="-10 -10 20 20"><path d="M0-9Q1 -1 9 0Q1 1 0 9Q-1 1 -9 0Q-1 -1 0 -9Z" fill="#f2b632"/></svg>
+  <svg class="spark" style="left:calc(1.5*var(--u));top:calc(15*var(--u));width:calc(2.6*var(--u));height:calc(2.6*var(--u))" viewBox="-10 -10 20 20"><path d="M0-9Q1 -1 9 0Q1 1 0 9Q-1 1 -9 0Q-1 -1 0 -9Z" fill="#f2b632"/></svg>
+  <svg class="spark" style="right:0;top:calc(3*var(--u))" viewBox="-10 -10 20 20"><path d="M0-9Q1 -1 9 0Q1 1 0 9Q-1 1 -9 0Q-1 -1 0 -9Z" fill="#f2b632"/></svg>
+  <svg class="spark" style="right:calc(1.5*var(--u));top:calc(15*var(--u));width:calc(2.6*var(--u));height:calc(2.6*var(--u))" viewBox="-10 -10 20 20"><path d="M0-9Q1 -1 9 0Q1 1 0 9Q-1 1 -9 0Q-1 -1 0 -9Z" fill="#f2b632"/></svg>
+</div>
+<h1>Clover's Crate Rain</h1>
+<p class="tag">Lure. Dodge. Match.<br>Become the rival.</p>
+<hr>
+<p class="sub">45 seconds. One Golden Carrot.<br>A new rival every day.</p>
+</main></body></html>
