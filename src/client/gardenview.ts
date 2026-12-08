@@ -415,6 +415,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     placeCue();
   };
   layout();
+  hud.onLayout = layout;
 
   /** The message slot sits over the planter (upstream main.ts placeCallouts). */
   const placeCallouts = (): void => {

@@ -477,6 +477,14 @@ export const smokeDot = (): THREE.CanvasTexture => {
     g.fillStyle = grd;
     g.fillRect(0, 0, 128, 128);
   }
+  // Fade to clear inside the edge: the particle shader spins the sprite, so its corners sample past
+  // the texture, and a lump left on the border would clamp into a hard square.
+  const mask = g.createRadialGradient(64, 64, 40, 64, 64, 60);
+  mask.addColorStop(0, 'rgba(0,0,0,1)');
+  mask.addColorStop(1, 'rgba(0,0,0,0)');
+  g.globalCompositeOperation = 'destination-in';
+  g.fillStyle = mask;
+  g.fillRect(0, 0, 128, 128);
   return tex(c, false, false);
 };
 

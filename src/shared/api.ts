@@ -82,6 +82,8 @@ export type SplashResponse = {
   streak: number;
   /** Most recent throne change today (null while the House holds it). */
   latest: { user: string; agoMs: number } | null;
+  /** The viewer holds the Golden Carrot (older servers omit it). */
+  self?: boolean;
 };
 
 /**

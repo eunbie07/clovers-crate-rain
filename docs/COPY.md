@@ -22,6 +22,7 @@ how-to icons, the 3D crates and the Now/Next icons show only these three. r2 day
 | Twist line | Day 3: Mole Day | (same), with today's rule as one plain line under it (the twist blurb, e.g. The soil rises every 6 seconds.) |
 | Button, out of runs | See today's Golden Carrot | See the Golden Carrot |
 | Button, a player holds the carrot | Start hopping | Beat u/X (only when it fits: at most 60% of the row and nothing else cut; else Start hopping) |
+| Button, you hold the carrot | Beat u/X (your own name) | Beat your own 1,130 (same fit rule) |
 | Words on card (live) | 20 | 14 |
 
 ## Start sheet (game.html, game.ts showStartInfo / applyToday)
@@ -33,6 +34,7 @@ how-to icons, the 3D crates and the Now/Next icons show only these three. r2 day
 | Title | Clover's Crate Rain | (same) |
 | Holder line, fox | Beat Bramble the fox's 850 in 45 seconds | Bramble holds the Golden Carrot: 850 ("Be the first to take it." removed for the rule and control lines) |
 | Holder line, player | Beat u/X's 850 in 45 seconds | [Snoovatar or initial] u/X holds the Golden Carrot: 850 (name and "holds the Golden Carrot: 850" are each kept whole: a wrap only falls between them) |
+| Holder line, you hold it | [Snoovatar] u/you holds the Golden Carrot: 850 | Beat your own record: 850 (no avatar; "took it from" line left out when you raised your own record) |
 | Button | Start hopping (3 left) | (same: runs left); Loading... (disabled) until the 3D garden is ready |
 | Streak | Your streak Day 2 (best 4) | Streak 2 (best 4) |
 | Runs today | 12 runs today | (same) |
@@ -94,7 +96,8 @@ there is one): 3 to 4.
 ## In play (HUD)
 
 Labels one word each: Clover / Bramble (or u/name, whole: up to 20 characters, shrunk to fit, two lines at
-most on the narrowest screens), Now, Next, Best chain (was Best), Combo, Hits (was Bonks),
+most on the narrowest screens), Now, Next, Best chain (was Best), Combo, Bonks (the BONK! count, as on the result card;
+briefly Hits, which read as a good stat),
 Sundown x1.5. Combo reads x1.3 (was x1.30) and is the live combo: back to x1 when the 2 s combo
 window runs out or after a bonk (it showed the run's best). Sound is a corner icon button (aria-label "Sound",
 aria-pressed; was the text "Sound on" in the bottom bar). Twist tag under the clock is the twist name.
@@ -129,6 +132,7 @@ Row full!, Combo x1.3 (was x1.30), 2 acorns in, Planter full!, 3 chain!, You win
 | Item | Before | After |
 |---|---|---|
 | Title | You took the Golden Carrot! / u/X held on / Planter overflowed | (same), but a won run first reads You beat u/X! (no carrot) until the server confirms the Golden Carrot (then the title and the carrot pop); an unranked win stays You beat u/X! |
+| Title, racing your own run (you held it at the start) | You beat u/you! / You took the Golden Carrot! / u/you held on | You beat your own run! until the server confirms, then New record! with the margin line You beat your own run by 197.; a loss reads Your record stands; the rival score label reads Your record (was Their score) |
 | Margin, loss (no Golden Carrot) | Lost by 40. | Leads with the first true one of: New best! / Best today! / +120 from last run. / 4 chain! (3 or more) / Lasted all 45s., then Lost by 40. (or Tied.). From this device's past scores (localStorage crate-rain-runs) and the run; none true: unchanged. After an overflow: the brag, then Column 3 filled at 36.2s. (the title says the loss). Wins unchanged. |
 | Margin, KO | Column 3 filled up at 36.2s. | Column 3 filled at 36.2s. |
 | Took it | Everyone today now races your run. | Everyone now races your run. |
@@ -176,6 +180,7 @@ the Hall of Hoppers); its first heading "Carrot Log" is "Today's holders".
 |---|---|
 | Nobody has taken the Golden Carrot today. Bramble the fox still holds it. | Bramble the fox still holds it. |
 | u/X took it from u/Y with 1,234 | u/X took it from u/Y: 1,234 |
+| u/X took it from u/X: 1,234 (holder raised their own record) | u/X raised their record: 1,234 |
 | Day 3 · held by Bramble the fox · 1,234 | Day 3 · Bramble the fox · 1,234 |
 
 ## Thread comments and posts (src/shared/social.ts, posted by the server)
@@ -183,9 +188,11 @@ the Hall of Hoppers); its first heading "Carrot Log" is "Today's holders".
 | Item | Before | After |
 |---|---|---|
 | Share comment | Clover's Crate Rain Day 12: 2,123 vs 1,980 (+143). Took the Golden Carrot. Goal met. Streak 4, Sprout. | 2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next? (from a player: 2,123 on Day 12: took the Golden Carrot from Alice by 143. Streak 4. Who's next?) |
+| Share comment, your own run beaten | 1,327 on Day 2: took the Golden Carrot from clover by 197. Who's next? | 1,327 on Day 2: raised my own record by 197. Who's next? |
 | Share, loss | Clover's Crate Rain Day 12: 870 vs 1,412 (-542). The Top Hopper held on. | 870 on Day 12: the Golden Carrot held. Can you take it? |
 | Share, comeback | ... Came from behind at Sundown. | ... snatched the Golden Carrot by 12 at Sundown. ... |
 | Takeover reply | Alice took the Golden Carrot from Bob, 1,412 to 1,063 (best chain 4). | Alice took the Golden Carrot from Bob with 1,412 on Day 12. Who's next? |
+| Takeover reply, holder raised their record | clover took the Golden Carrot from clover with 1,327 on Day 2. Who's next? | clover raised their record to 1,327 on Day 2. Who's next? |
 | Milestone reply | Alice just made run number 25 of the day, and the garden is getting busy. Bramble the fox holds the Golden Carrot with 1,063. | Run 25 today, by Alice. Bramble the fox holds the Golden Carrot with 1,063. |
 | Sticky prompt | Garden Gossip, day 12. Hit Share after a run and your result lands here. / Today is Acorn Season: Each throw has one more acorn in it. Post your score or what tripped you up. / recap | Garden Gossip, Day 12: Acorn Season. Share your run and reply to others. / recap |
 | Recap | Yesterday's Golden Carrot is currently held by Alice with 1,412 after 37 runs. Top: ... | Yesterday: Alice holds the Golden Carrot with 1,412 after 37 runs. Top: ... |

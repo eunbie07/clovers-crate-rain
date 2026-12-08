@@ -149,6 +149,16 @@ void test('shareText names the player you took the Golden Carrot from (same word
   assert.equal(shareText({ ...base, opponent: { name: HOUSE_LABEL, score: 1958 } }), "2,123 on Day 12: took the Golden Carrot. Who's next?");
 });
 
+void test('shareText: a holder who beats their own run raised their record (never took it from themselves)', () => {
+  const base = { dayIndex: D, endT: 45_000, score: 1327, opponent: { name: 'clover', score: 1130 }, self: true };
+  assert.equal(shareText({ ...base, result: 'took_throne' }), "1,327 on Day 12: raised my own record by 197. Who's next?");
+  assert.equal(shareText({ ...base, result: 'took_throne', opponent: { name: 'u/clover', score: 1130 } }), shareText({ ...base, result: 'took_throne' }));
+  // Losing to your own run names nobody.
+  const held = shareText({ ...base, score: 1000, result: 'defended' });
+  assert.equal(held, '1,000 on Day 12: the Golden Carrot held. Can you take it?');
+  assert.doesNotMatch(held, /clover/);
+});
+
 void test('shareText spends no words on the goal', () => {
   const base = { dayIndex: D, endT: 45_000, score: 870, result: 'defended' as const, opponent: { name: 'Alice', score: 1412 } };
   assert.equal(shareText({ ...base, goalMet: true }), shareText(base));
@@ -189,6 +199,12 @@ void test('dethroneText: one line, plain names, score and day, asks who is next'
   const house = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, dayIndex: D });
   assert.equal(house, "Alice took the Golden Carrot from Bramble the fox with 1,412 on Day 12. Who's next?");
   assert.doesNotMatch(house, /u\/|\n/);
+});
+
+void test('dethroneText: a holder raising their own record is never named twice', () => {
+  const t = dethroneText({ user: 'clover', prev: 'clover', score: 1327, dayIndex: D });
+  assert.equal(t, "clover raised their record to 1,327 on Day 12. Who's next?");
+  assert.doesNotMatch(t, /from|u\//);
 });
 
 void test('shouldAnnounceDethrone: first 5 per day always, then at most one per hour', () => {

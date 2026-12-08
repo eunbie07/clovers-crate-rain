@@ -103,7 +103,9 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     data.log
       .slice(0, 5)
       .map((e): [string, string] => [
-        `${displayName(e.user)} took it from ${displayName(e.prev)}: ${e.score.toLocaleString('en-US')}`,
+        e.user === e.prev
+          ? `${displayName(e.user)} raised their record: ${e.score.toLocaleString('en-US')}`
+          : `${displayName(e.user)} took it from ${displayName(e.prev)}: ${e.score.toLocaleString('en-US')}`,
         e.user,
       ])
   );
@@ -234,6 +236,10 @@ let nudge: string | null = null;
 /** Score to beat on the next siege (null once you hold the throne). */
 let target: number | null = null;
 
+/** The signed-in player (plain name), so a holder racing their own run is not told they beat themselves. */
+let me: string | null = null;
+const isMe = (name: string): boolean => me !== null && sameName(name, me);
+
 /** Last local result, so the server reply can refine the same card. */
 let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: boolean } | null = null;
 
@@ -255,17 +261,19 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   openPane(null, 'result');
   // A win is only over the rival raced until the server says the Golden Carrot moved (someone may
   // have set a higher score meanwhile): showServerResult upgrades it, carrot and all.
+  const self = isMe(r.ghostName);
   el('result-title').textContent = r.ko
     ? 'Planter overflowed'
     : r.win
-      ? `You beat ${titleName(r.ghostName)}!`
-      : `${titleName(r.ghostName)} held on`;
+      ? self ? 'You beat your own run!' : `You beat ${titleName(r.ghostName)}!`
+      : self ? 'Your record stands' : `${titleName(r.ghostName)} held on`;
   showCell('result-carrot', false);
   setText('share-preview', null);
   setText('result-sub', null);
   setText('result-margin', marginLine(r, brag));
   target = r.win ? null : r.ghostScore;
   el('r-score').textContent = r.score.toLocaleString('en-US');
+  el('r-ghost-label').textContent = self ? 'Your record' : 'Their score';
   el('r-ghost-name').textContent = r.ghostName;
   el('r-ghost-name').title = r.ghostName;
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
@@ -315,12 +323,14 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   if (s.result === 'took_throne') {
     // Only a confirmed take (never a practice run or an unconfirmed win): the signature sound, muted with the rest.
     sfx.goldenCarrot();
-    el('result-title').textContent = 'You took the Golden Carrot!';
+    // Beating your own run as the holder raises your record; it takes nothing from anyone.
+    const self = shown !== null && isMe(shown.r.ghostName);
+    el('result-title').textContent = self ? 'New record!' : 'You took the Golden Carrot!';
     // The throne holder's run is the ghost every later siege today races (run/start).
-    setText('result-margin', 'Everyone now races your run.');
+    setText('result-margin', self && shown ? `You beat your own run by ${num(shown.r.score - shown.r.ghostScore)}.` : 'Everyone now races your run.');
   } else if (s.result === 'defended') {
     // A knock-out keeps its own title: the server only says the throne held, not how the run ended.
-    if (!shown?.r.ko) el('result-title').textContent = `${titleName(holder)} held on`;
+    if (!shown?.r.ko) el('result-title').textContent = isMe(s.champion.username) ? 'Your record stands' : `${titleName(holder)} held on`;
     if (s.beatOpponent)
       setText('result-margin', `Won, but ${holder} got ${num(s.throneScore)} first.`);
   }
@@ -362,15 +372,18 @@ const showStartInfo = (today: Today): void => {
   // when there is none). Name and phrase are separate no-wrap pieces, so a line break only falls
   // between them (never inside "the Golden Carrot").
   const house = today.ghostName === HOUSE_LABEL;
-  el('s-champ').textContent = house ? 'Bramble' : today.ghostName;
+  // The holder sees their own score to beat, not their own name.
+  const self = today.username !== null && today.ghostUser === today.username;
+  el('s-champ').textContent = self ? 'Beat your own' : house ? 'Bramble' : today.ghostName;
+  el('s-champ-what').textContent = self ? 'record:' : 'holds the Golden Carrot:';
   el('s-champ').title = today.ghostName;
   el('s-champ-score').textContent = num(today.ghost.final.score);
   const initial = el('s-champ-initial');
   initial.textContent = today.ghostName.replace(/^u\//, '').charAt(0).toUpperCase();
-  initial.classList.toggle('hidden', house);
+  initial.classList.toggle('hidden', house || self);
   const avatar = el('s-champ-avatar');
   if (avatar instanceof HTMLImageElement) {
-    const url = house ? null : today.ghostAvatar;
+    const url = house || self ? null : today.ghostAvatar;
     showAvatar(avatar, avatar, url);
     if (url && !avatar.classList.contains('hidden')) initial.classList.add('hidden');
     else if (url)
@@ -463,6 +476,8 @@ const boot = async (): Promise<void> => {
   let pending: { id: string; result: RunResult; ghost: Timeline | null } | null = null;
   /** The rival timeline of the ranked run in progress (for the comment preview's comeback words). */
   let runGhost: Timeline | null = null;
+  /** The newest holder's run this session knows (the last ranked rival, or your own run once you take it): practice races it. */
+  let practiceOpp: RunOpponent | null = null;
   const sharePreview = el('share-preview');
   /** The comment text the post button sends, quoted under it (null hides the line). */
   const showPreview = (text: string | null): void => setText('share-preview', text === null ? null : `“${text}”`);
@@ -624,7 +639,7 @@ const boot = async (): Promise<void> => {
       // Practice never posts: the last ranked run's share button goes with it.
       if (practice) sharedRunId = null;
       el(overlay).classList.add('hidden');
-      view?.startRun();
+      view?.startRun(practiceOpp ?? undefined);
       syncAttract();
       if (view) music('run');
       return;
@@ -673,6 +688,7 @@ const boot = async (): Promise<void> => {
       failView(lastFail, null, true);
       return;
     }
+    practiceOpp = opp;
     el(overlay).classList.add('hidden');
     view.startRun(opp);
     syncAttract();
@@ -716,6 +732,7 @@ const boot = async (): Promise<void> => {
       pending = null;
       playsLeft = r.data.playsLeft;
       sharedRunId = p.id;
+      if (r.data.result === 'took_throne' && me !== null) practiceOpp = { ghost: p.result.timeline, ghostName: `u/${me}` };
       showServerResult(r.data, today.day);
       // The same words the server posts (shared/social.ts shareText, from the recorded result); the
       // server's own text replaces it once posted.
@@ -728,6 +745,7 @@ const boot = async (): Promise<void> => {
           endT: p.result.timeline.final.endT,
           streak: r.data.streak,
           comeback: p.ghost ? comebackOf(p.result.timeline, p.ghost, today.rules) : null,
+          self: isMe(p.result.ghostName),
         })
       );
       setText('result-msg', null);
@@ -806,6 +824,8 @@ const boot = async (): Promise<void> => {
   /** Fills the start card from `today` (first load, and again after a successful reconnect). */
   const applyToday = (): void => {
     const info = TWIST_INFO[today.twistId];
+    me = today.username;
+    practiceOpp = null;
     el('twist-chip').textContent = info.name;
     el('twist-rule').textContent = info.blurb;
     el('start-day').textContent = `Day ${today.dayNumber}`;
@@ -829,7 +849,7 @@ const boot = async (): Promise<void> => {
           openPane('pane-log');
         // Who the champion took the throne from (newest log entry, when it is theirs).
         const last = log?.log[0];
-        if (today.ghostName === champ && last && displayName(last.user) === champ)
+        if (today.ghostName === champ && last && displayName(last.user) === champ && last.user !== last.prev)
           setText('start-from', `${champ} took it from ${displayName(last.prev)}.`);
       });
     }

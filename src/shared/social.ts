@@ -85,6 +85,8 @@ export type ShareInput = {
   streak?: number;
   /** Server-derived from the run's timeline vs the ghost's (see comebackOf). */
   comeback?: Comeback | null;
+  /** The ghost raced was the player's own run (they held the Golden Carrot when the run started). */
+  self?: boolean;
 };
 
 /** Close finish: within 50 points or within 3% of the rival's score, whichever is larger. */
@@ -103,6 +105,7 @@ const rivalPlayer = (name: string): string | null =>
 const outcome = (o: ShareInput, esc: (s: string) => string): string => {
   const d = o.score - o.opponent.score;
   if (o.result === 'took_throne') {
+    if (o.self && d > 0) return `raised my own record by ${fmt(d)}`;
     const who = rivalPlayer(o.opponent.name);
     if (who !== null && d > 0) return `took the Golden Carrot from ${esc(who)} by ${fmt(d)}`;
     return d > 0 && isClose(d, o.opponent.score) ? `snatched the Golden Carrot by ${fmt(d)}` : 'took the Golden Carrot';
@@ -193,12 +196,14 @@ export const siegeNumberLine = (n: number): string => {
   return next === null ? first : `${first} ${fmt(next - n)} more to milestone ${fmt(next)}.`;
 };
 
-/** App reply under Garden Gossip when the Golden Carrot changes hands (one line, invites the next try). */
+/** App reply under Garden Gossip when the Golden Carrot changes hands, or its holder raises their own record (one line, invites the next try). */
 export const dethroneText = (
   o: { user: string; prev: string; score: number; dayIndex: number },
   md = false
 ): string => {
   const esc = md ? mdEscape : (x: string): string => x;
+  if (o.user === o.prev)
+    return `${esc(displayName(o.user))} raised their record to ${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}. Who's next?`;
   return `${esc(displayName(o.user))} took the Golden Carrot from ${esc(displayName(o.prev))} with ${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}. Who's next?`;
 };
 

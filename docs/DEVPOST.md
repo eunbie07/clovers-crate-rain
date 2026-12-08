@@ -38,7 +38,7 @@ Most falling-block games give you the crate. I wanted to flip that: you are the 
 
 ## How we built it
 
-Devvit Web with a Hono server and Redis. 174 unit tests pass (`npm run test:unit`). The game view is Three.js, and the 3D models, characters and textures are drawn in code, and music and sound effects are generated with Web Audio. The only bundled third-party asset is the Fredoka UI font (three weights, from @fontsource/fredoka, SIL Open Font License 1.1). No AI-generated images are shipped. The engine in `src/shared/engine` is deterministic and uses integer scoring, so the same rules and seed give the same planter on every phone. The rabbit layer in `src/rabbit/run.ts` sits on top of the engine and handles homing, the lock and the hop.
+Devvit Web with a Hono server and Redis. 176 unit tests pass (`npm run test:unit`). The game view is Three.js, and the 3D models, characters and textures are drawn in code, and music and sound effects are generated with Web Audio. The only bundled third-party asset is the Fredoka UI font (three weights, from @fontsource/fredoka, SIL Open Font License 1.1). No AI-generated images are shipped. The engine in `src/shared/engine` is deterministic and uses integer scoring, so the same rules and seed give the same planter on every phone. The rabbit layer in `src/rabbit/run.ts` sits on top of the engine and handles homing, the lock and the hop.
 
 ## How this relates to my other entry
 

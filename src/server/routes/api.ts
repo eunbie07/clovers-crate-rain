@@ -304,6 +304,7 @@ api.get('/splash', async (c) => {
       playsLeft: playsLeftFrom(used, MAX_PLAYS_PER_DAY),
       streak: liveStreak(streak, d.index),
       latest: throne && last ? { user: last.user, agoMs: Math.max(0, now - last.at) } : null,
+      self: !!username && throne?.user === username,
     });
   } catch (error) {
     console.error('splash failed', error);
@@ -755,6 +756,7 @@ api.post('/share', async (c) => {
       goalMet: h.goal === '1',
       streak,
       comeback: isComeback(h.comeback) ? h.comeback : null,
+      self: h.opp === username,
     };
     // The comment body is escaped for Reddit markdown; the response keeps the plain text for the UI.
     const text = shareText(input);

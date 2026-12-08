@@ -82,6 +82,8 @@ export class Duel {
   private popStacks = 0;
   private leadSign = 0;
   private leadCalloutT = -10;
+  /** A first pass made inside the 2 s quiet window: its callout still shows once the window ends. */
+  private passOwed = false;
   /** Bramble's lead bubble (in his tag): when it last showed (vclock) and the lead it showed. */
   private leadNote = { v: -10, lead: 0 };
   /** A lead change waiting for the bubble (rate limited: one every LEAD_BUBBLE_GAP s). */
@@ -179,6 +181,7 @@ export class Duel {
     this.popStacks = 0;
     this.leadSign = 0;
     this.leadCalloutT = -10;
+    this.passOwed = false;
     this.leadNote = { v: -10, lead: 0 };
     this.leadPending = false;
     this.lastStandShown = false;
@@ -862,8 +865,13 @@ export class Duel {
           this.leadCalloutT = this.vclock;
         }
         this.leadPending = true;
+        this.passOwed = sign > 0 && !quiet && this.hud.passText(shortName(this.today.ghostName)) !== null;
         this.leadSign = sign;
       }
+    } else if (this.passOwed && this.mode === 'playing' && sign > 0 && quiet && this.hud.free(PRIO.info)) {
+      const pass = this.hud.passText(shortName(this.today.ghostName));
+      if (pass !== null) this.hud.callout(this.hud.takePass(pass), 'good small', PRIO.info);
+      this.passOwed = false;
     }
     // Siege damage on both sides, from the lead and the hits taken (display only).
     const scale = Math.max(250, this.today.ghost.final.score * 0.45);

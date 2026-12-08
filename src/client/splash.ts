@@ -41,6 +41,7 @@ const showLive = async (): Promise<void> => {
     text.textContent = ` holds the Golden Carrot: ${data.champion.score.toLocaleString('en-US')}`;
   }
   if (startButton && data.playsLeft <= 0) startButton.textContent = 'See the Golden Carrot';
+  else if (startButton && data.self) await challenge(startButton, `Beat your own ${data.champion.score.toLocaleString('en-US')}`);
   else if (startButton && data.champion.username !== HOUSE_NAME) await challenge(startButton, `Beat u/${data.champion.username}`);
 };
 

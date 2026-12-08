@@ -95,7 +95,7 @@ The playtest subreddit is set in `devvit.json` under `dev.subreddit`.
 
 Made by u/Equivalent_Paint5450. Art and sound are generated in code, and there are no third-party game assets.
 
-Fonts: [Fredoka](https://fonts.google.com/specimen/Fredoka), [Cinzel](https://fonts.google.com/specimen/Cinzel) and [Alegreya](https://fonts.google.com/specimen/Alegreya), bundled via `@fontsource`, SIL Open Font License 1.1.
+Font: [Fredoka](https://fonts.google.com/specimen/Fredoka), the only bundled font (three weights, via `@fontsource/fredoka`), SIL Open Font License 1.1.
 
 ## License
 

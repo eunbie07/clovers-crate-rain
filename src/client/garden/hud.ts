@@ -103,6 +103,8 @@ export class Hud {
   private flashT = 0;
 
   onStart: () => void = () => {};
+  /** The header changed height (the Sundown chip came or went): the view re-frames and re-places what sits under it. */
+  onLayout: () => void = () => {};
   onAgain: () => void = () => {};
   onResume: () => void = () => {};
   onMute: () => void = () => {};
@@ -298,8 +300,11 @@ export class Hud {
   }
 
   setLastStand(on: boolean, mult: string): void {
-    if (this.lastStand.hidden === on) this.lastStand.hidden = !on;
     this.set(this.lsMult, mult);
+    if (this.lastStand.hidden === on) {
+      this.lastStand.hidden = !on;
+      this.onLayout();
+    }
   }
 
   /** True when a message of priority `prio` may take the slot now. */
