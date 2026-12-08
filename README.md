@@ -1,16 +1,16 @@
 # Clover's Crate Rain
 
-A 45-second daily duel that lives inside a Reddit post. You are Clover the rabbit, standing on a stack of produce crates in a garden planter. You race the current Top Hopper's real recorded run, and every chain they made comes at you as acorns. The subreddit's Garden Gossip comment thread narrates the day: Golden Carrot changes, run-count milestones and a closing recap.
+A 45-second daily duel that lives inside a Reddit post. You are Clover the rabbit, standing on a stack of produce crates in a garden planter. You place crates with your own body: the next crate follows Clover, locks onto his column and drops after a short warning, so you hop out of the way. You race the current Top Hopper's real recorded run, shown as Bramble the fox on the planter rim, and every chain they made comes at you as acorns. Their score is shown live. The subreddit's Garden Gossip comment thread narrates the day: Golden Carrot changes, run-count milestones and a closing recap.
 
 If you beat the Top Hopper's score in 45 seconds, you hold the Golden Carrot and your run becomes the one the next person has to beat.
 
-I built it on Devvit Web for the Reddit Game of the Day Hackathon. Day 1 was Dec 7, 2026, on my test subreddit (under 200 members). The app is uploaded there but isn't published.
+I built it on Devvit Web for the Reddit Game of the Day Hackathon. It is a separate entry from Throne of Chains and reuses that project's server and deterministic engine; what is new is the input model (you are the piece) and the 3D view. The game is 3D (Three.js) and needs WebGL. There is no 2D fallback: without WebGL it shows a card saying so. Day numbers count from Dec 7, 2026 (Day 1, the day the engine shipped), and the in-app footer says launched Dec 8, 2026. It runs on my test subreddit (under 200 members) and isn't published.
 
 ## How to play
 
 1. Open the post and tap **Start hopping**.
-2. Tap a column and Clover hops there. After a short warning, a crate drops on the column Clover just left. You can see the next two crates.
-3. Don't stand under a falling crate: that gets you bonked.
+2. Tap a column and Clover hops there. The next crate follows him, locks onto his column and falls at least 0.7 seconds later.
+3. Stand under a falling crate and you get bonked: 1 second stunned and your combo resets. Never a knock-out.
 4. Three or more matching crates that touch (up, down, left, right) pop. Whatever sits above falls, and if that makes a new match, it chains.
 5. Pop again within 2 seconds of your last pop and you build a speed combo, up to 4 stacks.
 6. A new row of soil pushes up from the bottom every 7 seconds. Overflow the planter and your run ends.
@@ -41,7 +41,7 @@ Crates differ in shape as well as color, so you can play without telling the col
 - 3 ranked runs per day. Offline practice is unlimited and records nothing.
 - Every day opens with **Bramble the fox** holding the Golden Carrot. Bramble is a bot run, so the first player always has someone to beat.
 - Golden Carrot changes go into the Carrot Log, shown with the day's top 10 on the result card.
-- A stickied Garden Gossip comment sits on each game post. The app replies there when the Golden Carrot changes hands (the first 5 changes of a day, then at most one an hour), when the day's run count reaches 5, 10, 25, 50, 100, 250, 500 or 1000, and when the day closes (Top Hopper, top 3, run count). The close job runs at 02:05 UTC.
+- A stickied Garden Gossip comment sits on each game post. The app replies there when the Golden Carrot changes hands (the first 5 changes of a day, then at most one an hour), when the day's run count reaches 5, 10, 25, 50, 100, 250, 500 or 1000, and when the day closes (Top Hopper, top 3, run count). The close job runs at 02:05 UTC. The new day's Garden Gossip comment, posted at 00:05 UTC, can carry a recap of the day before, marked as not final.
 - After a run, **Share to Garden Gossip** posts a one-line result as a reply from your account. It only posts when you press it. The line changes with the result: took the Golden Carrot, snatched it by a narrow margin, fell short, held on, or came back from behind (at Sundown, or at the 30 s mark on r2 days). The server works out the comeback from the stored timelines, not from the client. A met daily goal and a streak of 2+ days are appended.
 - The result card tells you which run of the day yours was and how far the next milestone is.
 - The Hall of Hoppers keeps each finished day's Top Hopper permanently. The result card shows the latest 14.
@@ -62,7 +62,8 @@ The server doesn't replay inputs, though. These checks catch impossible timeline
 ## Tech
 
 - **Devvit Web**: inline splash (`splash.html`) and an expanded game view (`game.html`).
-- **Phaser 4** for the game. All art is drawn in code. Sound is synthesized with Web Audio.
+- **Three.js** for the 3D garden (`src/client/gardenview.ts`, `src/client/garden/`), loaded by dynamic import. All art is drawn in code. Sound is synthesized with Web Audio. `src/rabbit/run.ts` is the input layer over the engine. `view2d.ts` (Phaser) and `three/` are older views, kept in the repo but not loaded.
+- **WebGL required.** `game.ts` probes for it and shows a "This game needs WebGL" card otherwise.
 - **Hono** routes in `src/server`: `/api/splash`, `/api/today`, `/api/run/start`, `/api/run/submit`, `/api/log`, `/api/share`, `/api/subscribe`. Internal endpoints: menu (create post, create today's post, run self-test), triggers (app install and upgrade), and scheduler (`daily-post` at 00:05 UTC, `day-close` at 02:05 UTC).
 - **Redis** keys:
   - `day:{date}:throne`, `:house`, `:lb`, `:plays`, `:log`, `:total`, `:thread`, `:post`, `:closed`
@@ -83,11 +84,11 @@ npm run login          # one-time devvit login
 npm run dev            # devvit playtest on the dev subreddit
 npm run build          # vite build
 npm run test:types     # tsc --build
-npm run test:unit      # node test runner on src/**/*.test.ts (120 tests)
+npm run test:unit      # node test runner on src/**/*.test.ts (124 tests)
 npx devvit upload      # upload a new app version
 ```
 
-On the dev subreddit, a moderator can run **Run self-test** from the subreddit menu. It runs 13 server checks (Redis, compare-and-set, the Garden Gossip comment, validation, the Hall of Hoppers, flair) and logs one `[SELFTEST]` line per check.
+On the dev subreddit, a moderator can run **Run self-test** from the subreddit menu. It runs 14 server checks (Redis, compare-and-set, the Garden Gossip comment, validation, the Hall of Hoppers, flair) and logs one `[SELFTEST]` line per check.
 
 The playtest subreddit is set in `devvit.json` under `dev.subreddit`.
 
