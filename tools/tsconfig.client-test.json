@@ -16,6 +16,8 @@
   "include": [
     "../src/client/**/*.test.ts",
     "../src/client/run.ts",
+    "../src/client/music.ts",
+    "../src/client/audio.ts",
     "../src/client/quality.ts",
     "../src/client/viewmode.ts",
     "../src/client/playview.ts",

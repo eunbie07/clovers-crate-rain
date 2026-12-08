@@ -23,7 +23,7 @@ let ctx: AudioContext | null = null;
 let muted = readStore(MUTE_KEY) === '1';
 
 export const unlockAudio = (): void => {
-  if (!ctx) {
+  if (!ctx || ctx.state === 'closed') {
     try {
       ctx = new AudioContext();
     } catch {
@@ -45,9 +45,12 @@ export const setMuted = (m: boolean): void => {
 
 // Hidden page: silence. Coming back, the garden view (or the next gesture's unlockAudio) resumes it,
 // so a paused run stays quiet.
-document.addEventListener('visibilitychange', () => {
-  if (ctx && document.hidden) void ctx.suspend();
-});
+// (Guarded so node unit tests can import this module.)
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (ctx && ctx.state === 'running' && document.hidden) void ctx.suspend();
+  });
+}
 
 const tone = (freq: number, dur: number, type: OscillatorType, vol: number, delay = 0, slideTo?: number): void => {
   if (muted || !ctx || ctx.state !== 'running') return;
