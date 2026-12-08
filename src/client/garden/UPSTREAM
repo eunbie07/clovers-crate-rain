@@ -247,3 +247,5 @@ HUD juice, Dec 9 (presentation only, not upstream):
                step per chain length (c5 at 320 px: 29 px, about 60% of the board). #time.last5: soft red ring and a
                1 s g-tick pulse (scale 1.08). .laststand: gold gradient, glow, one g-shine sweep each time it shows.
                prefers-reduced-motion: chain callout fades only, no pulse, no shine.
+  hud.ts / garden.css  Chain-callout gradient copy (::after) wrapped in @supports background-clip:text, so no gradient box
+               where unsupported. #time.last5 only while 0 < remaining < 5 (no pulse at 0.0). .low unchanged.

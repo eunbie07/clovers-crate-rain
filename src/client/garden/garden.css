@@ -414,18 +414,21 @@
   transform: rotate(-6deg);
   animation-name: g-chain;
 }
-/* The gradient over the fill only (stroke 0), on top of the stroked base text. */
-.game-garden .callout.chain::after {
-  content: attr(data-text);
-  position: absolute;
-  inset: 0;
-  padding: 0 6px;
-  color: transparent;
-  background: linear-gradient(180deg, #fffbe0 0%, #ffe15a 40%, #ffb020 75%, #ff8a10 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-stroke: 0;
-  text-shadow: none;
+/* The gradient over the fill only (stroke 0), on top of the stroked base text.
+   Only where it can clip to text; else the solid gold base shows. */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .game-garden .callout.chain::after {
+    content: attr(data-text);
+    position: absolute;
+    inset: 0;
+    padding: 0 6px;
+    color: transparent;
+    background: linear-gradient(180deg, #fffbe0 0%, #ffe15a 40%, #ffb020 75%, #ff8a10 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+  }
 }
 .game-garden .callout.chain.c2 {
   font-size: clamp(22px, 7vw, 38px);

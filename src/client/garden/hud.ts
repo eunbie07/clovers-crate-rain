@@ -251,7 +251,7 @@ export class Hud {
     this.set(this.time, sec.toFixed(1));
     const low = sec < 10;
     if (this.time.classList.contains('low') !== low) this.time.classList.toggle('low', low);
-    const last = sec < 5;
+    const last = sec > 0 && sec < 5;
     if (this.time.classList.contains('last5') !== last) this.time.classList.toggle('last5', last);
   }
 
