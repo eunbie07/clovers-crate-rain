@@ -399,7 +399,9 @@ export class Duel {
         this.wall.flashLane(e.col);
         break;
       case 'crestLand':
+        // The next crate pops in at its waiting spot over him (never a detached mini crate drifting in).
         this.crestPop = 0;
+        this.crestX = this.rabbit.worldX;
         this.lastLandT = e.t;
         if (!e.placed) {
           sfx.reject();
@@ -491,11 +493,11 @@ export class Duel {
         this.crestX += Math.sin(now * 60) * 0.02 * k;
       }
     }
-    this.crestPop = Math.min(1, this.crestPop + dt * 5);
+    this.crestPop = Math.min(1, this.crestPop + dt * 10);
     const pop = this.crestPop < 1 ? 1 - Math.pow(1 - this.crestPop, 3) : 1;
     const sinceLock = now - this.lockV;
     const punch = c.falling && sinceLock < 0.2 ? Math.sin((sinceLock / 0.2) * Math.PI) * 0.16 : 0;
-    this.wall.handPose = { x: this.crestX + wobble, y: y + (1 - pop) * 0.6, z, s: (0.25 + 0.75 * pop) * (1 + punch) };
+    this.wall.handPose = { x: this.crestX + wobble, y, z, s: (0.8 + 0.2 * pop) * (1 + punch) };
 
     // The rule on the board: the badge fills while the crate follows him, snaps orange at the lock
     // and drains over the warning; the ring on the landing spot and the drop line count with it.
@@ -504,15 +506,15 @@ export class Duel {
     const tcol = c.falling ? c.col : Math.max(0, Math.min(COLS - 1, Math.round(this.crestX + (COLS - 1) / 2)));
     this.cue.update(now, {
       crateX: this.crestX + wobble,
-      crateY: y + (1 - pop) * 0.6,
-      badgeY: c.falling ? top : y + (1 - pop) * 0.6,
+      crateY: y,
+      badgeY: c.falling ? top : y,
       charge: c.falling ? null : charge,
       left: c.falling ? Math.min(1, Math.max(0, (c.landT - t) / Math.max(1, c.landT - c.lockT))) : null,
       targetX: c.falling ? cellX(c.col) : this.crestX,
       targetY: this.wall.surfaceY(tcol),
       lineBottom: tcol === here || Math.abs(this.rabbit.worldX - (c.falling ? cellX(c.col) : this.crestX)) < 0.5 ? this.rabbit.worldY + RABBIT_H + 0.2 : 0,
       sinceLock,
-      visible: playing && pop > 0.6,
+      visible: playing,
     });
     // The crate's shadow: on Clover's head when he is under it, otherwise on the stack top.
     const under = c.falling && c.col === here && Math.abs(this.rabbit.worldX - cellX(c.col)) < 0.45;
@@ -553,6 +555,7 @@ export class Duel {
       threat: playing ? threat : 0,
       look,
       lookX: this.crestX,
+      final: playing && this.s.rules.durationMs - t < 10_000,
     });
   }
 
@@ -647,8 +650,8 @@ export class Duel {
     if (info.step >= 3) sfx.thump(info.step);
     this.siege.answer(info.x, info.y, this.vclock, info.step);
     sfx.shoot();
+    if (this.run) this.rabbit.cheer(this.vclock, info.step);
     if (info.step >= 2) {
-      if (this.run) this.rabbit.cheer(this.vclock);
       this.dbg.chainStep = info.step;
       this.dbg.chainV = this.vclock;
       this.hud.callout(`${info.step} chain!`, info.step >= 4 ? '' : 'small', PRIO.chain);

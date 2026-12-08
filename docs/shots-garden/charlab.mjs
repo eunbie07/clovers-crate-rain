@@ -21,6 +21,8 @@ try {
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`http://localhost:${PORT}/index.html`);
   await page.waitForFunction(() => 'shoot' in window);
+  console.log('build ms (incl. classes):', await page.evaluate(() => window.buildMs));
+  page.on('console', (m) => { if (m.type() === 'warning') errors.push(m.text()); });
   for (const who of ['clover', 'bramble']) {
     await page.evaluate((w) => window.shoot(w), who);
     await page.locator('canvas').screenshot({ path: `${OUT}mochi-${who}-states.png` });

@@ -141,8 +141,14 @@ export class Bed {
     }
     // Acorns that landed in the planter: one big acorn lying in its cell (cap up, tipped a little).
     const stoneGeo = acornGeometry();
+    // At 0.85 size (never taller than the cell), resting on the block or soil below: its lowest
+    // point on the cell floor, the contact shadow under it (at 0.7 and centred it seemed to float).
     stoneGeo.rotateZ(0.5);
-    stoneGeo.scale(0.7, 0.7, 0.7);
+    stoneGeo.computeBoundingBox();
+    const sb = stoneGeo.boundingBox ?? new THREE.Box3(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(0, 0.5, 0));
+    const sk = Math.min(0.85, 0.96 / Math.max(0.01, sb.max.y - sb.min.y));
+    stoneGeo.scale(sk, sk, sk);
+    stoneGeo.translate(0, -0.48 - sb.min.y * sk, 0);
     this.stones = new THREE.InstancedMesh(stoneGeo, toon(0xffffff, { vertexColors: true }), CAP);
     const stoneInk = new THREE.InstancedMesh(outlineGeometry(stoneGeo, 0.035), inkMaterial(), CAP);
     stoneInk.instanceMatrix = this.stones.instanceMatrix;
@@ -596,7 +602,7 @@ export class Bed {
       this.s.set(scale * (2 - sqY), scale * sqY, scale);
       this.m.compose(this.p, this.q, this.s);
       if (p.v === STONE) {
-        this.shadowP.set(p.x, p.y - 0.47 * scale, 0.08);
+        this.shadowP.set(p.x, p.y - 0.47 * scale + 0.01, 0.08);
         this.shadowS.set(0.9 * scale, 1, 0.75 * scale);
         this.shadowM.compose(this.shadowP, this.shadowQ, this.shadowS);
         this.stoneShadow.setMatrixAt(ns, this.shadowM);

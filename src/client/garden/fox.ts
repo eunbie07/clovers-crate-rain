@@ -13,7 +13,8 @@ import { meadowHeight as terrainHeight } from './terrain';
 import { acornGeometry } from './produce';
 import { inkMaterial, outline, outlineGeometry, toon } from './toon';
 import { CHARACTER_STYLE } from './style';
-import { type Face, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, noseMouth, part as mochiPart, softShadow, taperBall, tintOutline, zone } from './mochi';
+import { type Face, type MouthKind, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, mouthGeo, noseMouth, onHead, part as mochiPart, softShadow, taperBall, tintOutline, zone } from './mochi';
+import { type Blob, type Skin, buildSkin, skinMesh, ss } from './skin';
 
 const MOCHI = CHARACTER_STYLE === 'mochi';
 
@@ -375,7 +376,8 @@ export class Fox {
    */
   private buildPerch(): void {
     this.foxBody.position.copy(PERCH);
-    this.foxBody.rotation.y = -0.75;
+    // Turned toward the board (mochi: less, so both eyes read from the game camera).
+    this.foxBody.rotation.y = MOCHI ? -0.42 : -0.75;
     this.foxBody.scale.setScalar(FOX_SCALE);
     if (MOCHI) this.foxFace = buildMochiFox(this.foxBody);
     else buildFox(this.foxBody);
@@ -410,12 +412,13 @@ export class Fox {
   }
 
   /** Mochi eyes and brows (null in classic). */
-  private foxFace: { eyes: THREE.Object3D; brows: THREE.Object3D } | null = null;
+  private foxFace: FoxFace | null = null;
+  private shockT = -10;
   private blinkT = 0;
 
   /** Mochi: a stubby front paw at his side holding the acorn beside him (never over his face). */
   private buildMochiArm(): void {
-    this.arm.position.set(0.95, 1.2, 0.35);
+    this.arm.position.set(0.88, 1.05, 0.4);
     this.arm.userData.dynamic = true;
     const paw = new THREE.Mesh(
       mergeMochi([mochiPart(0xf07a2a, [0, -0.22, 0], [0.24, 0.36, 0.24]), mochiPart(0x7a3e1e, [0, -0.52, 0.04], [0.21, 0.17, 0.21])]),
@@ -508,6 +511,7 @@ export class Fox {
 
   /** Your chain step smashes `count` boulders of `attack` (the last ones in its list). */
   smash(attack: number, from: number, count: number, now: number): void {
+    this.shockT = now;
     for (let i = from; i < from + count; i++) {
       const b = this.boulders.find((x) => x.active && x.attack === attack && x.idx === i && x.state === 0);
       if (!b) continue;
@@ -910,12 +914,25 @@ export class Fox {
     if (tail) tail.rotation.z = Math.sin(now * (3 + cheer * 9)) * (0.35 + cheer * 0.3) + (MOCHI ? 0.3 * lean : 0);
     const face = this.foxFace;
     if (face) {
-      // Brows while he winds up or gloats; a smug squint when his side scores; blinks.
+      // Open happy smile; a smug half-lidded squint and grin when his side scores; shocked round
+      // eyes and an "o" when his acorns get popped; brows only while he winds up; blinks.
+      const shock = now - this.shockT < 0.8;
+      const smug = cheer > 0 && !shock;
       const windup = toNext < RELOAD;
-      face.brows.visible = windup || cheer > 0;
       if (now > this.blinkT + 3.6) this.blinkT = now + Math.random() * 1.8;
       const blink = now > this.blinkT && now < this.blinkT + 0.12 ? 0.12 : 1;
-      face.eyes.scale.set(1, cheer > 0 ? 0.45 : windup ? 0.8 * blink : blink, 1);
+      const plain = !(shock && face.shock) && !(smug && face.smug);
+      face.brows.visible = windup && plain;
+      face.eyes.visible = plain;
+      face.eyes.scale.set(1, face.smug ? blink : cheer > 0 ? 0.45 : windup ? 0.8 * blink : blink, 1);
+      if (face.shock) face.shock.visible = shock;
+      if (face.smug) face.smug.visible = smug;
+      const m = face.mouths;
+      if (m) {
+        m.o.visible = shock;
+        m.grin.visible = smug;
+        m.open.visible = !shock && !smug;
+      }
     }
     // The held acorn (cocked over his head it read as the fox stuck in a giant acorn): hidden while showHeld is off (the attract loop).
     this.sling.visible = this.showHeld && (toNext < RELOAD || (since >= 0 && since < SWING_LEAD * 0.6));
@@ -1107,8 +1124,166 @@ const buildFox = (g: THREE.Group): void => {
   part(ball, cream, 1.25, 1.15, 0, 0.22, 0.3, 0.22, tail);
 };
 
-/** Mochi Bramble's face: low, wide glossy eyes on a cream muzzle mask, dark nose, "w" mouth. */
+/** Mochi Bramble's moving face parts (the parts fallback has only eyes and brows). */
+type FoxFace = { eyes: THREE.Object3D; brows: THREE.Object3D; smug: THREE.Object3D | null; shock: THREE.Object3D | null; mouths: { open: THREE.Object3D; grin: THREE.Object3D; o: THREE.Object3D } | null };
+
+/** Mochi Bramble's face on his big head: medium-large glossy brown eyes, dark nose, open smile. */
 const BRAMBLE_FACE: Face = {
+  head: { c: [0, 1.82, 0.05], r: [1.3, 0.89, 0.92] },
+  eyeLon: 22,
+  eyeLat: 2,
+  eye: [0.165, 0.21],
+  noseLat: -12,
+  nose: [0.1, 0.07, 0.07],
+  noseColor: 0x3a2014,
+  mouthLat: -24,
+  mouth: 0.05,
+  ink: 0x2e160c,
+  iris: 0x8a4a1c,
+};
+
+let foxSkinCache: Skin | null = null;
+/**
+ * Bramble's clay skin (body space, built once): a big wide head with a cream lower-face mask that
+ * runs up beside the eyes, cream brow dots and a soft blush; a short plump body with a cream belly;
+ * big ears with cream inners and dark tips; dark front paws, cream-fronted hind feet; a fat tail
+ * (bone 1) with a scalloped cream tip.
+ */
+const foxSkin = (): Skin => {
+  if (foxSkinCache) return foxSkinCache;
+  const ORANGE = new THREE.Color(0xf07a2a);
+  const CREAM = new THREE.Color(0xffe8c8);
+  const DARK = new THREE.Color(0x6e3418);
+  const BLUSH = new THREE.Color(0xf6907e);
+  const f = BRAMBLE_FACE;
+  const CHIN = new THREE.Color(0xd96b33);
+  // Cream lower-face mask: up between and under the eyes, dipping below them, rising beside them
+  // onto the cheeks; a soft blush low on each cheek; a touch darker under the chin.
+  const head = (u: THREE.Vector3, out: THREE.Color): void => {
+    out.copy(ORANGE).lerp(CHIN, ss(0.35, 1, -u.y) * 0.22);
+    const edge = -0.16 + 0.12 * Math.cos(u.x * 9) + 0.08 * Math.abs(u.x);
+    out.lerp(CREAM, (1 - ss(edge - 0.05, edge + 0.05, u.y)) * ss(-0.28, 0.06, u.z));
+    const blush = Math.exp(-((Math.abs(u.x) - 0.65) ** 2 / 0.027 + (u.y + 0.3) ** 2 / 0.027)) * ss(0.25, 0.65, u.z);
+    out.lerp(BLUSH, blush * 0.6);
+  };
+  const ear = (u: THREE.Vector3, out: THREE.Color): void => {
+    const inner = (1 - ss(0.53, 0.67, Math.abs(u.x))) * ss(0.31, 0.61, u.z) * ss(-0.73, -0.5, u.y) * (1 - ss(0.52, 0.74, u.y)) * ss(1.2, 1.02, u.length());
+    out.copy(ORANGE).lerp(DARK, ss(0.22, 0.89, u.y) * 0.85).lerp(CREAM, inner);
+  };
+  const FLUFF = 0xffa04c;
+  const blobs: Blob[] = [
+    {
+      c: [0, 0.8, -0.07], r: [0.9, 0.78, 0.71], taper: 0.15, k: 0.01,
+      paint: (u, out) => {
+        const w = 0.36 + 0.18 * u.y;
+        out.copy(ORANGE).lerp(CREAM, (1 - ss(w, w + 0.06, Math.abs(u.x))) * ss(0.35, 0.65, u.z));
+      },
+    },
+    { c: f.head.c, r: f.head.r, taper: 0.2, k: 0.3, paint: head },
+    ...[-1, 1].map((s): Blob => ({ c: [s * 0.8, 2.72, -0.08], r: [0.42, 0.62, 0.25], rot: [0, 0, -s * 0.29], taper: 0.61, k: 0.2, paint: ear })),
+    // Cheek fluff and two top tufts.
+    ...[-1, 1].map((s): Blob => ({ c: [s * 1.12, 1.66, 0.12], r: [0.3, 0.17, 0.33], rot: [0, 0, s * 0.45], k: 0.18, paint: FLUFF })),
+    { c: [-0.02, 2.62, 0.14], r: [0.26, 0.3, 0.24], rot: [0, 0, -0.7], k: 0.16, paint: FLUFF },
+    { c: [0.2, 2.56, 0.17], r: [0.19, 0.27, 0.19], rot: [0, 0, -0.9], k: 0.14, paint: FLUFF },
+    // Front legs ending in dark paws; big cream hind feet.
+    ...[-1, 1].map((s): Blob => ({ c: [s * 0.31, 0.53, 0.47], r: [0.28, 0.48, 0.3], rot: [0, 0, -s * 0.15], k: 0.14, paint: FLUFF })),
+    ...[-1, 1].map((s): Blob => ({ c: [s * 0.36, 0.22, 0.67], r: [0.26, 0.21, 0.24], k: 0.1, paint: 0x9b5839 })),
+    ...[-1, 1].map((s): Blob => ({ c: [s * 0.64, 0.28, 0.48], r: [0.31, 0.32, 0.32], rot: [0, s * 0.17, 0], k: 0.1, paint: 0xffe8c8 })),
+    {
+      c: [1.46, 0.95, -0.6], r: [0.66, 1.0, 0.59], rot: [0, 0, -0.62], k: 0.2, bone: 1,
+      paint: (u, out) => out.copy(ORANGE).lerp(CREAM, ss(0.25, 0.4, u.y + 0.075 * Math.cos(u.x * 10 + u.z * 5))),
+    },
+  ];
+  foxSkinCache = buildSkin(blobs, 44, 0.03, 0.12, 0.022);
+  return foxSkinCache;
+};
+
+/**
+ * Mochi Bramble (about 3.6 units tall at scale 1) as one clay skin with a green bandana (cream
+ * clover on its point) and a face on top; returns the moving face parts. Falls back to the
+ * stuck-together parts build if the skin cannot be made.
+ */
+const buildMochiFox = (g: THREE.Group): FoxFace => {
+  let skin: Skin;
+  try {
+    skin = foxSkin();
+  } catch (err) {
+    console.warn('mochi skin unavailable, using parts', err);
+    return buildMochiFoxParts(g);
+  }
+  const GREEN = 0x76a346;
+  const CREAM = 0xfff1d6;
+  const mat = clay();
+  const f = BRAMBLE_FACE;
+  const rootBone = new THREE.Bone();
+  const tail = new THREE.Bone();
+  tail.name = 'tail';
+  tail.position.set(0.7, 0.75, -0.6);
+  rootBone.add(tail);
+  g.add(rootBone);
+  skinMesh(skin, mat, 0xb0521c, g, g, [rootBone, tail]);
+  // Bandana round the neck line, its point on the chest with a cream four-leaf clover.
+  const leaf = (a: number): THREE.BufferGeometry => mochiPart(CREAM, [Math.sin(a) * 0.075, 0.97 + Math.cos(a) * 0.075, 0.9], [0.07, 0.07, 0.025], [-0.3, 0, a]);
+  const bandana = new THREE.Mesh(
+    mergeMochi([
+      mochiPart(GREEN, [0, 1.13, -0.02], [1, 1, 0.92], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.78, 0.13, 10, 32)),
+      mochiPart(GREEN, [0, 1.0, 0.76], [0.46, 0.36, 0.1], [-0.3, 0, Math.PI], taperBall(0.75)),
+      ...[0, 1, 2, 3].map((i) => leaf(Math.PI / 4 + (i * Math.PI) / 2)),
+      mochiPart(CREAM, [0.035, 0.86, 0.92], [0.016, 0.055, 0.016], [-0.3, 0, 0.5]),
+      // Pink pads on the hind feet: a big bean and three toes.
+      ...[-1, 1].flatMap((s) => {
+        const e = new THREE.Euler(0, s * 0.17, 0);
+        const at = (x: number, y: number, z: number): [number, number, number] => {
+          const v = new THREE.Vector3(x, y, z).applyEuler(e);
+          return [s * 0.64 + v.x, 0.28 + v.y, 0.48 + v.z];
+        };
+        return [
+          mochiPart(0xec9584, at(0, -0.06, 0.315), [0.14, 0.13, 0.03], [0, s * 0.17, 0]),
+          ...[-1, 0, 1].map((i) => mochiPart(0xec9584, at(i * 0.1, 0.13 - 0.02 * Math.abs(i), 0.3), [0.048, 0.06, 0.028], [0, s * 0.17, 0])),
+        ];
+      }),
+    ]),
+    mat,
+  );
+  bandana.castShadow = true;
+  bandana.add(tintOutline(bandana.geometry, 0.02, 0x4a6a2a));
+  g.add(bandana);
+  const [nose] = noseMouth(f);
+  const em = eyeMaterial();
+  const dyn = (geo: THREE.BufferGeometry, m: THREE.Material, y = 0, visible = true): THREE.Mesh => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.y = y;
+    o.visible = visible;
+    o.userData.dynamic = true;
+    g.add(o);
+    return o;
+  };
+  // Nose and two cream brow dots.
+  const q = new THREE.Quaternion();
+  const dots: THREE.BufferGeometry[] = [];
+  for (const s of [-1, 1]) {
+    const at = onHead(f.head, s * (f.eyeLon - 1), f.eyeLat + 25, 0, q);
+    dots.push(mochiPart(CREAM, [0, 0, 0], [0.11, 0.06, 0.03]).applyQuaternion(q).translate(...at));
+  }
+  dyn(mergeMochi(nose ? [nose, ...dots] : dots), mat);
+  const eye = (k: 'open' | 'brows' | 'smug' | 'shock'): THREE.Mesh => {
+    const { geo, y } = eyeGeo(f, k);
+    return dyn(geo, em, y, k === 'open');
+  };
+  // Blush: two short pink strokes on each cheek.
+  const strokes: THREE.BufferGeometry[] = [];
+  for (const s of [-1, 1])
+    for (const d of [-3.2, 3.2]) {
+      const at = onHead(f.head, s * (f.eyeLon + 13) + d, f.eyeLat - 15, 0.01, q);
+      strokes.push(mochiPart(0xf07a74, [0, 0, 0], [1, 1, 1], [0, 0, 0], new THREE.CapsuleGeometry(0.018, 0.07, 3, 6).rotateZ(-0.35)).applyQuaternion(q).translate(...at));
+    }
+  dyn(mergeMochi(strokes), em);
+  const mouth = (k: MouthKind): THREE.Mesh => dyn(mouthGeo(f, k, 0.16), em, 0, k === 'open');
+  return { eyes: eye('open'), brows: eye('brows'), smug: eye('smug'), shock: eye('shock'), mouths: { open: mouth('open'), grin: mouth('grin'), o: mouth('o') } };
+};
+
+/** Mochi Bramble's face: low, wide glossy eyes on a cream muzzle mask, dark nose, "w" mouth. */
+const BRAMBLE_FACE_PARTS: Face = {
   head: { c: [0, 2.0, 0.1], r: [1.12, 0.9, 0.98] },
   eyeLon: 30,
   eyeLat: -6,
@@ -1126,7 +1301,7 @@ const BRAMBLE_FACE: Face = {
  * plump body with a cream belly, rounded-triangle ears with dark tips and cream inners, a green
  * bandana, dark front paws and a fat cream-tipped tail. Returns the eyes and brows (dynamic).
  */
-const buildMochiFox = (g: THREE.Group): { eyes: THREE.Object3D; brows: THREE.Object3D } => {
+const buildMochiFoxParts = (g: THREE.Group): FoxFace => {
   const ORANGE = 0xf07a2a;
   const CREAM = 0xffe6c4;
   const DARK = 0x7a3e1e;
@@ -1139,7 +1314,7 @@ const buildMochiFox = (g: THREE.Group): { eyes: THREE.Object3D; brows: THREE.Obj
     parent.add(o);
     return o;
   };
-  const f = BRAMBLE_FACE;
+  const f = BRAMBLE_FACE_PARTS;
   const earPart = (s: number): THREE.BufferGeometry[] => [
     mochiPart(zone(ORANGE, DARK, [0, 1, 0], 0.45, 0.8), [s * 0.66, 2.72, -0.08], [0.4, 0.55, 0.22], [0, 0, -s * 0.32], taperBall(0.7)),
     mochiPart(CREAM, [s * 0.64, 2.66, 0.08], [0.24, 0.34, 0.1], [0, 0, -s * 0.32], taperBall(0.7)),
@@ -1183,7 +1358,7 @@ const buildMochiFox = (g: THREE.Group): { eyes: THREE.Object3D; brows: THREE.Obj
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.set(0.15, 0.03, 0.1);
   g.add(shadow);
-  return { eyes, brows };
+  return { eyes, brows, smug: null, shock: null, mouths: null };
 };
 
 /** Picnic check: red and cream squares. */

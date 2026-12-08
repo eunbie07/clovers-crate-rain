@@ -145,6 +145,8 @@ export type Face = {
   mouthLat: number;
   mouth: number;
   ink: number;
+  /** Glossy eyes: the lower part of each eye warms to this brown (dark ink when unset). */
+  iris?: number;
 };
 
 /** Nose and "w" mouth, to merge into the head (uv pinned on the muzzle). */
@@ -163,7 +165,15 @@ export const noseMouth = (f: Face): THREE.BufferGeometry[] => {
   return out;
 };
 
-export type EyeKind = 'open' | 'closed' | 'x' | 'swirl' | 'brows';
+export type EyeKind = 'open' | 'closed' | 'x' | 'swirl' | 'brows' | 'shock' | 'smug' | 'wink';
+
+/** A ball with its top half pressed flat: a "D" (mouths, half-lidded eyes). */
+const halfBall = (): THREE.BufferGeometry => {
+  const g = UNIT.clone();
+  const p = g.attributes.position;
+  if (p) for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) * 0.12);
+  return g;
+};
 
 /**
  * Eye geometries for both eyes (head space, centred on the eye line so they blink about it):
@@ -178,13 +188,28 @@ export const eyes = (f: Face, kind: EyeKind): { geo: THREE.BufferGeometry; y: nu
   const line = Math.min(ex, ey) * 0.32;
   for (const s of [-1, 1]) {
     const lon = s * f.eyeLon;
-    if (kind === 'open') {
-      parts.push(place(coloured(UNIT.clone().scale(ex, ey, ex * 0.5), ink), onHead(f.head, lon, f.eyeLat, 0, q), q));
-      const dl = (ex * 180) / Math.PI / f.head.r[0];
-      const dt = (ey * 180) / Math.PI / f.head.r[1];
-      parts.push(place(coloured(UNIT.clone().scale(ex * 0.34, ex * 0.34, ex * 0.2), 0xffffff), onHead(f.head, lon - 0.3 * dl, f.eyeLat + 0.38 * dt, ex * 0.42, q), q));
-      parts.push(place(coloured(UNIT.clone().scale(ex * 0.15, ex * 0.15, ex * 0.12), 0xffffff), onHead(f.head, lon + 0.38 * dl, f.eyeLat - 0.42 * dt, ex * 0.4, q), q));
-    } else if (kind === 'closed') {
+    const dl = (ex * 180) / Math.PI / f.head.r[0];
+    const dt = (ey * 180) / Math.PI / f.head.r[1];
+    const iris: number | Paint = f.iris ? zone(ink, f.iris, [0, -1, 0], -0.2, 0.85) : ink;
+    const shine = (k: number, dy: number): void => {
+      parts.push(place(coloured(UNIT.clone().scale(ex * 0.36 * k, ex * 0.36 * k, ex * 0.2), 0xffffff), onHead(f.head, lon - 0.3 * dl * k, f.eyeLat + dy * dt, ex * 0.42, q), q));
+      parts.push(place(coloured(UNIT.clone().scale(ex * 0.16 * k, ex * 0.16 * k, ex * 0.12), 0xffffff), onHead(f.head, lon + 0.36 * dl * k, f.eyeLat - 0.4 * dt * k, ex * 0.4, q), q));
+    };
+    if (kind === 'open' || (kind === 'wink' && s < 0)) {
+      parts.push(place(part(iris, [0, 0, 0], [ex, ey, ex * 0.5]), onHead(f.head, lon, f.eyeLat, 0, q), q));
+      shine(1, 0.38);
+    } else if (kind === 'shock') {
+      // Wide round white eyes with a small dark pupil.
+      parts.push(place(coloured(UNIT.clone().scale(ex * 1.15, ex * 1.15, ex * 0.5), 0xfffdf8), onHead(f.head, lon, f.eyeLat, 0, q), q));
+      parts.push(place(part(iris, [0, 0, 0], [ex * 0.55, ex * 0.6, ex * 0.3]), onHead(f.head, lon, f.eyeLat, ex * 0.3, q), q));
+      parts.push(place(coloured(UNIT.clone().scale(ex * 0.16, ex * 0.16, ex * 0.1), 0xffffff), onHead(f.head, lon - 0.15 * dl, f.eyeLat + 0.2 * dt, ex * 0.55, q), q));
+    } else if (kind === 'smug') {
+      // Half-lidded: the lower half of the eye under a flat lid line.
+      parts.push(place(part(iris, [0, 0, 0], [ex * 1.05, ey * 0.75, ex * 0.5], [0, 0, 0], halfBall()), onHead(f.head, lon, f.eyeLat, 0, q), q));
+      const lid = new THREE.CapsuleGeometry(line * 1.1, ex * 1.9, 3, 6).rotateZ(Math.PI / 2);
+      parts.push(place(coloured(lid, ink), onHead(f.head, lon, f.eyeLat + 0.05 * dt, line, q), q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -s * 0.12))));
+      parts.push(place(coloured(UNIT.clone().scale(ex * 0.18, ex * 0.18, ex * 0.12), 0xffffff), onHead(f.head, lon - 0.3 * dl, f.eyeLat - 0.3 * dt, ex * 0.42, q), q));
+    } else if (kind === 'closed' || kind === 'wink') {
       const arc = new THREE.TorusGeometry(ex * 1.1, line, 6, 14, Math.PI);
       parts.push(place(coloured(arc, ink), onHead(f.head, lon, f.eyeLat - (0.4 * ey * 180) / Math.PI / f.head.r[1], line * 0.5, q), q));
     } else if (kind === 'x') {
@@ -203,11 +228,33 @@ export const eyes = (f: Face, kind: EyeKind): { geo: THREE.BufferGeometry; y: nu
       parts.push(place(coloured(tube, ink), onHead(f.head, lon, f.eyeLat, line * 0.6, q), q));
     } else {
       const bar = new THREE.CapsuleGeometry(line * 0.9, ex * 1.5, 3, 6).rotateZ(Math.PI / 2);
-      parts.push(place(coloured(bar, ink), onHead(f.head, lon * 0.92, f.eyeLat + (1.9 * ey * 180) / Math.PI / f.head.r[1], line * 0.5, q), q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -s * 0.38))));
+      parts.push(place(coloured(bar, ink), onHead(f.head, lon * 0.92, f.eyeLat + (1.75 * ey * 180) / Math.PI / f.head.r[1], line * 0.5, q), q, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, s * 0.42))));
     }
   }
   const y = onHead(f.head, 0, f.eyeLat, 0, q)[1];
   return { geo: merged(parts).translate(0, -y, 0), y };
+};
+
+export type MouthKind = 'open' | 'o' | 'grin';
+
+/**
+ * Mouths in head space (dark, unlit): 'open' a small happy "D" with a pink tongue, 'grin' a wider
+ * flatter one, 'o' a small round surprised mouth. `r` is the mouth radius.
+ */
+export const mouthGeo = (f: Face, kind: MouthKind, r: number): THREE.BufferGeometry => {
+  const q = new THREE.Quaternion();
+  const at = onHead(f.head, 0, f.mouthLat, r * 0.15, q);
+  const dark = 0x6a2418;
+  const pink = 0xf27f86;
+  const parts: THREE.BufferGeometry[] = [];
+  if (kind === 'o') {
+    parts.push(part(dark, [0, 0, 0], [r * 0.55, r * 0.7, r * 0.3]), part(pink, [0, -r * 0.3, r * 0.12], [r * 0.32, r * 0.25, r * 0.2]));
+  } else {
+    const w = kind === 'grin' ? 1.45 : 1;
+    const hgt = kind === 'grin' ? 0.62 : 0.95;
+    parts.push(part(dark, [0, 0, 0], [r * w, r * hgt, r * 0.3], [0, 0, 0], halfBall()), part(pink, [0, -r * hgt * 0.55, r * 0.14], [r * w * 0.55, r * hgt * 0.32, r * 0.2]));
+  }
+  return merged(parts.map((g) => place(g, at, q)));
 };
 
 /** Face paint: base colour, a soft paler muzzle on the lower face and big round blush patches. */

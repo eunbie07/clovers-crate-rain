@@ -9,23 +9,86 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ROWS } from './bed';
 import { inkMaterial, outlineGeometry, toon } from './toon';
 import { CHARACTER_STYLE } from './style';
-import { type Face, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, noseMouth, part as mochiPart, taperBall, tintOutline, zone } from './mochi';
+import { type Blob, type Skin, buildSkin, skinMesh, ss } from './skin';
+import { type Face, clay, eyeMaterial, eyes as eyeGeo, faceClay, faceTexture, merged as mergeMochi, mouthGeo, noseMouth, part as mochiPart, tintOutline, zone } from './mochi';
 
 const MOCHI = CHARACTER_STYLE === 'mochi';
 /** Mochi Clover: head (with the face) and the thin outline tint. */
 const CLOVER_FACE: Face = {
-  head: { c: [0, 0.44, 0.02], r: [0.285, 0.235, 0.25] },
-  eyeLon: 31,
-  eyeLat: -3,
-  eye: [0.04, 0.049],
-  noseLat: -21,
-  nose: [0.022, 0.016, 0.018],
+  head: { c: [0, 0.46, 0.01], r: [0.3, 0.205, 0.223] },
+  eyeLon: 23,
+  eyeLat: 3,
+  eye: [0.042, 0.053],
+  noseLat: -13,
+  nose: [0.02, 0.015, 0.016],
   noseColor: 0xf08496,
-  mouthLat: -28,
+  mouthLat: -23,
   mouth: 0.012,
   ink: 0x6a3a30,
+  iris: 0x7a4024,
 };
 const CLOVER_LINE = 0xc8b2a4;
+
+/** Clover's bib: blue cotton, a dashed cream stitch line round the edge, a cream four-leaf clover (lower half of the canvas). */
+const bibTexture = (): THREE.CanvasTexture => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (!g) return t;
+  g.fillStyle = '#6fb0f0';
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = '#fff4dc';
+  g.lineWidth = 3.5;
+  g.setLineDash([7, 5]);
+  g.beginPath();
+  g.arc(64, 64, 52, 0.12, Math.PI - 0.12);
+  g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = '#fff4dc';
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + (i * Math.PI) / 2;
+    g.beginPath();
+    g.arc(64 + Math.cos(a) * 9, 90 + Math.sin(a) * 9, 9, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.lineWidth = 3;
+  g.strokeStyle = '#fff4dc';
+  g.beginPath();
+  g.moveTo(64, 92);
+  g.quadraticCurveTo(66, 104, 72, 110);
+  g.stroke();
+  t.needsUpdate = true;
+  return t;
+};
+
+let cloverSkinCache: Skin | null = null;
+/** Clover's clay skin (root space, built once and shared): body, head, paws, feet, tail, ear roots. */
+const cloverSkin = (white: number, belly: number): Skin => {
+  if (cloverSkinCache) return cloverSkinCache;
+  const W = new THREE.Color(white);
+  const B = new THREE.Color(belly);
+  const CHIN = new THREE.Color(0xe9c7ac);
+  const BLUSH = new THREE.Color(0xf7a0a8);
+  const h = CLOVER_FACE.head;
+  // Faintly warmer under the chin, a strong soft blush low on each cheek.
+  const head = (u: THREE.Vector3, out: THREE.Color): void => {
+    out.copy(W).lerp(CHIN, ss(0.25, 0.95, -u.y) * 0.24);
+    const bl = Math.exp(-((Math.abs(u.x) - 0.67) ** 2 / 0.031 + (u.y + 0.26) ** 2 / 0.043)) * ss(0.15, 0.55, u.z);
+    out.lerp(BLUSH, bl * 0.75);
+  };
+  const blobs: Blob[] = [
+    { c: [0, 0.205, -0.013], r: [0.205, 0.196, 0.169], taper: 0.14, k: 0.01, paint: (u, out) => out.copy(W).lerp(B, ss(0.35, 0.8, u.z - 0.1 * u.y)) },
+    { c: h.c, r: h.r, taper: 0.16, k: 0.06, bone: 1, paint: head },
+    ...[-1, 1].map((s): Blob => ({ c: [s * 0.184, 0.229, 0.113], r: [0.062, 0.071, 0.068], k: 0.03, paint: white })),
+    ...[-1, 1].map((s): Blob => ({ c: [s * 0.107, 0.042, 0.101], r: [0.073, 0.045, 0.086], k: 0.035, paint: white })),
+    { c: [0, 0.116, -0.172], r: [0.071, 0.071, 0.068], k: 0.03, paint: white },
+    ...[-1, 1].map((s): Blob => ({ c: [s * 0.1, 0.615, -0.015], r: [0.062, 0.05, 0.045], k: 0.04, bone: 1, paint: white })),
+  ];
+  cloverSkinCache = buildSkin(blobs, 46, 0.012, 0.02, 0.006);
+  return cloverSkinCache;
+};
 
 export const RABBIT_NAME = 'Clover';
 /** Clover stands on the crates, in their middle plane. */
@@ -178,6 +241,8 @@ export type RabbitView = {
   look: number;
   /** World x of what he looks at. */
   lookX: number;
+  /** The last ten seconds of the run (determined brows). */
+  final?: boolean;
 };
 
 export type RingView = { col: number; y: number; locked: boolean; n: number; urgency: number };
@@ -185,8 +250,8 @@ export type RingView = { col: number; y: number; locked: boolean; n: number; urg
 export class Rabbit {
   readonly group = new THREE.Group();
   private root = new THREE.Group();
-  private bodyPivot = new THREE.Group();
-  private headPivot = new THREE.Group();
+  private bodyPivot = new THREE.Bone();
+  private headPivot = new THREE.Bone();
   private eyes: THREE.Mesh;
   private ears: { pivot: THREE.Group; a: number; v: number; side: number }[] = [];
   private stars: THREE.InstancedMesh;
@@ -230,7 +295,11 @@ export class Rabbit {
   }
 
   /** Eye states of the mochi look (null in classic): one visible at a time. */
-  private eyeSet: { open: THREE.Mesh; closed: THREE.Mesh; x: THREE.Mesh; swirl: THREE.Mesh } | null = null;
+  private eyeSet: { open: THREE.Mesh; closed: THREE.Mesh; wink: THREE.Mesh; swirl: THREE.Mesh; brows: THREE.Mesh } | null = null;
+  /** Mochi mouths: the resting "w" (null on the parts fallback), open smile, surprised "o". */
+  private mouths: { w: THREE.Object3D | null; open: THREE.Mesh; o: THREE.Mesh } | null = null;
+  private smileT = -10;
+  private winkT = -10;
 
   /**
    * Mochi Clover: one big round head (face low on it) on a small plump body, long soft ears with
@@ -248,31 +317,60 @@ export class Rabbit {
     const WHITE = 0xfbf4ec;
     const BELLY = 0xfffdf8;
     const BLUE = 0x6fb0f0;
-    const body = mergeMochi([
-      mochiPart(zone(WHITE, BELLY, [0, -0.1, 1], 0.35, 0.8), [0, 0.17, 0], [0.205, 0.175, 0.185]),
-      // Scarf where head meets body, and a little bib under the chin.
-      mochiPart(BLUE, [0, 0.255, 0.005], [1, 1, 1], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.19, 0.034, 10, 32)),
-      mochiPart(BLUE, [0.03, 0.2, 0.17], [0.075, 0.07, 0.03], [-0.35, 0, Math.PI + 0.12], taperBall(0.75)),
-      // Stubby paws: two at the front, two back feet at the sides; round tail.
-      mochiPart(WHITE, [-0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
-      mochiPart(WHITE, [0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
-      // Bow at the back of the scarf.
-      mochiPart(BLUE, [-0.05, 0.27, -0.2], [0.05, 0.035, 0.025], [0, 0, 0.4]),
-      mochiPart(BLUE, [0.05, 0.27, -0.2], [0.05, 0.035, 0.025], [0, 0, -0.4]),
-      mochiPart(WHITE, [-0.165, 0.04, 0.05], [0.066, 0.044, 0.095]),
-      mochiPart(WHITE, [0.165, 0.04, 0.05], [0.066, 0.044, 0.095]),
-      mochiPart(WHITE, [0, 0.12, -0.19], [0.085, 0.085, 0.08]),
-    ]);
-    this.bodyPivot.add(mesh(body));
-
-    // Head pivot at the neck line; the face (texture + nose + mouth) is head-relative.
+    // Head pivot at the neck line; the face (eyes, nose, mouth) is head-relative.
     this.headPivot.position.set(0, 0.26, 0);
+    this.bodyPivot.add(this.headPivot);
+    this.root.add(this.bodyPivot);
     const f: Face = { ...CLOVER_FACE, head: { c: [0, CLOVER_FACE.head.c[1] - 0.26, CLOVER_FACE.head.c[2]], r: CLOVER_FACE.head.r } };
-    const tex = faceTexture('#fbf4ec', '#fffefb', '#f59aaa', f, [42, 26], -26);
-    const head = mergeMochi([mochiPart(0xffffff, f.head.c, f.head.r), ...noseMouth(f)]);
-    this.headPivot.add(mesh(head, faceClay(tex)));
+    const scarf = [
+      // Scarf where head meets body, and a little bib under the chin; bow at the back.
+      mochiPart(BLUE, [0, 0.3, 0.0], [1, 1, 0.92], [Math.PI / 2, 0, 0], new THREE.TorusGeometry(0.17, 0.028, 10, 32)),
+      // Bow at the back: two loops, a knot and two short tails.
+      mochiPart(BLUE, [-0.065, 0.3, -0.18], [0.065, 0.042, 0.03], [0, 0.25, 0.35]),
+      mochiPart(BLUE, [0.065, 0.3, -0.18], [0.065, 0.042, 0.03], [0, -0.25, -0.35]),
+      mochiPart(BLUE, [0, 0.295, -0.19], [0.028, 0.028, 0.026]),
+      mochiPart(BLUE, [-0.03, 0.25, -0.18], [0.02, 0.045, 0.015], [0, 0, -0.35]),
+      mochiPart(BLUE, [0.03, 0.25, -0.18], [0.02, 0.045, 0.015], [0, 0, 0.35]),
+    ];
+    let skin: Skin | null = null;
+    let wMouth: THREE.Mesh | null = null;
+    try {
+      skin = cloverSkin(WHITE, BELLY);
+    } catch (err) {
+      console.warn('mochi skin unavailable, using parts', err);
+    }
+    if (skin) {
+      // One clay skin (head, body, paws, feet, tail, ear roots), bent by the body and head bones.
+      skinMesh(skin, mat, CLOVER_LINE, this.root, this.root, [this.bodyPivot, this.headPivot]);
+      this.bodyPivot.add(mesh(mergeMochi(scarf)));
+      // Bib under the chin: a curved half disc with a stitched edge and a cream four-leaf clover.
+      const bibGeo = new THREE.CircleGeometry(0.09, 28, Math.PI, Math.PI);
+      const bp = bibGeo.attributes.position;
+      if (bp) for (let i = 0; i < bp.count; i++) bp.setZ(i, -2.6 * bp.getX(i) * bp.getX(i));
+      bibGeo.computeVertexNormals();
+      const bib = new THREE.Mesh(mochiPart(0xffffff, [0, 0.285, 0.172], [1, 1, 1], [0.25, 0, 0], bibGeo), faceClay(bibTexture()));
+      this.bodyPivot.add(bib);
+      const [nose, ...w] = noseMouth(f);
+      if (nose) this.headPivot.add(new THREE.Mesh(nose, mat));
+      wMouth = new THREE.Mesh(mergeMochi(w), mat);
+      this.headPivot.add(wMouth);
+    } else {
+      const body = mergeMochi([
+        mochiPart(zone(WHITE, BELLY, [0, -0.1, 1], 0.35, 0.8), [0, 0.17, 0], [0.205, 0.175, 0.185]),
+        ...scarf,
+        mochiPart(WHITE, [-0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
+        mochiPart(WHITE, [0.13, 0.2, 0.15], [0.055, 0.05, 0.05]),
+        mochiPart(WHITE, [-0.165, 0.04, 0.05], [0.066, 0.044, 0.095]),
+        mochiPart(WHITE, [0.165, 0.04, 0.05], [0.066, 0.044, 0.095]),
+        mochiPart(WHITE, [0, 0.12, -0.19], [0.085, 0.085, 0.08]),
+      ]);
+      this.bodyPivot.add(mesh(body));
+      const tex = faceTexture('#fbf4ec', '#fffefb', '#f59aaa', f, [42, 26], -26);
+      const head = mergeMochi([mochiPart(0xffffff, f.head.c, f.head.r), ...noseMouth(f)]);
+      this.headPivot.add(mesh(head, faceClay(tex)));
+    }
     const em = eyeMaterial();
-    const make = (k: 'open' | 'closed' | 'x' | 'swirl'): THREE.Mesh => {
+    const make = (k: 'open' | 'closed' | 'wink' | 'swirl' | 'brows'): THREE.Mesh => {
       const { geo, y } = eyeGeo(f, k);
       const o = new THREE.Mesh(geo, em);
       o.position.y = y;
@@ -280,19 +378,25 @@ export class Rabbit {
       this.headPivot.add(o);
       return o;
     };
-    this.eyeSet = { open: make('open'), closed: make('closed'), x: make('x'), swirl: make('swirl') };
+    this.eyeSet = { open: make('open'), closed: make('closed'), wink: make('wink'), swirl: make('swirl'), brows: make('brows') };
+    const mouth = (k: 'open' | 'o'): THREE.Mesh => {
+      const o = new THREE.Mesh(mouthGeo(f, k, 0.036), em);
+      o.visible = false;
+      this.headPivot.add(o);
+      return o;
+    };
+    this.mouths = { w: wMouth, open: mouth('open'), o: mouth('o') };
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
-      pivot.position.set(side * 0.1, f.head.c[1] + 0.19, -0.01);
+      pivot.position.set(side * 0.1, f.head.c[1] + 0.15, -0.015);
       const ear = mergeMochi([
-        mochiPart(WHITE, [0, 0.17, 0], [0.085, 0.18, 0.05]),
-        mochiPart(0xf9bfa8, [0, 0.175, 0.03], [0.052, 0.13, 0.026]),
+        mochiPart(WHITE, [0, 0.12, 0], [0.079, 0.17, 0.056]),
+        mochiPart(0xffb2aa, [0, 0.13, 0.034], [0.048, 0.125, 0.026]),
       ]);
       pivot.add(mesh(ear));
       this.headPivot.add(pivot);
       this.ears.push({ pivot, a: 0, v: 0, side });
     }
-    this.bodyPivot.add(this.headPivot);
     return this.eyeSet.open;
   }
 
@@ -411,7 +515,7 @@ export class Rabbit {
     this.worldY = this.baseY = y;
     this.fallV = 0;
     this.yaw = 0;
-    this.squashT = this.bonkT = this.danceT = this.closeT = -10;
+    this.squashT = this.bonkT = this.danceT = this.closeT = this.smileT = this.winkT = -10;
     this.result = 'none';
     for (const ear of this.ears) ear.a = ear.v = 0;
     this.stars.visible = false;
@@ -422,8 +526,11 @@ export class Rabbit {
     this.bonkT = now;
   }
 
-  cheer(now: number): void {
-    if (now - this.danceT > 0.5) this.danceT = now;
+  /** A pop of chain step `step`: open smile; a dance from step 2, a wink from step 3. */
+  cheer(now: number, step = 2): void {
+    this.smileT = now;
+    if (step >= 3) this.winkT = now;
+    if (step >= 2 && now - this.danceT > 0.5) this.danceT = now;
   }
 
   close(now: number): void {
@@ -589,18 +696,28 @@ export class Rabbit {
     const wide = 1 + panic * 0.25;
     const set = this.eyeSet;
     if (set) {
-      // Mochi: happy arcs on a pop or a win, X while bonked, swirls on a KO, round and a touch
-      // larger when the crate locks on him; otherwise blinking ovals glancing toward the crate.
+      // Mochi: happy arcs on a dance or a win (a wink on a 3+ chain), spirals while stunned or
+      // knocked out, round and a touch larger when the crate locks on him; otherwise blinking
+      // glossy eyes glancing toward the crate. Determined brows in the last ten seconds.
       const happy = (du >= 0 && du < 1) || this.result === 'win';
       const ko = this.result === 'lose' && base > STAND_MAX;
-      const kind = ko ? 'swirl' : v.stunned ? 'x' : happy ? 'closed' : 'open';
+      const wink = now - this.winkT < 0.7;
+      const kind = ko || v.stunned ? 'swirl' : wink ? 'wink' : happy ? 'closed' : 'open';
       set.open.visible = kind === 'open';
       set.closed.visible = kind === 'closed';
-      set.x.visible = kind === 'x';
+      set.wink.visible = kind === 'wink';
       set.swirl.visible = kind === 'swirl';
+      set.brows.visible = !!v.final && kind === 'open';
       const round = panic >= 0.6 ? 1.18 : 1;
       set.open.scale.set(round, blink * round, 1);
       set.open.position.x = v.look > 0.1 ? Math.max(-0.012, Math.min(0.012, (v.lookX - wx) * 0.01)) : 0;
+      const m = this.mouths;
+      if (m) {
+        const mk = ko || v.stunned ? 'w' : now - this.smileT < 0.6 || happy || wink ? 'open' : panic >= 0.6 ? 'o' : 'w';
+        if (m.w) m.w.visible = mk === 'w';
+        m.open.visible = mk === 'open';
+        m.o.visible = mk === 'o';
+      }
     } else this.eyes.scale.set(wide, (v.stunned ? 0.35 : blink) * wide, 1);
 
     // Ears: damped springs driven by the body's vertical acceleration (they flop on hops),
@@ -621,7 +738,9 @@ export class Rabbit {
       // keep their long silhouette; they keep their length when the body squashes.
       // Never forward over the face (from the raised camera that reads as ears in the skull).
       const fold = Math.min(0.85, Math.max(0, ear.a * 0.6));
-      ear.pivot.rotation.set(-fold, 0, ear.side * (0.16 + Math.max(0, ear.a) * 0.45 + (v.stunned ? 0.35 : 0)));
+      // Mochi: they splay outward (a V, drooping to the sides when sad or dizzy), never crossing.
+      const splay = MOCHI ? -1 : 1;
+      ear.pivot.rotation.set(-fold * (MOCHI ? 0.6 : 1), 0, splay * ear.side * (0.16 + Math.max(0, ear.a) * (MOCHI ? 0.75 : 0.45) + (v.stunned ? 0.35 : 0)));
       ear.pivot.scale.set(1 / hsxz, 1 / hsy, 1);
     }
 
@@ -630,10 +749,11 @@ export class Rabbit {
     if (v.stunned) {
       for (let i = 0; i < 5; i++) {
         const a = now * 5 + (i / 5) * Math.PI * 2;
-        this.v.set(Math.cos(a) * 0.3, 1.0 + Math.sin(a * 2) * 0.03, Math.sin(a) * 0.3);
+        if (MOCHI) this.v.set(Math.cos(a) * 0.27, 0.8 + Math.sin(a) * 0.05, Math.sin(a) * 0.2);
+        else this.v.set(Math.cos(a) * 0.3, 1.0 + Math.sin(a * 2) * 0.03, Math.sin(a) * 0.3);
         this.e.set(0, -this.yaw - spin, a * 2);
         this.q.setFromEuler(this.e);
-        this.s.setScalar(1 + 0.2 * Math.sin(now * 9 + i));
+        this.s.setScalar((MOCHI ? 0.7 : 1) * (1 + 0.2 * Math.sin(now * 9 + i)));
         this.m.compose(this.v, this.q, this.s);
         this.stars.setMatrixAt(i, this.m);
       }
