@@ -493,7 +493,7 @@ const boot = async (): Promise<void> => {
 
   const updateStart = (): void => {
     startBtn.disabled = !ready;
-    startBtn.textContent = !ready
+    startBtn.textContent = !ready && webglCard === null
       ? 'Loading...'
       : outOfRuns()
       ? 'Practice (unranked)'
@@ -961,6 +961,7 @@ const boot = async (): Promise<void> => {
     card.append(inner);
     el('app').append(card);
     webglCard = card;
+    updateStart();
     retry.focus();
   };
 
