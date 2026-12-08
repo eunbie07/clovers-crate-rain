@@ -360,7 +360,7 @@ const CLASSIC_WIDE_POINTS = [...WALL_POINTS, pt(-4.35, 17.7, -1.25), pt(4.35, 17
 /** Rabbit Run adds the hovering crest over the wall walk, and Bramble on the right post with the acorns he throws. */
 /** Garden: the planter posts' outer faces, so the frame never crops them (bed.ts posts at x +-3.42, 0.75 wide). */
 const GARDEN_POSTS = [pt(-3.8, 0, 0.3), pt(3.8, 0, 0.3), pt(-3.8, 11, 0.3), pt(3.8, 11, 0.3)];
-const RABBIT_POINTS = [...WALL_POINTS, pt(-2.5, 14.55, -0.2), pt(2.5, 14.55, -0.2), pt(4.1, 13.2, -0.45), pt(2.9, 11.0, -0.45), ...GARDEN_POSTS];
+const RABBIT_POINTS = [...WALL_POINTS, pt(-2.5, 14.0, -0.2), pt(2.5, 14.0, -0.2), pt(4.1, 13.2, -0.45), pt(2.9, 11.0, -0.45), ...GARDEN_POSTS];
 /** Garden on wide screens: the same, mirrored about the planter, so the planter sits in the middle of the screen. */
 const RABBIT_CENTRED_POINTS = [...RABBIT_POINTS, pt(-4.1, 13.2, -0.45)];
 /** Portrait: the bay plus a sliver of each tower, from the courtyard edge to the battlements. */

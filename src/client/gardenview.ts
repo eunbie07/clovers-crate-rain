@@ -223,6 +223,11 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
   /** Start sheet up: the attract loop plays and the HUD is hidden; px of the view the sheet covers at the bottom. */
   let attract = false;
   let attractReserve = 0;
+  const faceY = (y: number): number => {
+    arcProbe.set(0, y, FACE_Z).project(world.camera);
+    return ((1 - arcProbe.y) / 2) * h;
+  };
+
   const layout = (): void => {
     const cw = root.clientWidth;
     const ch = root.clientHeight;
@@ -243,6 +248,13 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     });
     // Arc lift and acorn hang height the frame allows (0.4 = the floor), for QA tools.
     root.dataset.arc = `${lift.toFixed(1)},${siege.hoverY.toFixed(2)}`;
+    // The wide start panel lines up with the planter's middle: offset from the host's centre (CSS px).
+    const app = container.parentElement;
+    if (app) {
+      const a = app.getBoundingClientRect();
+      const dy = root.getBoundingClientRect().top + faceY(ROWS / 2) - (a.top + a.height / 2);
+      app.style.setProperty('--planter-dy', `${Math.round(dy)}px`);
+    }
     // Column centres on the planter face (CSS px from the view's left), for QA tools.
     root.dataset.cols = Array.from({ length: COLS }, (_, c) => {
       arcProbe.set(cellX(c), ROWS / 2, FACE_Z).project(world.camera);
@@ -250,11 +262,6 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     }).join(',');
   };
   layout();
-
-  const faceY = (y: number): number => {
-    arcProbe.set(0, y, FACE_Z).project(world.camera);
-    return ((1 - arcProbe.y) / 2) * h;
-  };
 
   /** The message slot sits over the planter (upstream main.ts placeCallouts). */
   const placeCallouts = (): void => {

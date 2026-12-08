@@ -776,9 +776,36 @@
   /* Beside the planter (centred in the view, about 52cqh wide with its posts), not in the far corner. */
   .game-garden #top,
   .game-garden #bottom {
-    left: max(14px, calc(50% - 26cqh - 230px - 36px));
+    left: max(14px, calc(50% - 26cqh - 290px - 36px));
     transform: none;
-    width: 230px;
+    width: 290px;
+  }
+  /* Readable at desk distance: nothing under 14 px. */
+  .game-garden .lbl,
+  .game-garden .tag,
+  .game-garden .volley-mini,
+  .game-garden .q-lbl,
+  .game-garden .icon-btn {
+    font-size: 15px;
+  }
+  .game-garden .stats {
+    font-size: 16px;
+  }
+  .game-garden .stats b {
+    font-size: 24px;
+  }
+  .game-garden #you-score,
+  .game-garden #rival-score {
+    font-size: 34px;
+  }
+  .game-garden #q0 {
+    width: 60px;
+    height: 60px;
+  }
+  .game-garden #q1,
+  .game-garden #q2 {
+    width: 44px;
+    height: 44px;
   }
   .game-garden #top {
     top: 14px;

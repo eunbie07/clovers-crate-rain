@@ -1395,6 +1395,8 @@ details.log .howto {
   .sheet-card {
     width: var(--panel);
     max-height: 100%;
+    /* Level with the planter's middle (the garden view writes --planter-dy on #app). */
+    translate: 0 var(--planter-dy, 0px);
     padding: 16px 18px 12px;
     border-bottom: 4px solid var(--g-ink);
     border-radius: 26px;
