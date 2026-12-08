@@ -125,6 +125,8 @@ export class Fox {
   private camera: THREE.Camera | null = null;
   /** Height of the boulder arcs above the straight line (world units), fitted to the view. */
   arcLift = 2.2;
+  /** Whether he shows the acorn in his paw before a throw (off in the start sheet's attract loop). */
+  showHeld = true;
   /** Where the acorns hang over the planter (fitArcs lowers it under a tall top HUD). */
   hoverY = ACORN_HOVER_Y;
   private shotMesh: THREE.InstancedMesh;
@@ -861,7 +863,8 @@ export class Fox {
     this.foxBody.rotation.z = -0.12 * this.damage;
     const tail = this.foxBody.getObjectByName('tail');
     if (tail) tail.rotation.z = Math.sin(now * (3 + cheer * 9)) * (0.35 + cheer * 0.3);
-    this.sling.visible = toNext < RELOAD || (since >= 0 && since < SWING_LEAD * 0.6);
+    // The held acorn (cocked over his head it read as the fox stuck in a giant acorn): hidden while showHeld is off (the attract loop).
+    this.sling.visible = this.showHeld && (toNext < RELOAD || (since >= 0 && since < SWING_LEAD * 0.6));
   }
 
   private updateFortress(now: number, dt: number): void {

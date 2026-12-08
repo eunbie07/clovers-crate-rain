@@ -244,6 +244,7 @@ export class Duel {
   private setAttractFlag(on: boolean): void {
     this.attract = on;
     quiet = on;
+    this.siege.showHeld = !on;
     if (!on) this.attractBot = null;
   }
 

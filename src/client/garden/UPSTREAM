@@ -90,4 +90,7 @@ Local edits inside copied files (beyond the import rewrite):
                (and its arrays) is gone.
   garden.css   .fox-tag::after tail (.docked: points left); .lbl ellipsis; under 360 px the score
                columns are minmax(0, 1fr) so a long rival name cannot push the score out.
+  fox.ts       showHeld (new field): the acorn in his paw is hidden while it is off.
+  duel.ts      the attract flag sets siege.showHeld = false (no held acorn over his head on the start sheet).
+  world.ts     grass tufts kept clear of the lawn in front of the planter (|x| < 4.2, z < 7.5; was z < 1).
 New files (not upstream): day.ts, host.css, UPSTREAM.

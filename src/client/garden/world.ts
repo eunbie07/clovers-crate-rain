@@ -391,7 +391,8 @@ export class GardenWorld {
         const d = Math.sqrt(rand()) * r;
         const x = cx + Math.cos(a) * d;
         const z = cz + Math.sin(a) * d * 0.6;
-        if (Math.abs(x) < 3.9 && z > -1.5 && z < 1.0) continue;
+        // Nothing tall right in front of the planter: tufts there hid the bottom row (crates read as sunk into the lawn).
+        if (Math.abs(x) < 4.2 && z > -1.5 && z < 7.5) continue;
         p.set(x, meadowHeight(x, z), z);
         sv.setScalar(0.7 + rand() * 0.7);
         m.compose(p, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, rand() * 6.28, 0)), sv);
