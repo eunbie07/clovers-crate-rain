@@ -93,3 +93,12 @@ the r2 deploy (house ghost regenerated; no human throne lost).
 - 영상·스크린샷 01–06 재촬영(v0.0.22). record.mjs는 실시간 탭 지연 때문에 가끔 2,123에서 벗어남(이전 빌드도 3회 중 1회)
 - 데모·제출 현황·심사 기준 아티팩트 갱신
 - 남은 사용자 작업: 폰 확인(위험 열 빨간 빛이 문장 색을 가리는지 포함), 서브 공개 확인, YouTube 업로드, Devpost 등록/제출, 템플릿 삭제, `git worktree remove /private/tmp/claude-501/s/752904195904/scratchpad/chain-duel-parent`
+
+## 추가 (12/8 10:45)
+- 8cca33f: Siege Log 기록 달성 댓글(5/10/25/50/100/250/500/1000, 하루·기준당 1회 HSETNX), 결과 카드 "You fought siege N today", 극적인 공유 문구(근소한 승패, 역전). Architect 승인(CLEAR)
+- 결과 카드 기록 문구를 "A milestone for the Siege Log."로 수정
+- v0.0.24 설치, 자가 테스트 13/13 (milestone:once 추가), 테스트 84/84
+- 영상·스크린샷은 v0.0.22 화면 그대로 유효(결과 카드에 한 줄 추가된 것만 다름)
+- 12/8 아침 커널 패닉 2회: 다른 프로젝트(dev-do)의 python 실험이 메모리 48~56GB 사용. 임시 폴더(scratchpad)가 지워짐
+- 별도 프로젝트: /Users/a311/Documents/works/throne-3d (Three.js 3D판, 해커톤 제출 아님), 아티팩트 https://claude.ai/artifact/5JgH5pKnd5RMioardghDQP
+- look-3d 브랜치(c67c9c3): 2D 입체감 시안, 제출본에 미반영

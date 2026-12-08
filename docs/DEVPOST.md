@@ -29,7 +29,7 @@ Each day starts with Old Garran on the throne, a bot I tuned to be beatable so t
 
 A new post goes up daily at 00:05 UTC. Everyone gets the same opening board and piece sequence (rising rows adapt to your stack), with a twist from a 5-day cycle (on Sappers days a row rises every 6 seconds instead of 7). You get 3 sieges a day, and each day has a small optional goal. There's one result card. It leads with the honest margin ("Lost by 236. You led for 27.7s."), then your best chain, rank and streak, and one main button: Share to the Siege Log. Sharing posts a line like "Throne of Chains Day 3: 2,123 vs 1,980 (+143). Took the throne. Streak 4." from your own account, so the comments read like a scoreboard without spoiling the board. After your third siege the card tells you tomorrow's twist and who holds the throne now.
 
-A stickied Siege Log comment gets a reply from the app whenever someone is dethroned, and another when the day closes with the final champion and top 3. The champion gets a crown flair. Each day's final champion also goes into the Hall of Kings, a permanent list on the result card, so a good day stays on record after the daily board resets.
+A stickied Siege Log comment gets a reply from the app whenever someone is dethroned, and another when the day closes with the final champion and top 3. The champion gets a crown flair. It also marks the day's siege count when it reaches 5, 10, 25 and so on, naming the player who fought that siege, and the result card tells you which siege of the day yours was. Close finishes and comebacks get their own share line ("Stole the throne by 12."). Each day's final champion also goes into the Hall of Kings, a permanent list on the result card, so a good day stays on record after the daily board resets.
 
 Streaks count any day you play, not just wins, and earn titles at 3, 7 and 14 days (Besieger, Siege Veteran, Warlord). A missed day shows "Best streak 6. New streak: Day 1." instead of a loss message. Titles are cosmetic on purpose: no power-ups for loyalty, so a newcomer on day 10 faces exactly what a regular does.
 
@@ -57,7 +57,7 @@ Trusting the client was the other hard part. The server doesn't replay taps, it 
 
 ### Accomplishments
 
-The full ghost duel works end to end. On my test subreddit a server self-test passes 12 of 12 checks, including the stickied comment, the flair, the Redis compare-and-set and the Hall of Kings write, and all 75 unit tests pass.
+The full ghost duel works end to end. On my test subreddit a server self-test passes 13 of 13 checks, including the stickied comment, the flair, the Redis compare-and-set and the Hall of Kings write, and all 84 unit tests pass.
 
 I built all of it during the hackathon: the first commit was Dec 5, 2026. It isn't a port of an existing game.
 
