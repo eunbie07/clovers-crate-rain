@@ -195,5 +195,5 @@ Submission polish, 0.0.4 (not upstream):
                the pass callout now get the whole name from gardenview.ts). stats getter adds `taken`
                (the host's first-acorn line reads it).
 Pop frequency, r3 rules (not upstream):
-  markup.ts    GARDEN_TWISTS calm is 'Lazy Mole Day' / 'The soil rises every 10 seconds.' (r3 has three
+  markup.ts    GARDEN_TWISTS calm is 'Lazy Mole Day' / 'The soil rises every 9 seconds.' (r3 has three
                crate kinds every day, so calm now means slower soil; same text as TWIST_INFO).

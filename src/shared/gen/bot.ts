@@ -127,7 +127,8 @@ export const chooseHouseMove = (rules: Rules, board: Board, queue: number[], att
 };
 
 /**
- * Reruns with other seeded think/slack streams if a run ends in KO: the house ghost must survive.
+ * Reruns with other seeded think/slack streams if a run ends in KO (the house ghost must survive) or,
+ * with rules.houseMinScore (r3), scores below that floor (so a lucky mindless run cannot beat it).
  * The final attempt plays at the old brisk tempo without slack as a safety net.
  */
 const HOUSE_ATTEMPTS = 6;
@@ -181,8 +182,9 @@ const playHouse = (rules: Rules, seed: string, attempt: number, tuning: HouseTun
 
 /** Plays a full game with the house bot (no opponent) and returns its timeline. */
 export const generateHouseTimeline = (rules: Rules, seed: string, tuning: HouseTuning = HOUSE_TUNING): Timeline => {
+  const weak = (t: Timeline): boolean => t.final.reason === 'KO' || t.final.score < (rules.houseMinScore ?? 0);
   let tl = playHouse(rules, seed, 0, tuning);
-  for (let attempt = 1; attempt < HOUSE_ATTEMPTS && tl.final.reason === 'KO'; attempt++) {
+  for (let attempt = 1; attempt < HOUSE_ATTEMPTS && weak(tl); attempt++) {
     tl = playHouse(rules, seed, attempt, attempt === HOUSE_ATTEMPTS - 1 ? SAFETY_TUNING : tuning);
   }
   return tl;

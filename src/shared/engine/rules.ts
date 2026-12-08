@@ -48,6 +48,8 @@ export type Rules = {
    * timeline plausibility), but it lives here so a day's rules are one versioned value everywhere.
    */
   beatMs?: number;
+  /** r3 only: the house ghost replays (other seeded streams) while it scores below this. */
+  houseMinScore?: number;
 };
 
 export const DEFAULT_RULES: Rules = {
@@ -91,11 +93,15 @@ export const TWIST_OVERRIDES: Record<TwistId, Partial<Rules>> = {
  * What r3 changes on top of DEFAULT_RULES (twist overrides still apply after these). Volleys are
  * lighter because a plain match now smashes only one boulder (tuned with tools/house-bot-eval.ts).
  * Three crate kinds and a slower crate beat make pops come about twice as often for a slow, greedy
- * first-time player (tuned with tools/pop-sim.ts against src/rabbit/naive.ts).
+ * first-time player (tuned with tools/pop-sim.ts against src/rabbit/naive.ts). Steeper chain
+ * multipliers keep chain building worth more than popping whatever is there, and the house ghost's
+ * score floor keeps lucky mindless runs (random hops) from beating it.
  */
 export const R3_OVERRIDES: Partial<Rules> = {
   colors: 3,
   beatMs: 2000,
+  chainMult: [1, 2.5, 4, 5.5, 7],
+  houseMinScore: 700,
   lastStandMs: 10000,
   lastStandMultHundredths: 150,
   smashPerStep: true,
@@ -104,10 +110,10 @@ export const R3_OVERRIDES: Partial<Rules> = {
 
 /**
  * r3 twist overrides, applied after TWIST_OVERRIDES. Three kinds is the r3 base, so 'calm' (the id
- * stays for stored keys) becomes Lazy Mole Day: the soil rises every 10 s instead of every 7.
+ * stays for stored keys) becomes Lazy Mole Day: the soil rises every 9 s instead of every 7.
  */
 export const R3_TWIST_OVERRIDES: Partial<Record<TwistId, Partial<Rules>>> = {
-  calm: { riseIntervalMs: 10000 },
+  calm: { riseIntervalMs: 9000 },
 };
 
 /** Rules for a twist under a rules version. Prefer twistForDay(dayIndex): it picks the version for the day. */

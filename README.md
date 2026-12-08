@@ -18,7 +18,7 @@ I built it on Devvit Web for the Reddit Game of the Day Hackathon. It is a separ
 8. The rival doesn't throw for the first 8 seconds.
 9. The last 10 seconds are Sundown: every pop scores x1.5, for you and the rival alike.
 
-Rules 7 and 9 belong to rules version `r3`, which starts on Dec 9, 2026 (UTC). `r3` also has 3 kinds of crate instead of 4 and drops a crate every 2 seconds instead of every 1.68, so pops come about twice as often for a new player. Dec 7 and 8 stay on `r2`: 4 kinds, no Sundown, each popped crate cracks one acorn, and slightly different throw sizes. `src/shared/engine/rules.ts` picks the version from the day.
+Rules 7 and 9 belong to rules version `r3`, which starts on Dec 9, 2026 (UTC). `r3` also has 3 kinds of crate instead of 4 and drops a crate every 2 seconds instead of every 1.68, so pops come about twice as often for a new player, and chains score more (x2.5, x4, x5.5, x7 for steps 2 to 5). Dec 7 and 8 stay on `r2`: 4 kinds, no Sundown, each popped crate cracks one acorn, and slightly different throw sizes. `src/shared/engine/rules.ts` picks the version from the day.
 10. At 45 seconds the higher score wins. Ties go to the Top Hopper.
 
 Crates differ in shape as well as color, so you can play without telling the colors apart.
@@ -33,7 +33,7 @@ Crates differ in shape as well as color, so you can play without telling the col
   |---|---|
   | Sunny Day | Plain rules |
   | Mole Day | A row rises every 6 s instead of 7 |
-  | Lazy Mole Day | A row rises every 10 s instead of 7 |
+  | Lazy Mole Day | A row rises every 9 s instead of 7 |
   | Acorn Season | Each throw has one extra acorn |
   | Messy Shed | You start with 4 rows instead of 3 |
 

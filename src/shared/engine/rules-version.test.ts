@@ -218,11 +218,14 @@ void test('Day 1 and Day 2 keep the exact r2 rules; Dec 9 on is r3', () => {
   assert.equal(r3.ver, 'r3-calm');
   assert.equal(r3.colors, 3);
   // r3 pop-frequency tuning: three kinds and a 2 s crate beat every day; calm is slower soil instead.
-  assert.equal(r3.riseIntervalMs, 10000);
+  assert.equal(r3.riseIntervalMs, 9000);
   for (const id of ['classic', 'rush', 'calm', 'heavy', 'deepStart'] as const) {
     const r = rulesForTwist(id, 'r3');
     assert.equal(r.colors, 3, id);
     assert.equal(r.beatMs, 2000, id);
+    assert.deepEqual(r.chainMult, [1, 2.5, 4, 5.5, 7], id);
+    assert.equal(r.houseMinScore, 700, id);
+    assert.equal(rulesForTwist(id).houseMinScore, undefined, id);
     assert.equal(rulesForTwist(id).beatMs, undefined, id);
   }
   assert.equal(rulesForTwist('rush', 'r3').riseIntervalMs, 6000);
@@ -261,6 +264,17 @@ void test('stored r2 Day 1/Day 2 house ghosts and runs still validate and regene
     validateTimeline(generateHouseTimeline(r3, 'x'), twistForDay(L + 3).rules),
     { ok: false, error: 'version mismatch' }
   );
+});
+
+void test('r3 house ghosts score at least houseMinScore (r2 ghosts unchanged: see the fixtures)', () => {
+  for (const id of ['classic', 'rush', 'calm', 'heavy', 'deepStart'] as const) {
+    const r3 = rulesForTwist(id, 'r3');
+    for (let i = 0; i < 12; i++) {
+      const tl = generateHouseTimeline(r3, `floor-${i}`);
+      assert.equal(tl.final.reason, 'TIME', `${id} ${i}`);
+      assert.ok(tl.final.score >= (r3.houseMinScore ?? 0), `${id} ${i}: ${tl.final.score}`);
+    }
+  }
 });
 
 void test('r3 smashes one boulder per chain step (1, 2, 3...), r2 one per popped crest', () => {
@@ -318,7 +332,7 @@ void test('r3 Last Stand: steps popping in the final 10 s score x1.5 (integer)',
     gains(40_000),
     base.map((g) => Math.round((g * 150) / 100))
   );
-  // r2 has no Last Stand.
+  // r2 has no Last Stand (and keeps its own chain multipliers).
   const r2: Rules = { ...rulesForTwist('classic'), riseIntervalMs: 1e9 };
   const s2 = createGame(r2, 'x', {
     board: boardFrom(CHAIN4, r2),
@@ -328,7 +342,7 @@ void test('r3 Last Stand: steps popping in the final 10 s score x1.5 (integer)',
     ofType([...applyInput(s2, 0, 40_000), ...advance(s2, 42_000)], 'pop').map(
       (e) => e.gained
     ),
-    base
+    [1, 2, 3, 4].map((k) => stepScore(r2, 3, k, 0))
   );
 });
 
