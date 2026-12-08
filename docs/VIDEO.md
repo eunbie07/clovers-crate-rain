@@ -41,7 +41,7 @@ Clover's Crate Rain is a daily game inside a Reddit post. You are the rabbit, an
 Made for the Reddit Game of the Day Hackathon 2026.
 Play: <DEMO POST URL in r/crate_rain_dev>
 App: https://developers.reddit.com/apps/crate-rain
-Repository: https://github.com/eunbie07/throne-of-chains/tree/garden
+Repository: https://github.com/eunbie07/clovers-crate-rain
 All 3D models, characters, textures, music and sound effects are generated in code. The only bundled third-party asset is the open-licensed Fredoka UI font.
 ```
 
