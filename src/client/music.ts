@@ -11,7 +11,7 @@
 // The engine takes its AudioContext and flags through `MusicDeps` so the unit tests can drive it with
 // a fake context; the module-level API wires it to the host audio module (one context, one mute).
 
-import { audioContext, isMuted, readStore, unlockAudio, writeStore } from './audio.ts';
+import { audioContext, isMuted, readStore, setAudioWake, unlockAudio, writeStore } from './audio.ts';
 
 export type MusicScene = 'menu' | 'run' | 'sundown' | 'result' | 'off';
 type Texture = 'menu' | 'run' | 'sundown' | 'result';
@@ -314,6 +314,18 @@ export class MusicEngine {
     return this.scene === 'off' && !this.playing;
   }
 
+  /**
+   * Nothing will sound until something outside changes (mute, music switch, page visibility, the
+   * context resuming): the page timer can stop and be re-armed by wakeMusic(). Released voices are
+   * swept first (a suspended context's clock is frozen, so its voices wait for the resume).
+   */
+  dormant(): boolean {
+    if (this.playing) return false;
+    const c = this.deps.context();
+    if (!this.started || !c || c.state !== 'running') return true;
+    return (this.deps.muted() || this.deps.hidden() || !this.deps.enabled()) && this.voices() === 0;
+  }
+
   tick(): void {
     const c = this.deps.context();
     if (this.g && (c !== this.g.ctx || c.state === 'closed')) this.dropGraph();
@@ -576,6 +588,7 @@ export const isMusicEnabled = (): boolean => musicOn;
 export const setMusicEnabled = (on: boolean): void => {
   musicOn = on;
   writeStore(MUSIC_KEY, on ? '1' : '0');
+  wakeMusic();
 };
 
 const engine = new MusicEngine({
@@ -601,15 +614,32 @@ const run = (): void => {
   } catch {
     // Never let the music break the game.
   }
-  if (engine.idle() && timer !== null) {
+  if ((engine.idle() || engine.dormant()) && timer !== null) {
     clearInterval(timer);
     timer = null;
+  }
+  const c = audioContext();
+  if (c && c !== watched) {
+    watched = c;
+    c.addEventListener('statechange', wakeMusic);
   }
 };
 
 const ensureTimer = (): void => {
   if (timer === null && engine.started) timer = setInterval(run, TICK_MS);
 };
+
+/** The context whose state changes (resume, Safari interruption) re-arm the timer. */
+let watched: AudioContext | null = null;
+
+/** Something that may let the music sound again changed: re-arm the timer (it stops itself when dormant). */
+const wakeMusic = (): void => {
+  if (engine.scene === 'off' && !engine.playing) return;
+  ensureTimer();
+};
+
+setAudioWake(wakeMusic);
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', wakeMusic);
 
 const onGesture = (): void => {
   if (typeof window !== 'undefined') {

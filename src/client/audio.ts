@@ -30,7 +30,8 @@ export const unlockAudio = (): void => {
       ctx = null;
     }
   }
-  if (ctx?.state === 'suspended') void ctx.resume();
+  // 'suspended', or Safari's 'interrupted' (a call, another app took the audio session).
+  if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().catch(() => {});
 };
 
 /** The page's one AudioContext (null until a gesture unlocked it); the garden synth plays on it too. */
@@ -38,9 +39,16 @@ export const audioContext = (): AudioContext | null => ctx;
 
 export const isMuted = (): boolean => muted;
 
+/** Called when sound may start again (unmuted, context resumed): the music re-arms its timer. */
+let wake: (() => void) | null = null;
+export const setAudioWake = (fn: () => void): void => {
+  wake = fn;
+};
+
 export const setMuted = (m: boolean): void => {
   muted = m;
   writeStore(MUTE_KEY, m ? '1' : '0');
+  wake?.();
 };
 
 // Hidden page: silence. Coming back, the garden view (or the next gesture's unlockAudio) resumes it,

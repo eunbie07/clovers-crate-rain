@@ -299,6 +299,35 @@ void test('no scheduling while hidden, muted or music-disabled', () => {
   }
 });
 
+void test('dormant (the page timer may stop) once muted, music off, hidden or suspended, after the voices are swept', () => {
+  const FLAGS: ('hidden' | 'muted' | 'enabled' | 'suspended')[] = ['hidden', 'muted', 'enabled', 'suspended'];
+  for (const flag of FLAGS) {
+    const { ctx, engine, flags, run } = setup();
+    engine.setScene('run');
+    assert.equal(engine.dormant(), true, `${flag}: before the gesture`);
+    engine.gesture();
+    run(1);
+    assert.equal(engine.dormant(), false, `${flag}: playing`);
+    if (flag === 'enabled') flags.enabled = false;
+    else if (flag === 'suspended') ctx.state = 'suspended';
+    else flags[flag] = true;
+    if (flag !== 'suspended') {
+      engine.tick();
+      assert.ok(engine.voices() > 0, `${flag}: voices still ringing`);
+      assert.equal(engine.dormant(), false, `${flag}: not before the sweep`);
+    }
+    run(2);
+    assert.equal(engine.dormant(), true, flag);
+    if (flag === 'enabled') flags.enabled = true;
+    else if (flag === 'suspended') ctx.state = 'running';
+    else flags[flag] = false;
+    const before = ctx.sources.length;
+    run(0.5);
+    assert.ok(ctx.sources.length > before, `${flag}: plays again once re-armed`);
+    assert.equal(engine.dormant(), false);
+  }
+});
+
 void test('a suspended or missing context schedules nothing and never throws', () => {
   const { ctx, engine, run } = setup();
   engine.setScene('run');
