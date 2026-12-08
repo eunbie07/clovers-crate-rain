@@ -211,7 +211,7 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
 
   await check('dethrone:text', async () => {
     const text = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, prevScore: 1063, maxChain: 4 });
-    const want = 'Alice took the throne from Old Garran, 1,412 to 1,063 (best chain 4).';
+    const want = 'Alice took the Golden Carrot from Bramble the fox, 1,412 to 1,063 (best chain 4).';
     return { ok: text === want && !text.includes('u/'), detail: { text } };
   });
 
