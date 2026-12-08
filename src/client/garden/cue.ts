@@ -90,6 +90,13 @@ export type CueView = {
   visible: boolean;
 };
 
+/**
+ * Where the badge was last drawn, in normalised device coordinates (centre and half extents), so
+ * the HUD can keep Bramble's tag off it. Written while rendering; `visible` false when not shown.
+ */
+export const cueScreen = { visible: false, x: 0, y: 0, rx: 0, ry: 0 };
+const ndc = new THREE.Vector3();
+
 export class CrateCue {
   readonly group = new THREE.Group();
   private badge: THREE.Mesh;
@@ -110,6 +117,19 @@ export class CrateCue {
     this.badgeMat.uniforms.uInner!.value = 0.72;
     this.badge = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.badgeMat);
     this.badge.renderOrder = 1;
+    this.badge.onBeforeRender = (_r, _s, camera) => {
+      const p = this.badge.position;
+      const half = this.badge.scale.x / 2;
+      ndc.set(p.x, p.y, p.z).project(camera);
+      const x = ndc.x;
+      const y = ndc.y;
+      ndc.set(p.x + half, p.y + half, p.z).project(camera);
+      cueScreen.visible = this.group.visible;
+      cueScreen.x = x;
+      cueScreen.y = y;
+      cueScreen.rx = Math.abs(ndc.x - x);
+      cueScreen.ry = Math.abs(ndc.y - y);
+    };
     // Landing ring: lies on the stack top, tilted toward the viewer.
     this.targetMat.uniforms.uInner!.value = 0.66;
     this.target = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.targetMat);
@@ -126,7 +146,10 @@ export class CrateCue {
 
   update(now: number, v: CueView): void {
     this.group.visible = v.visible;
-    if (!v.visible) return;
+    if (!v.visible) {
+      cueScreen.visible = false;
+      return;
+    }
     const locked = v.left !== null;
     // Snap: the badge punches out and flashes at the lock.
     const snap = locked ? Math.max(0, 1 - v.sinceLock / 0.18) : 0;
@@ -138,7 +161,11 @@ export class CrateCue {
     (b.uColor!.value as THREE.Color).copy(locked ? ORANGE : WHITE).lerp(WHITE, snap * 0.8);
     (b.uFillColor!.value as THREE.Color).setHex(locked ? 0xffe2c4 : 0xfff8e8);
     b.uDash!.value = 0;
-    b.uOpacity!.value = 1;
+    // Once the crate drops out of the badge, the empty cream disc goes: only a slim draining ring stays.
+    const gone = Math.min(1, Math.max(0, (v.badgeY - v.crateY) / 0.8));
+    b.uFill!.value = 1 - gone;
+    b.uInner!.value = 0.72 + 0.12 * gone;
+    b.uOpacity!.value = 1 - 0.35 * gone;
 
     // Landing ring: dashed and turning while it follows him; solid orange, shrinking, once locked.
     const t = this.targetMat.uniforms;

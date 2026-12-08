@@ -20,6 +20,10 @@ export const PERCH = new THREE.Vector3(3.42, ROWS + 1.42, -0.45);
 const FOX_SCALE = 0.4;
 /** Acorns hang here over the planter (above the crate) while they follow Clover. */
 export const ACORN_HOVER_Y = ROWS + 3.1;
+/** Lowest hang height: just over the hovering crate's badge (HOVER_Y + 0.9 in rabbit.ts). */
+const ACORN_HOVER_MIN = ROWS + 2.9;
+/** Acorn top over its centre (BOULDER_SCALE sized). */
+const ACORN_TOP = 0.45;
 /** Points kept per boulder trail, and their spacing (world units). */
 const TRAIL_N = 20;
 const TRAIL_STEP = 0.7;
@@ -119,6 +123,8 @@ export class Fox {
   private camera: THREE.Camera | null = null;
   /** Height of the boulder arcs above the straight line (world units), fitted to the view. */
   arcLift = 2.2;
+  /** Where the acorns hang over the planter (fitArcs lowers it under a tall top HUD). */
+  hoverY = ACORN_HOVER_Y;
   private shotMesh: THREE.InstancedMesh;
   /** Dotted drop lines under the hanging acorns (gold while they follow, amber once locked). */
   private dropDots: THREE.InstancedMesh;
@@ -514,14 +520,25 @@ export class Fox {
    * the landing are unchanged.
    */
   fitArcs(visible: (p: THREE.Vector3) => boolean): number {
-    const probe: Boulder = { ...this.boulders[0]!, fireT: 0, landT: 1, pos: new THREE.Vector3() };
+    // The acorns' top (not their centre) must stay in sight, for the higher (odd) slot of a volley.
+    const seen = (p: THREE.Vector3): boolean => visible(p.setY(p.y + ACORN_TOP));
+    // Hang height first: as high as ACORN_HOVER_Y allows, lowered (never onto the crate's badge)
+    // when the top HUD would cover the outer columns' acorns.
+    this.hoverY = ACORN_HOVER_MIN;
+    for (let hy = ACORN_HOVER_Y; hy >= ACORN_HOVER_MIN; hy -= 0.1) {
+      if ([0, COLS - 1].every((col) => [-0.32, 0.32].every((dx) => seen(this.v.set(cellX(col) + dx, hy + 0.35 + 0.08, 0.1))))) {
+        this.hoverY = hy;
+        break;
+      }
+    }
+    const probe: Boulder = { ...this.boulders[0]!, idx: 1, fireT: 0, landT: 1, pos: new THREE.Vector3() };
     for (let lift = 14; lift > 1.5; lift -= 0.5) {
       let ok = true;
       for (const col of [0, COLS - 1]) {
         probe.col = col;
         probe.aimX = cellX(col);
         probe.height = lift * 1.4;
-        for (let u = 0.15; u < 0.95 && ok; u += 0.1) ok = visible(this.boulderAt(probe, u, this.v));
+        for (let u = 0.15; u < 0.95 && ok; u += 0.1) ok = seen(this.boulderAt(probe, u, this.v));
       }
       if (ok) {
         this.arcLift = lift;
@@ -571,7 +588,7 @@ export class Fox {
    */
   private boulderAt(b: Boulder, t: number, out: THREE.Vector3): THREE.Vector3 {
     const x1 = b.aimX + (b.idx % 2 === 0 ? -1 : 1) * Math.ceil(b.idx / 2) * 0.16;
-    const y1 = ACORN_HOVER_Y + (b.idx % 2) * 0.35;
+    const y1 = this.hoverY + (b.idx % 2) * 0.35;
     const z1 = 0.1;
     const rise = Math.min(RISE, Math.max(0.05, (b.landT - b.fireT) * 0.4));
     const u = Math.min(1, Math.max(0, (t - b.fireT) / rise));
@@ -999,7 +1016,7 @@ const buildFox = (g: THREE.Group): void => {
     o.scale.set(sx, sy, sz);
     o.castShadow = true;
     // Outline as a child, so later rotations carry it along.
-    o.add(new THREE.Mesh(outlineGeometry(geo, Math.min(0.3, 0.05 / ((sx + sy + sz) / 3))), inkMaterial()));
+    o.add(new THREE.Mesh(outlineGeometry(geo, Math.min(0.3, 0.07 / ((sx + sy + sz) / 3))), inkMaterial()));
     parent.add(o);
     return o;
   };

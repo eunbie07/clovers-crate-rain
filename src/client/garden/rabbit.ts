@@ -16,6 +16,8 @@ export const RABBIT_Z = 0;
 const SCALE = 1.7;
 /** Where the next crate waits: at the top of the planter, just over the knock-out ribbon. */
 export const HOVER_Y = ROWS + 1.9;
+/** Highest he stands (the planter's top rail; only an overflowed stack goes higher). */
+const STAND_MAX = ROWS + 0.9;
 /** Height of the rabbit model (ears up), for clearance. */
 export const RABBIT_H = 1.35;
 
@@ -207,7 +209,7 @@ export class Rabbit {
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material = mat): THREE.Mesh => {
       const o = new THREE.Mesh(g, m);
       o.castShadow = true;
-      o.add(new THREE.Mesh(outlineGeometry(g, 0.012), inkMaterial()));
+      o.add(new THREE.Mesh(outlineGeometry(g, 0.017), inkMaterial()));
       return o;
     };
 
@@ -456,7 +458,10 @@ export class Rabbit {
     const targetYaw = v.stunned ? 0.15 : moving || v.dir !== 0 ? (v.dir || (frac < 0.5 ? 1 : -1)) * 1.15 : 0.15;
     this.yaw += (targetYaw - this.yaw) * Math.min(1, dt * 16);
     const tremble = panic > 0 && !moving && !v.stunned ? Math.sin(now * 70) * 0.012 * panic * motion : 0;
-    g.position.set(wx + tremble, base + (moving ? 0 : hop), RABBIT_Z);
+    // After an overflow the stack rises over the rail: he stays on the rail lip, in front of it, so
+    // he never climbs out of the frame during the end count-up.
+    const over = base > STAND_MAX;
+    g.position.set(wx + tremble, Math.min(base, STAND_MAX) + (moving ? 0 : hop), over ? RABBIT_Z + 0.95 : RABBIT_Z);
     g.rotation.set(0, this.yaw + spin, 0);
     g.scale.setScalar(SCALE);
     this.bodyPivot.scale.set(sxz, sy, sxz);
@@ -527,7 +532,7 @@ export class Rabbit {
     }
 
     const under = frac < 0.5 ? v.ya : v.yb;
-    this.shadow.position.set(wx, (moving ? under : base) + 0.015, RABBIT_Z + 0.02);
+    this.shadow.position.set(wx, Math.min(STAND_MAX, moving ? under : base) + 0.015, RABBIT_Z + (base > STAND_MAX ? 0.97 : 0.02));
     this.shadow.scale.setScalar(SCALE * (1 - Math.min(0.4, Math.max(0, (moving ? base - under : hop)) * 0.5)));
   }
 }

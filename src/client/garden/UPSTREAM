@@ -62,4 +62,13 @@ Local edits inside copied files (beyond the import rewrite):
   lib/world.ts CameraRig.front is false (no ?cam query read from window.location).
   produce.ts   line 19 `let g` -> `const g` (lint prefer-const).
   daily.ts     line 23 `let raw: string | null = null;` -> `let raw: string | null;` (lint).
+  cue.ts       exports cueScreen (badge NDC rect, written in badge.onBeforeRender); the badge's cream fill fades to a slim ring once the crate drops out of it.
+  hud.ts       placeFoxTag picks the first clear spot (off Bramble, the badge, top HUD, bottom bar); the non-urgent volley chip hides while a wind-up tag shows.
+  bed.ts       lane beam capped to the planter face (BoxGeometry height ROWS); landed acorns 0.7 scale, contact shadow instead of the pale rim.
+  fox.ts       fitArcs lowers hoverY (new field, was ACORN_HOVER_Y) so hanging acorns stay under the top HUD; tests the acorn top; outline 0.05 -> 0.07.
+  rabbit.ts    STAND_MAX: he stands no higher than the rail (in front of an overflowed stack); outline 0.012 -> 0.017.
+  lib/world.ts GARDEN_POSTS in the garden fit points; portrait garden points reach the acorn hang top (13.95).
+  world.ts     path ribbon follows the drawn meadow mesh, 4 strips across, half-unit steps, to z -64; stronger polygon offset.
+  terrain.ts   meadowHeight levels a pad under Bramble's picnic blanket (rawHeight is the old function).
+  garden.css   @container max-width 360px / 329px rules for the bottom stats.
 New files (not upstream): day.ts, host.css, UPSTREAM.

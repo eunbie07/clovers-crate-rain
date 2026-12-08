@@ -807,6 +807,30 @@
     flex-basis: 100%;
   }
 }
+/* Very narrow views (about 315 to 360 px): smaller stat labels so Best, Combo and Bonks stay apart;
+   under 330 px Best (also on the result card) is dropped. */
+@container (max-width: 360px) {
+  .game-garden #bottom {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+  .game-garden .stats {
+    font-size: 11px;
+    gap: 4px;
+  }
+  .game-garden .stats b {
+    font-size: 16px;
+  }
+  .game-garden .icon-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+}
+@container (max-width: 329px) {
+  .game-garden .stats div:first-child {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .game-garden .callout,
   .game-garden .bubble-in,

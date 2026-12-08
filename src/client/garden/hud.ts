@@ -2,6 +2,7 @@
 // when a shown value changes.
 
 import { drawProduceIcon as drawIcon } from './produce';
+import { cueScreen } from './cue';
 
 /** Lookups stay inside the view root (the host page has its own cards and ids). */
 let scope: HTMLElement = document.documentElement;
@@ -52,6 +53,16 @@ export class Hud {
   private tagW = -1;
   private tagH = -1;
   private viewW = -1;
+  private viewH = -1;
+  /** Top of the bottom bar (CSS px from the view's top), measured with viewW. */
+  private barTop = -1;
+  /** Candidate spot the fox tag used last frame (kept while it stays clear, so it does not hop). */
+  private tagSpot = -1;
+  /** Screen px per world unit near the fox (from the badge's projected size; a guess until seen). */
+  private unitPx = 40;
+  /** A wind-up tag (not a score gain) is on screen: the matching chip under the clock hides. */
+  private windupTag = false;
+  private volleyReq: { text: string | null; secs: number; urgent: boolean } = { text: null, secs: 0, urgent: false };
   /** What holds the one message slot (a callout or the bubble over Clover) and until when. */
   private shown: { text: string; prio: number; until: number } | null = null;
   private slotT = 0;
@@ -169,6 +180,14 @@ export class Hud {
    * it never covers the board or runs off a narrow screen. `text` null hides it.
    */
   setVolley(text: string | null, secs: number, urgent: boolean): void {
+    this.volleyReq = { text, secs, urgent };
+    this.applyVolley();
+  }
+
+  private applyVolley(): void {
+    const { secs, urgent } = this.volleyReq;
+    // The "<name> winds up" chip says what Bramble's tag already says: only one of them shows.
+    const text = !urgent && this.windupTag ? null : this.volleyReq.text;
     if (text === null) {
       if (!this.volleyMini.hidden) {
         this.volleyMini.hidden = true;
@@ -273,6 +292,11 @@ export class Hud {
     const popped = main !== null && !this.foxTagKey.startsWith(`${main}|`);
     this.foxTagKey = key;
     this.tagW = -1;
+    const windup = main !== null && !gain;
+    if (windup !== this.windupTag) {
+      this.windupTag = windup;
+      this.applyVolley();
+    }
     const el = this.foxTag;
     el.hidden = main === null;
     if (main === null) return;
@@ -286,19 +310,25 @@ export class Hud {
   }
 
   /**
-   * Places Bramble's tag beside his head at (x, y) CSS px: to his right when the screen has room,
-   * otherwise to his left; never above `minY` (under the top HUD).
+   * Places Bramble's tag near his head (top centre at (x, y - 18) CSS px): the first of these spots
+   * that keeps it off his head, the crate's badge (cueScreen, one frame old), the top HUD (above
+   * `minY`), the bottom bar and the screen edges: right of him, left of him, under the top HUD on
+   * the far side, under him. The last spot is kept while it stays clear.
    */
   placeFoxTag(x: number, y: number, minY: number): void {
     const el = this.foxTag;
     if (el.hidden) return;
     if (this.viewW < 0) {
       this.viewW = scope.clientWidth;
+      this.viewH = scope.clientHeight;
+      const r = scope.getBoundingClientRect();
+      this.barTop = this.bottom.getBoundingClientRect().top - r.top;
+      if (!(this.barTop > 0)) this.barTop = this.viewH;
       this.tagW = -1;
     }
     const vw = this.viewW;
-    // On a narrow screen: one line, tucked right under the top HUD, so it stays above the crate
-    // hovering over the planter.
+    const vh = this.viewH;
+    // On a narrow screen: one line.
     const compact = vw < 560;
     if (el.classList.contains('compact') !== compact) {
       el.classList.toggle('compact', compact);
@@ -310,9 +340,59 @@ export class Hud {
     }
     const w = this.tagW;
     const h = this.tagH;
-    const left = x + 26 + w <= vw - 8 ? x + 26 : Math.max(8, x - 26 - w);
-    const top = compact ? minY : Math.max(minY, y - h / 2);
-    el.style.translate = `${Math.round(left)}px ${Math.round(top)}px`;
+    // The badge on screen (CSS px), padded.
+    const cs = cueScreen;
+    const bx = ((cs.x + 1) / 2) * vw;
+    const by = ((1 - cs.y) / 2) * vh;
+    const brx = (cs.rx / 2) * vw;
+    const bry = (cs.ry / 2) * vh;
+    // The badge is about 1.8 world units across (a bit more in the lock snap).
+    if (cs.visible && brx > 2) this.unitPx += (brx / 0.9 - this.unitPx) * 0.5;
+    const u = this.unitPx;
+    // Bramble: head top at (x, y - 18); ears above, body and perch below, tail to his right.
+    const hx = x;
+    const hy = y - 18;
+    const fl = hx - 0.7 * u;
+    const fr = hx + 0.8 * u;
+    const ft = hy - 0.3 * u;
+    const fb = hy + 1.7 * u;
+    const pad = 6;
+    const overlap = (l: number, t: number, r: number, b: number, L: number, T: number, R: number, B: number): number =>
+      Math.max(0, Math.min(r, R) - Math.max(l, L)) * Math.max(0, Math.min(b, B) - Math.max(t, T));
+    const midY = Math.max(minY, hy + 0.5 * u - h / 2);
+    const spots: [number, number][] = [
+      [fr + pad, midY],
+      [fl - pad - w, midY],
+      [hx > vw / 2 ? 8 : vw - 8 - w, minY],
+      [hx - w / 2, fb + pad],
+      [hx > vw / 2 ? vw - 8 - w : 8, minY],
+    ];
+    const cost = (i: number): number => {
+      const [l, t] = spots[i]!;
+      const r = l + w;
+      const b = t + h;
+      let c = 0;
+      if (l < 4 || r > vw - 4 || t < minY - 1 || b > this.barTop - 4) c += 1e6;
+      c += overlap(l, t, r, b, fl, ft, fr, fb) * 4;
+      if (cs.visible) c += overlap(l, t, r, b, bx - brx - pad, by - bry - pad, bx + brx + pad, by + bry + pad) * 8;
+      return c;
+    };
+    let pick = this.tagSpot >= 0 && this.tagSpot < spots.length && cost(this.tagSpot) === 0 ? this.tagSpot : -1;
+    if (pick < 0) {
+      let best = Infinity;
+      for (let i = 0; i < spots.length; i++) {
+        const c = cost(i);
+        if (c < best) {
+          best = c;
+          pick = i;
+        }
+        if (c === 0) break;
+      }
+    }
+    this.tagSpot = pick;
+    const [l, t] = spots[pick]!;
+    const left = Math.min(Math.max(4, l), vw - 4 - w);
+    el.style.translate = `${Math.round(left)}px ${Math.round(t)}px`;
   }
 
   clearCallouts(): void {
@@ -326,6 +406,7 @@ export class Hud {
   /** Forgets every cached size (call after the view is resized). */
   remeasure(): void {
     this.calloutH = this.bubbleW = this.tagW = this.viewW = -1;
+    this.tagSpot = -1;
   }
 
   /** Puts the callout column at (centre x, top y) with a width, in CSS px. Writes only on change. */

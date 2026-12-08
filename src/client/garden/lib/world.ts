@@ -358,7 +358,9 @@ const WALL_POINTS = [pt(-3, 0, 0.43), pt(3, 0, 0.43), pt(-3, 10, 0.43), pt(3, 10
 /** Classic landscape: the wall plus both towers to their flag tops, so no roof is ever cropped. */
 const CLASSIC_WIDE_POINTS = [...WALL_POINTS, pt(-4.35, 17.7, -1.25), pt(4.35, 17.7, -1.25), pt(-5.6, 13.2, -1.05), pt(5.6, 13.2, -1.05)];
 /** Rabbit Run adds the hovering crest over the wall walk, and Bramble on the right post with the acorns he throws. */
-const RABBIT_POINTS = [...WALL_POINTS, pt(-2.5, 14.55, -0.2), pt(2.5, 14.55, -0.2), pt(4.1, 13.2, -0.45), pt(2.9, 11.0, -0.45)];
+/** Garden: the planter posts' outer faces, so the frame never crops them (bed.ts posts at x +-3.42, 0.75 wide). */
+const GARDEN_POSTS = [pt(-3.8, 0, 0.3), pt(3.8, 0, 0.3), pt(-3.8, 11, 0.3), pt(3.8, 11, 0.3)];
+const RABBIT_POINTS = [...WALL_POINTS, pt(-2.5, 14.55, -0.2), pt(2.5, 14.55, -0.2), pt(4.1, 13.2, -0.45), pt(2.9, 11.0, -0.45), ...GARDEN_POSTS];
 /** Garden on wide screens: the same, mirrored about the planter, so the planter sits in the middle of the screen. */
 const RABBIT_CENTRED_POINTS = [...RABBIT_POINTS, pt(-4.1, 13.2, -0.45)];
 /** Portrait: the bay plus a sliver of each tower, from the courtyard edge to the battlements. */
@@ -366,7 +368,7 @@ const PORTRAIT_POINTS = [pt(-3.52, -0.3, 0.43), pt(3.52, -0.3, 0.43), pt(-3.52, 
 /** Portrait 3/4: the board face, the battlements behind it and the held piece. */
 const PORTRAIT_34_POINTS = [pt(-3, -0.2, 0.43), pt(3, -0.2, 0.43), pt(-3, 10, 0.43), pt(3, 10, 0.43), pt(-3, BATTLE_TOP, -1.05), pt(3, BATTLE_TOP, -1.05), pt(-2.5, 11.9, 0.1), pt(2.5, 11.9, 0.1)];
 /** Garden portrait: the planter face, the crate and acorns hanging over it and Bramble on the right post. */
-const PORTRAIT_34_GARDEN_POINTS = [pt(-3, -0.2, 0.43), pt(3, -0.2, 0.43), pt(-3, 10, 0.43), pt(3, 10, 0.43), pt(-3, BATTLE_TOP, -1.05), pt(3, BATTLE_TOP, -1.05), pt(-2.3, 13.2, 0.1), pt(2.3, 13.2, 0.1), pt(3.75, 13.0, -0.45)];
+const PORTRAIT_34_GARDEN_POINTS = [pt(-3, -0.2, 0.43), pt(3, -0.2, 0.43), pt(-3, 10, 0.43), pt(3, 10, 0.43), pt(-3, BATTLE_TOP, -1.05), pt(3, BATTLE_TOP, -1.05), pt(-2.9, 13.95, 0.1), pt(2.9, 13.95, 0.1), pt(3.75, 13.0, -0.45), ...GARDEN_POSTS];
 type PortraitView = { yaw: number; pitch: number; fov: number; band: number; alignX: 'center' | 'left' };
 /**
  * Classic: from the left, so the rival fortress stands clear over the battlements (from the right

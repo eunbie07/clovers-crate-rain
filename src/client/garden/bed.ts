@@ -67,6 +67,11 @@ export class Bed {
   private stones: THREE.InstancedMesh;
   private stoneInk: THREE.InstancedMesh;
   private stoneRim: THREE.InstancedMesh;
+  private stoneShadow: THREE.InstancedMesh;
+  private shadowM = new THREE.Matrix4();
+  private shadowP = new THREE.Vector3();
+  private shadowS = new THREE.Vector3();
+  private shadowQ = new THREE.Quaternion();
   private lane: THREE.Mesh;
   private laneMat: THREE.MeshBasicMaterial;
   private ghost: THREE.Group;
@@ -137,7 +142,7 @@ export class Bed {
     // Acorns that landed in the planter: one big acorn lying in its cell (cap up, tipped a little).
     const stoneGeo = acornGeometry();
     stoneGeo.rotateZ(0.5);
-    stoneGeo.scale(0.78, 0.78, 0.78);
+    stoneGeo.scale(0.7, 0.7, 0.7);
     this.stones = new THREE.InstancedMesh(stoneGeo, toon(0xffffff, { vertexColors: true }), CAP);
     const stoneInk = new THREE.InstancedMesh(outlineGeometry(stoneGeo, 0.035), inkMaterial(), CAP);
     stoneInk.instanceMatrix = this.stones.instanceMatrix;
@@ -148,7 +153,16 @@ export class Bed {
     stoneRim.instanceMatrix = this.stones.instanceMatrix;
     stoneRim.frustumCulled = false;
     this.stoneRim = stoneRim;
-    this.group.add(stoneRim, stoneInk);
+    // The pale rim read as a flat sticker on the crates: the acorn sits in its cell on a soft contact
+    // shadow instead, with the same ink weight as the crates (the rim mesh stays, unused).
+    this.stoneShadow = new THREE.InstancedMesh(
+      new THREE.CircleGeometry(0.5, 18).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x2a170a, transparent: true, opacity: 0.3, depthWrite: false }),
+      CAP,
+    );
+    this.stoneShadow.frustumCulled = false;
+    this.stoneShadow.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.group.add(this.stoneShadow, stoneInk);
     this.stones.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.stones.castShadow = true;
     this.stones.receiveShadow = true;
@@ -159,8 +173,9 @@ export class Bed {
 
     // Column highlight under the pointer.
     this.laneMat = new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.lane = new THREE.Mesh(new THREE.BoxGeometry(0.98, ROWS + 2.2, 0.04), this.laneMat);
-    this.lane.position.set(0, (ROWS + 2.2) / 2 - 0.05, FACE_Z + 0.06);
+    // On the planter face only (rail to floor): above the rail it read as a pale square floating in the sky.
+    this.lane = new THREE.Mesh(new THREE.BoxGeometry(0.98, ROWS, 0.04), this.laneMat);
+    this.lane.position.set(0, ROWS / 2 - 0.05, FACE_Z + 0.06);
     this.lane.renderOrder = 3;
     this.group.add(this.lane);
 
@@ -581,6 +596,10 @@ export class Bed {
       this.s.set(scale * (2 - sqY), scale * sqY, scale);
       this.m.compose(this.p, this.q, this.s);
       if (p.v === STONE) {
+        this.shadowP.set(p.x, p.y - 0.47 * scale, 0.08);
+        this.shadowS.set(0.9 * scale, 1, 0.75 * scale);
+        this.shadowM.compose(this.shadowP, this.shadowQ, this.shadowS);
+        this.stoneShadow.setMatrixAt(ns, this.shadowM);
         this.stones.setMatrixAt(ns++, this.m);
         continue;
       }
@@ -600,7 +619,8 @@ export class Bed {
     this.inkBodies.count = nb;
     this.bodies.instanceMatrix.needsUpdate = true;
     if (this.bodies.instanceColor) this.bodies.instanceColor.needsUpdate = true;
-    this.stones.count = this.stoneInk.count = this.stoneRim.count = ns;
+    this.stones.count = this.stoneInk.count = this.stoneRim.count = this.stoneShadow.count = ns;
+    this.stoneShadow.instanceMatrix.needsUpdate = true;
     this.stones.instanceMatrix.needsUpdate = true;
     this.crests.forEach((cm, i) => {
       cm.count = nc[i] ?? 0;

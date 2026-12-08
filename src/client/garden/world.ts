@@ -264,22 +264,40 @@ export class GardenWorld {
     // The path: a ribbon laid on the meadow from the garden toward the windmill.
     const path: number[] = [];
     const px = (z: number): number => -2 + 11 * Math.sin((-z - 4) * 0.035) + (-z - 4) * 0.12;
-    for (let z = -6; z > -62; z -= 1) {
-      const z2 = z - 1;
-      const w = 0.9 + (-z / 62) * 0.3;
+    // Heights follow the meadow mesh as drawn (its 4-unit triangles, see makeMeadow), not only the
+    // smooth curve, so the ribbon never dips under a facet; across in 4 strips, along in half units.
+    const cell = (i: number, j: number): number => h(-220 + 4 * i, -240 + 4 * j);
+    const meshH = (x: number, z: number): number => {
+      const fx = (x + 220) / 4;
+      const fz = (z + 240) / 4;
+      const i = Math.floor(fx);
+      const j = Math.floor(fz);
+      const u = fx - i;
+      const v = fz - j;
+      const [h00, h10, h01, h11] = [cell(i, j), cell(i + 1, j), cell(i, j + 1), cell(i + 1, j + 1)];
+      return u + v <= 1 ? h00 + u * (h10 - h00) + v * (h01 - h00) : h11 + (1 - u) * (h01 - h11) + (1 - v) * (h10 - h11);
+    };
+    const lay = (x: number, z: number): number[] => [x, Math.max(h(x, z), meshH(x, z)) + 0.06 + (-z / 62) * 0.1, z];
+    const ACROSS = 4;
+    for (let z = -6; z > -64; z -= 0.5) {
+      const z2 = z - 0.5;
+      const w1 = 0.9 + (-z / 62) * 0.3;
+      const w2 = 0.9 + (-z2 / 62) * 0.3;
       const [a, b] = [px(z), px(z2)];
-      const q = [
-        [a - w, z],
-        [a + w, z],
-        [b - w, z2],
-        [b + w, z2],
-      ].map(([x, zz]) => [x!, h(x!, zz!) + 0.09, zz!]);
-      path.push(...q[0]!, ...q[2]!, ...q[1]!, ...q[1]!, ...q[2]!, ...q[3]!);
+      for (let k = 0; k < ACROSS; k++) {
+        const s0 = (k / ACROSS) * 2 - 1;
+        const s1 = ((k + 1) / ACROSS) * 2 - 1;
+        const q0 = lay(a + s0 * w1, z);
+        const q1 = lay(a + s1 * w1, z);
+        const q2 = lay(b + s0 * w2, z2);
+        const q3 = lay(b + s1 * w2, z2);
+        path.push(...q0, ...q2, ...q1, ...q1, ...q2, ...q3);
+      }
     }
     const pathGeo = new THREE.BufferGeometry();
     pathGeo.setAttribute('position', new THREE.Float32BufferAttribute(path, 3));
     pathGeo.computeVertexNormals();
-    const pathMesh = new THREE.Mesh(pathGeo, toon(0xe9d6a6, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const pathMesh = new THREE.Mesh(pathGeo, toon(0xe9d6a6, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     pathMesh.receiveShadow = true;
     this.scene.add(pathMesh);
     // A low picket fence left of the planter (Bramble's picnic sits on the right).
