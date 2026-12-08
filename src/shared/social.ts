@@ -165,7 +165,7 @@ export const milestoneText = (o: { user: string; count: number; holder: string; 
  * Kept to one line on a 375 px card (the result card has no spare height).
  */
 export const siegeNumberLine = (n: number): string => {
-  if (milestoneReached(n) !== null) return `Siege number ${fmt(n)} today. The Siege Log has marked it.`;
+  if (milestoneReached(n) !== null) return `Siege number ${fmt(n)} today. A milestone for the Siege Log.`;
   const next = nextMilestone(n);
   const first = `You fought siege ${fmt(n)} today.`;
   return next === null ? first : `${first} ${fmt(next - n)} more to milestone ${fmt(next)}.`;

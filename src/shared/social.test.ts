@@ -369,8 +369,8 @@ void test('siegeNumberLine: count, distance to the next milestone, milestone wor
   assert.equal(siegeNumberLine(12), 'You fought siege 12 today. 13 more to milestone 25.');
   assert.equal(siegeNumberLine(1), 'You fought siege 1 today. 4 more to milestone 5.');
   assert.equal(siegeNumberLine(24), 'You fought siege 24 today. 1 more to milestone 25.');
-  assert.equal(siegeNumberLine(25), 'Siege number 25 today. The Siege Log has marked it.');
-  assert.equal(siegeNumberLine(1000), 'Siege number 1,000 today. The Siege Log has marked it.');
+  assert.equal(siegeNumberLine(25), 'Siege number 25 today. A milestone for the Siege Log.');
+  assert.equal(siegeNumberLine(1000), 'Siege number 1,000 today. A milestone for the Siege Log.');
   assert.equal(siegeNumberLine(1001), 'You fought siege 1,001 today.');
   assert.equal(siegeNumberLine(600), 'You fought siege 600 today. 400 more to milestone 1,000.');
   // One line on the result card: the longest forms stay short.
