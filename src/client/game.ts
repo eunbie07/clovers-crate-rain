@@ -28,12 +28,12 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { dayNumber, formatCountdown, msUntilNextUtcDay, streakTitle } from '../shared/social';
+import { dayNumber, formatCountdown, msUntilNextUtcDay, streakNudge, streakTitle } from '../shared/social';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
-const NO_PLAYS_MSG = 'No runs left today. Come back tomorrow.';
-const NEW_DAY_MSG = "A new day started. Here's today's board.";
+const NO_PLAYS_MSG = 'No runs left. Back tomorrow.';
+const NEW_DAY_MSG = 'New day, new garden.';
 const DAY_MS = 86_400_000;
 /** Fresh id for one start attempt (kept across a retry after a lost response). */
 const newNonce = (): string => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
@@ -101,7 +101,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
     data.log
       .slice(0, 5)
       .map((e): [string, string] => [
-        `${displayName(e.user)} took it from ${displayName(e.prev)} with ${e.score.toLocaleString('en-US')}`,
+        `${displayName(e.user)} took it from ${displayName(e.prev)}: ${e.score.toLocaleString('en-US')}`,
         e.user,
       ])
   );
@@ -120,7 +120,7 @@ const renderBoard = (id: string, wrapId: string, data: LogResponse, empty?: stri
   }
   if (hall) {
     const lines = (data.hall ?? []).map((e): [string, string] => [
-      `Day ${dayNumber(e.dayIndex)} · ${e.house ? `held by ${HOUSE_LABEL}` : displayName(e.user)} · ${e.score.toLocaleString('en-US')}`,
+      `Day ${dayNumber(e.dayIndex)} · ${e.house ? HOUSE_LABEL : displayName(e.user)} · ${e.score.toLocaleString('en-US')}`,
       e.house ? HOUSE_NAME : e.user,
     ]);
     section('Hall of Hoppers', 'ul', lines);
@@ -141,7 +141,7 @@ const showBoard = async (id: string, wrapId: string): Promise<LogResponse | null
   if (!r.ok || r.data.type !== 'log') return null;
   renderBoard(id, wrapId, r.data, undefined, id === 'result-board');
   // Desktop side column (CSS shows it only on wide screens).
-  renderBoard('side-board', 'side', r.data, `Nobody has taken the Golden Carrot today. ${HOUSE_LABEL} still holds it.`);
+  renderBoard('side-board', 'side', r.data, `${HOUSE_LABEL} still holds it.`);
   return r.data;
 };
 
@@ -164,12 +164,15 @@ const marginLine = (r: RunResult): string | null => {
   const d = r.score - r.ghostScore;
   const margin = r.win ? `Won by ${num(d)}.` : d < 0 ? `Lost by ${num(-d)}.` : r.ko ? null : 'Tied.';
   // An overflow says where and when on the same line.
-  const ko = r.ko && r.koT !== null ? `${r.koCol === null ? 'A column' : `Column ${r.koCol + 1}`} filled up at ${secs(r.koT)}.` : null;
+  const ko = r.ko && r.koT !== null ? `${r.koCol === null ? 'A column' : `Column ${r.koCol + 1}`} filled at ${secs(r.koT)}.` : null;
   return [ko, margin].filter((x) => x !== null).join(' ') || null;
 };
 
 /** Tomorrow's twist name for the last-run countdown line. */
 let tomorrowName = '';
+
+/** Streak nudge for the line under the result buttons (from the server reply; null for none). */
+let nudge: string | null = null;
 
 /** Score to beat on the next siege (null once you hold the throne). */
 let target: number | null = null;
@@ -187,6 +190,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     bestCombo: r.bestCombo,
   });
   shown = { r, houseScore, goal, goalOk };
+  nudge = null;
   // Its panes start closed on every result (an open list overflowed the card on phones).
   openPane(null, 'result');
   el('result-title').textContent = r.ko
@@ -233,25 +237,26 @@ const showStreak = (streak: number, best: number): void => {
 /** After the last ranked siege of the day: tomorrow's twist, when the board turns, and the throne now. */
 const showTomorrow = (day: number, holder: string, score: number, took: boolean, faced: boolean): void => {
   const info = TWIST_INFO[twistForDay(day + 1).id];
-  el('t-done').textContent = `That's your ${MAX_PLAYS_PER_DAY} runs for today.`;
+  el('t-done').textContent = `All ${MAX_PLAYS_PER_DAY} runs used today.`;
   tomorrowName = info.name;
   // The rival you just faced is already on the card: no second mention.
-  setText('t-throne', took ? `You hold the Golden Carrot (${num(score)}).` : faced ? null : `${holder} holds the Golden Carrot (${num(score)}).`);
+  setText('t-throne', took ? `You hold the Golden Carrot: ${num(score)}` : faced ? null : `${holder} holds the Golden Carrot: ${num(score)}`);
   el('result-tomorrow').classList.remove('hidden');
 };
 
 const showServerResult = (s: SubmitResponse, day: number): void => {
   const holder = displayName(s.champion.username);
   target = s.result === 'took_throne' ? null : s.throneScore;
+  nudge = streakNudge(s.streak);
   if (s.result === 'took_throne') {
     el('result-title').textContent = 'You took the Golden Carrot!';
     // The throne holder's run is the ghost every later siege today races (run/start).
-    setText('result-margin', 'Everyone today now races your run.');
+    setText('result-margin', 'Everyone now races your run.');
   } else if (s.result === 'defended') {
     // A knock-out keeps its own title: the server only says the throne held, not how the run ended.
     if (!shown?.r.ko) el('result-title').textContent = `${holder} held on`;
     if (s.beatOpponent)
-      setText('result-margin', `Won your duel, but ${holder} took it first with ${num(s.throneScore)}.`);
+      setText('result-margin', `Won, but ${holder} got ${num(s.throneScore)} first.`);
   }
   // Rank only from the server's reply, and only a real place (an older or partial reply omits it).
   const rank = typeof s.rank === 'number' && Number.isSafeInteger(s.rank) && s.rank > 0 ? s.rank : null;
@@ -269,7 +274,7 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   // After taking it the sub line already says you hold it; naming yourself again only confuses.
   // The holder only when it is news: not you (the sub line says so) and not the rival you just faced.
   const facedHolder = shown !== null && sameName(holder, shown.r.ghostName) && s.throneScore === shown.r.ghostScore;
-  setText('result-server', out || s.result === 'took_throne' || facedHolder ? null : `${holder} holds the Golden Carrot (${num(s.throneScore)})`);
+  setText('result-server', out || s.result === 'took_throne' || facedHolder ? null : `${holder} holds the Golden Carrot: ${num(s.throneScore)}`);
   if (out) showTomorrow(day, holder, s.throneScore, s.result === 'took_throne', facedHolder);
 };
 
@@ -289,25 +294,41 @@ const showAvatar = (img: HTMLImageElement, wrap: HTMLElement, url: string | null
 };
 
 const showStartInfo = (today: Today): void => {
-  // "Beat Bramble the fox's 850 in 45 seconds": the holder of the Golden Carrot (or the fox).
-  el('s-champ').textContent = today.ghostName;
+  // "u/name holds the Golden Carrot: 850" with their Snoovatar (an initial until it loads, or
+  // when there is none); the fox adds "Be the first to take it."
+  const house = today.ghostName === HOUSE_LABEL;
+  el('s-champ').textContent = house ? 'Bramble' : today.ghostName;
+  el('s-champ').title = today.ghostName;
   el('s-champ-score').textContent = num(today.ghost.final.score);
+  showCell('s-champ-tail', house);
+  const initial = el('s-champ-initial');
+  initial.textContent = today.ghostName.replace(/^u\//, '').charAt(0).toUpperCase();
+  initial.classList.toggle('hidden', house);
   const avatar = el('s-champ-avatar');
-  if (avatar instanceof HTMLImageElement) showAvatar(avatar, avatar, today.ghostAvatar);
+  if (avatar instanceof HTMLImageElement) {
+    const url = house ? null : today.ghostAvatar;
+    showAvatar(avatar, avatar, url);
+    if (url && !avatar.classList.contains('hidden')) initial.classList.add('hidden');
+    else if (url)
+      avatar.onload = () => {
+        avatar.classList.remove('hidden');
+        initial.classList.add('hidden');
+      };
+  }
   setText('start-from', null);
   el('s-total').textContent = today.total.toLocaleString('en-US');
   showCell('s-total-cell', today.online);
-  el('s-streak').textContent = streakText(today.streak);
+  el('s-streak').textContent = String(today.streak);
   showCell('s-streak-cell', today.online && today.streak > 0);
   el('s-best').textContent = today.bestStreak > today.streak ? ` (best ${today.bestStreak})` : '';
-  el('start-goal').textContent = `Today's goal: ${dailyGoal(today.day).text}`;
+  el('start-goal').textContent = `Goal: ${dailyGoal(today.day).text}`;
   setText(
     'start-yesterday',
     today.yesterday
-      ? `Yesterday: ${displayName(today.yesterday.username)} held the Golden Carrot with ${today.yesterday.score.toLocaleString('en-US')}`
+      ? `Yesterday: ${displayName(today.yesterday.username)}, ${today.yesterday.score.toLocaleString('en-US')}`
       : null
   );
-  el('credit').textContent = `by u/${CREATOR} · launched Dec 8, 2026`;
+  el('credit').textContent = `by u/${CREATOR}`;
 };
 
 /**
@@ -413,6 +434,9 @@ const boot = async (): Promise<void> => {
     againBtn.classList.toggle('hidden', out);
     // Out of runs: the countdown is part of the tomorrow block's second line.
     nextSiege.classList.add('hidden');
+    // One line under the buttons: the streak nudge when there is one, else tomorrow's twist (the
+    // last run already counts down to it in the tomorrow block).
+    setText('result-next', out ? nudge : (nudge ?? `Tomorrow: ${TWIST_INFO[twistForDay(today.day + 1).id].name}`));
     if (!out) {
       window.clearInterval(countdown);
       countdown = undefined;
@@ -467,19 +491,19 @@ const boot = async (): Promise<void> => {
     const allowed = await canRunAsUser(e).catch(() => true);
     if (!allowed) {
       shareBtn.disabled = false;
-      setText('result-msg', 'Sharing needs permission to comment as you.');
+      setText('result-msg', 'Sharing needs comment permission.');
       return;
     }
     shareBtn.textContent = 'Posting…';
     const r = await shareRun(id);
     if (r.ok && r.data.type === 'share') {
-      shareBtn.textContent = 'Shared to Garden Gossip';
+      shareBtn.textContent = 'Shared';
       showToast('Posted to Garden Gossip');
       updateSocial();
       return;
     }
     if (r.ok || r.error?.code !== 'conflict') shareBtn.disabled = false;
-    shareBtn.textContent = 'Share to Garden Gossip';
+    shareBtn.textContent = 'Share to Gossip';
     setText(
       'result-msg',
       r.ok ? 'Could not share.' : (r.error?.message ?? 'Could not share.')
@@ -566,10 +590,10 @@ const boot = async (): Promise<void> => {
     music('result');
     showLocalResult(result, todayHouse, dailyGoal(today.day));
     shareBtn.disabled = false;
-    shareBtn.textContent = 'Share to Garden Gossip';
+    shareBtn.textContent = 'Share to Gossip';
     updateSocial();
     if (!ranked() || !runId) {
-      if (today.online) setText('result-server', 'Unranked run: it does not count for the Golden Carrot.');
+      if (today.online) setText('result-server', 'Unranked run.');
       updateAgain();
       return;
     }
@@ -585,7 +609,7 @@ const boot = async (): Promise<void> => {
     busy = true;
     retryBtn.classList.add('hidden');
     updateAgain();
-    setText('result-msg', 'Sending your run to the garden…');
+    setText('result-msg', 'Sending…');
     const r = await submitRun(p.id, p.result.timeline, shown?.r === p.result && shown.goalOk);
     busy = false;
     if (r.ok && r.data.type === 'submit') {
@@ -599,7 +623,7 @@ const boot = async (): Promise<void> => {
     } else if (!r.ok && r.error?.code === 'conflict') {
       // An earlier attempt is still being recorded (a finished one replays its result with 200):
       // keep the run so Retry fetches the real outcome.
-      setText('result-msg', 'Still recording your run. Tap Retry in a moment.');
+      setText('result-msg', 'Still saving. Retry in a moment.');
       retryBtn.classList.remove('hidden');
     } else if (
       !r.ok &&
@@ -630,10 +654,7 @@ const boot = async (): Promise<void> => {
       if (autoPauses >= MAX_AUTO_PAUSES || !view?.pauseRun()) return;
       autoPauses++;
       el('pause-title').textContent = 'Paused';
-      setText(
-        'pause-sub',
-        `The clock is stopped. Auto-pause ${autoPauses} of ${MAX_AUTO_PAUSES} this run${autoPauses === MAX_AUTO_PAUSES ? '. That was the last one' : ''}.`
-      );
+      setText('pause-sub', autoPauses === MAX_AUTO_PAUSES ? 'Last auto-pause this run.' : `Auto-pause ${autoPauses} of ${MAX_AUTO_PAUSES}.`);
     }
     window.clearInterval(countTimer);
     countTimer = undefined;
@@ -676,16 +697,6 @@ const boot = async (): Promise<void> => {
     el('twist-blurb').textContent = info.blurb;
     el('twist-chip').textContent = info.name;
     el('start-day').textContent = `Day ${today.dayNumber}`;
-    // r3 rules: deeper chain steps smash more boulders, and the last seconds score extra.
-    for (const li of document.querySelectorAll('.smash-rule'))
-      li.textContent = today.rules.smashPerStep
-        ? "The rival's chains become acorns. Your pops crack them: 1, then 2, then 3 as your chain grows."
-        : "The rival's chains become acorns. Your pops crack them.";
-    const ls = today.rules.lastStandMs ?? 0;
-    for (const li of document.querySelectorAll('.last-stand-rule')) {
-      li.textContent = `Sundown, the last ${ls / 1000} seconds: every pop scores x${((today.rules.lastStandMultHundredths ?? 100) / 100).toFixed(1)}.`;
-      li.classList.toggle('hidden', ls <= 0);
-    }
     showStartInfo(today);
     todayHouse = today.houseScore;
     playsLeft = today.playsLeft;
@@ -707,7 +718,7 @@ const boot = async (): Promise<void> => {
         // Who the champion took the throne from (newest log entry, when it is theirs).
         const last = log?.log[0];
         if (today.ghostName === champ && last && displayName(last.user) === champ)
-          setText('start-from', `${champ} took the Golden Carrot from ${displayName(last.prev)}.`);
+          setText('start-from', `${champ} took it from ${displayName(last.prev)}.`);
       });
     }
     updateStart();
@@ -721,9 +732,9 @@ const boot = async (): Promise<void> => {
     retryConnBtn.textContent = 'Connecting…';
     const next = await loadToday();
     retryConnBtn.disabled = false;
-    retryConnBtn.textContent = 'Retry connection';
+    retryConnBtn.textContent = 'Retry';
     if (!next.online) {
-      setText('start-msg', 'Still offline. You can keep practicing and try again in a bit.');
+      setText('start-msg', 'Still offline.');
       return;
     }
     // Only swap days from the idle start card, never under a practice run.
@@ -815,19 +826,15 @@ const boot = async (): Promise<void> => {
     inner.className = 'card';
     const h = document.createElement('h1');
     const noWebgl = reason === 'no-webgl' || reason === 'import-failed' || reason === 'context-failed';
-    h.textContent = noWebgl ? 'This game needs WebGL.' : 'The graphics stopped responding.';
+    h.textContent = noWebgl ? 'This game needs WebGL.' : 'The graphics stopped.';
     inner.append(h);
-    if (noWebgl) {
+    // One sentence: a lost ranked run matters more than browser advice.
+    const sub = lostRanked ? "That run used one of today's 3." : noWebgl ? 'Try another browser.' : null;
+    if (sub) {
       const p = document.createElement('p');
       p.className = 'sub';
-      p.textContent = 'Try the Reddit app or another browser.';
+      p.textContent = sub;
       inner.append(p);
-    }
-    if (lostRanked) {
-      const lost = document.createElement('p');
-      lost.className = 'sub';
-      lost.textContent = "Your run did not count, but it used one of today's three.";
-      inner.append(lost);
     }
     const retry = document.createElement('button');
     retry.className = 'btn';

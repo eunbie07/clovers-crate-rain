@@ -93,6 +93,16 @@ Local edits inside copied files (beyond the import rewrite):
   fox.ts       showHeld (new field): the acorn in his paw is hidden while it is off.
   duel.ts      the attract flag sets siege.showHeld = false (no held acorn over his head on the start sheet).
   world.ts     grass tufts kept clear of the lawn in front of the planter (|x| < 4.2, z < 7.5; was z < 1).
+  produce.ts   kind 3 is a four-leaf clover (was a cabbage): four extruded heart leaves with pale cream
+               inner hearts on a curved stem; PRODUCE[3].name 'Clover'; new export CLOVER_LEAF (SVG path).
+               Carrot fatter and deeper orange with dark ridges. drawProduceIcon: cream panel on the crate
+               (like the feed tiles), produce ink-outlined, clover from CLOVER_LEAF.
+  markup.ts    GARDEN_TWISTS: calm is 'Three Kinds Day'; every blurb six words or fewer (same as TWIST_INFO).
+  hud.ts       leadText(name): "Passed <name>!" the first time a run takes the lead from a rival with
+               points (flashes the tug bar, class tug-flash), "You lead!" after; setScores calls "Close!"
+               once when within 10% of the rival in the last 10 s; both reset by clearCallouts().
+  garden.css   .tug.tug-flash keyframes (reduced motion: a steady ring).
+  duel.ts      lead-change callout text comes from hud.leadText() (one line).
 New files (not upstream): day.ts, host.css, UPSTREAM.
   style.ts     NEW (not upstream): CHARACTER_STYLE 'mochi' | 'classic' (default 'mochi'; 'classic' = the
                upstream look, unchanged).

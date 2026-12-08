@@ -15,6 +15,7 @@ import {
   nextMilestone,
   scoreAt,
   siegeNumberLine,
+  streakNudge,
   DETHRONE_FREE_PER_DAY,
   DETHRONE_THROTTLE_MS,
   LAUNCH_DAY_INDEX,
@@ -98,26 +99,26 @@ void test('streak hash round-trips and rejects junk', () => {
 
 const emojiCount = (s: string): number => (s.match(/\p{Extended_Pictographic}/gu) ?? []).length;
 
-void test('shareText: day, score vs rival with signed margin, outcome', () => {
+void test('shareText: score, day and outcome in one line that asks for a reply', () => {
   const base = { dayIndex: D, endT: 45_000 };
   assert.equal(
     shareText({ ...base, score: 2340, result: 'took_throne', opponent: { name: HOUSE_NAME, score: 1063 } }),
-    "Clover's Crate Rain Day 12: 2,340 vs 1,063 (+1,277). Took the Golden Carrot."
+    "2,340 on Day 12: took the Golden Carrot. Who's next?"
   );
   assert.equal(
     shareText({ ...base, score: 870, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
-    "Clover's Crate Rain Day 12: 870 vs 1,412 (-542). The Top Hopper held on."
+    '870 on Day 12: the Golden Carrot held. Can you take it?'
   );
   assert.equal(
     shareText({ ...base, score: 1500, result: 'defended', opponent: { name: 'Alice', score: 1412 } }),
-    "Clover's Crate Rain Day 12: 1,500 vs 1,412 (+88). Won the duel, but the Golden Carrot had moved on."
+    '1,500 on Day 12: won my duel, but the Golden Carrot moved on. Can you take it?'
   );
   assert.equal(
     shareText({ ...base, score: 900, result: 'defended', opponent: { name: 'Alice', score: 900 } }),
-    "Clover's Crate Rain Day 12: 900 vs 900 (even). The Top Hopper held on."
+    '900 on Day 12: the Golden Carrot held. Can you take it?'
   );
   const lost = shareText({ dayIndex: D, endT: 36_200, score: 300, result: 'lost', opponent: { name: 'Bob', score: 900 } });
-  assert.equal(lost, "Clover's Crate Rain Day 12: 300 vs 900 (-600). Planter overflowed at 36s.");
+  assert.equal(lost, '300 on Day 12: planter overflowed at 36s. Can you take it?');
 });
 
 void test('shareText is spoiler-free plain text: no emoji, no em dash, no username mention', () => {
@@ -130,22 +131,29 @@ void test('shareText is spoiler-free plain text: no emoji, no em dash, no userna
   }
 });
 
-void test('shareText appends Goal met only when the goal was met', () => {
+void test('shareText spends no words on the goal', () => {
   const base = { dayIndex: D, endT: 45_000, score: 870, result: 'defended' as const, opponent: { name: 'Alice', score: 1412 } };
-  assert.equal(shareText({ ...base, goalMet: true }), "Clover's Crate Rain Day 12: 870 vs 1,412 (-542). The Top Hopper held on. Goal met.");
-  assert.doesNotMatch(shareText({ ...base, goalMet: false }), /goal met/i);
-  assert.doesNotMatch(shareText(base), /goal met/i);
+  assert.equal(shareText({ ...base, goalMet: true }), shareText(base));
+  assert.doesNotMatch(shareText({ ...base, goalMet: true }), /goal/i);
 });
 
-void test('shareText streak: hidden under 2 days, titled from 3', () => {
+void test('shareText streak: only from 3 days (the first rank)', () => {
   const base = { dayIndex: D, endT: 45_000, score: 2123, result: 'took_throne' as const, opponent: { name: 'Alice', score: 1980 } };
-  assert.equal(shareText({ ...base, streak: 0 }), "Clover's Crate Rain Day 12: 2,123 vs 1,980 (+143). Took the Golden Carrot.");
-  assert.equal(shareText({ ...base, streak: 1 }), "Clover's Crate Rain Day 12: 2,123 vs 1,980 (+143). Took the Golden Carrot.");
-  assert.equal(shareText({ ...base, streak: 2 }), "Clover's Crate Rain Day 12: 2,123 vs 1,980 (+143). Took the Golden Carrot. Streak 2.");
-  assert.equal(
-    shareText({ ...base, streak: 4, goalMet: true }),
-    "Clover's Crate Rain Day 12: 2,123 vs 1,980 (+143). Took the Golden Carrot. Goal met. Streak 4, Sprout."
-  );
+  assert.equal(shareText({ ...base, streak: 0 }), "2,123 on Day 12: took the Golden Carrot. Who's next?");
+  assert.equal(shareText({ ...base, streak: 2 }), "2,123 on Day 12: took the Golden Carrot. Who's next?");
+  assert.equal(shareText({ ...base, streak: 4, goalMet: true }), "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?");
+});
+
+void test('streakNudge: progress when the next rank is 1-2 days away, else a reminder, none without a streak', () => {
+  assert.equal(streakNudge(0), null);
+  assert.equal(streakNudge(1), null);
+  assert.equal(streakNudge(2), 'Day 2 of 3 to Sprout');
+  assert.equal(streakNudge(3), 'Come back tomorrow to keep your streak');
+  assert.equal(streakNudge(5), 'Day 5 of 7 to Gardener');
+  assert.equal(streakNudge(6), 'Day 6 of 7 to Gardener');
+  assert.equal(streakNudge(9), 'Come back tomorrow to keep your streak');
+  assert.equal(streakNudge(13), 'Day 13 of 14 to Harvest Keeper');
+  assert.equal(streakNudge(30), 'Come back tomorrow to keep your streak');
 });
 
 void test('streakTitle: 3 Sprout, 7 Gardener, 14 Harvest Keeper', () => {
@@ -158,14 +166,14 @@ void test('streakTitle: 3 Sprout, 7 Gardener, 14 Harvest Keeper', () => {
   assert.equal(streakTitle(40), 'Harvest Keeper');
 });
 
-void test('dethroneText: plain names, Bramble the fox label, formatted scores', () => {
+void test('dethroneText: one line, plain names, score and day, asks who is next', () => {
   assert.equal(
-    dethroneText({ user: 'Alice', prev: 'Bob', score: 1412, prevScore: 1063, maxChain: 4 }),
-    'Alice took the Golden Carrot from Bob, 1,412 to 1,063 (best chain 4).'
+    dethroneText({ user: 'Alice', prev: 'Bob', score: 1412, dayIndex: D }),
+    "Alice took the Golden Carrot from Bob with 1,412 on Day 12. Who's next?"
   );
-  const house = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, prevScore: 1063, maxChain: 4 });
-  assert.equal(house, 'Alice took the Golden Carrot from Bramble the fox, 1,412 to 1,063 (best chain 4).');
-  assert.doesNotMatch(house, /u\//);
+  const house = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, dayIndex: D });
+  assert.equal(house, "Alice took the Golden Carrot from Bramble the fox with 1,412 on Day 12. Who's next?");
+  assert.doesNotMatch(house, /u\/|\n/);
 });
 
 void test('shouldAnnounceDethrone: first 5 per day always, then at most one per hour', () => {
@@ -178,13 +186,13 @@ void test('shouldAnnounceDethrone: first 5 per day always, then at most one per 
 
 void test('recap / finale text', () => {
   const s = { champion: 'Alice', score: 1412, sieges: 37, top: ['Alice', 'Bob', 'Cara'] };
-  assert.equal(recapText(s), "Yesterday's Golden Carrot is currently held by Alice with 1,412 after 37 runs. Top: Alice, Bob, Cara.");
+  assert.equal(recapText(s), 'Yesterday: Alice holds the Golden Carrot with 1,412 after 37 runs. Top: Alice, Bob, Cara.');
   assert.equal(
     recapText({ champion: HOUSE_NAME, score: 1063, sieges: 1, top: [] }),
-    "Yesterday's Golden Carrot is currently held by Bramble the fox with 1,063 after 1 run."
+    'Yesterday: Bramble the fox holds the Golden Carrot with 1,063 after 1 run.'
   );
-  assert.match(finaleText(D, s), /^That's day 12\. Alice kept the Golden Carrot with 1,412 after 37 runs\. Top: Alice, Bob, Cara\./);
-  assert.doesNotMatch(finaleText(D, s), /—/);
+  assert.equal(finaleText(D, s), 'Day 12 is done: Alice kept the Golden Carrot with 1,412 after 37 runs. Top: Alice, Bob, Cara.');
+  assert.doesNotMatch(finaleText(D, s), /—|\n/);
 });
 
 void test('dailyTitle names the day and twist (no not-yet-final champion) under the title limit', () => {
@@ -193,19 +201,18 @@ void test('dailyTitle names the day and twist (no not-yet-final champion) under 
 });
 
 void test('siegeLogText names the day for daily posts only', () => {
-  assert.match(siegeLogText(D), /Garden Gossip, day 12\./);
+  assert.match(siegeLogText(D), /Garden Gossip, Day 12\./);
   assert.doesNotMatch(siegeLogText(null), /Day \d/);
 });
 
-void test('siegeLogText adds a twist prompt and recap with at most one emoji', () => {
+void test('siegeLogText: one prompt line naming the twist, then the recap line', () => {
   const t = siegeLogText(D, {
-    twist: { name: 'Acorn Season', blurb: 'Each throw has one more acorn in it.' },
-    recap: 'Yesterday Alice held the Golden Carrot with 1,412 after 37 runs.',
+    twist: { name: 'Acorn Season', blurb: 'One more acorn per throw.' },
+    recap: 'Yesterday: Alice holds the Golden Carrot with 1,412 after 37 runs.',
   });
-  assert.match(t, /Today is Acorn Season: Each throw has one more acorn in it\. Post your score or what tripped you up/);
-  assert.match(t, /Yesterday Alice/);
-  assert.doesNotMatch(t, /—|How are you handling it/);
-  assert.ok(emojiCount(t) <= 1);
+  assert.equal(t, 'Garden Gossip, Day 12: Acorn Season. Share your run and reply to others.\n\nYesterday: Alice holds the Golden Carrot with 1,412 after 37 runs.');
+  assert.doesNotMatch(t, /—/);
+  assert.equal(emojiCount(t), 0);
 });
 
 void test('splash headline and latest line', () => {
@@ -248,36 +255,30 @@ void test('isClose: within 50 points or 3% of the rival score, whichever is larg
   assert.equal(isClose(-61, 2000), false);
 });
 
-void test('shareText close win: Snatched the Golden Carrot by N (boundary included)', () => {
+void test('shareText close win: snatched the Golden Carrot by N (boundary included)', () => {
   const base = { dayIndex: D, endT: 45_000, result: 'took_throne' as const };
   assert.equal(
     shareText({ ...base, score: 1112, opponent: { name: 'Alice', score: 1100 } }),
-    "Clover's Crate Rain Day 12: 1,112 vs 1,100 (+12). Snatched the Golden Carrot by 12."
+    "1,112 on Day 12: snatched the Golden Carrot by 12. Who's next?"
   );
-  assert.match(shareText({ ...base, score: 150, opponent: { name: 'A', score: 100 } }), /Snatched the Golden Carrot by 50\.$/);
-  assert.match(shareText({ ...base, score: 151, opponent: { name: 'A', score: 100 } }), /\(\+51\)\. Took the Golden Carrot\.$/);
-  assert.match(shareText({ ...base, score: 2060, opponent: { name: 'A', score: 2000 } }), /Snatched the Golden Carrot by 60\.$/);
-  assert.match(shareText({ ...base, score: 2061, opponent: { name: 'A', score: 2000 } }), /Took the Golden Carrot\.$/);
-  assert.match(
-    shareText({ ...base, score: 41_200, opponent: { name: 'A', score: 40_000 } }),
-    /Snatched the Golden Carrot by 1,200\.$/
-  );
+  assert.match(shareText({ ...base, score: 150, opponent: { name: 'A', score: 100 } }), /snatched the Golden Carrot by 50\./);
+  assert.match(shareText({ ...base, score: 151, opponent: { name: 'A', score: 100 } }), /: took the Golden Carrot\./);
+  assert.match(shareText({ ...base, score: 2060, opponent: { name: 'A', score: 2000 } }), /snatched the Golden Carrot by 60\./);
+  assert.match(shareText({ ...base, score: 2061, opponent: { name: 'A', score: 2000 } }), /: took the Golden Carrot\./);
+  assert.match(shareText({ ...base, score: 41_200, opponent: { name: 'A', score: 40_000 } }), /snatched the Golden Carrot by 1,200\./);
 });
 
-void test('shareText close loss: Fell N short of the Golden Carrot, only for a held Golden Carrot you lost to', () => {
+void test('shareText close loss: N short of the Golden Carrot, only for a held Golden Carrot you lost to', () => {
   const base = { dayIndex: D, endT: 45_000, result: 'defended' as const };
-  assert.equal(
-    shareText({ ...base, score: 1088, opponent: { name: 'Alice', score: 1100 } }),
-    "Clover's Crate Rain Day 12: 1,088 vs 1,100 (-12). Fell 12 short of the Golden Carrot."
-  );
-  assert.match(shareText({ ...base, score: 50, opponent: { name: 'A', score: 100 } }), /Fell 50 short of the Golden Carrot\.$/);
-  assert.match(shareText({ ...base, score: 49, opponent: { name: 'A', score: 100 } }), /The Top Hopper held on\.$/);
-  assert.match(shareText({ ...base, score: 1940, opponent: { name: 'A', score: 2000 } }), /Fell 60 short of the Golden Carrot\.$/);
-  assert.match(shareText({ ...base, score: 1939, opponent: { name: 'A', score: 2000 } }), /The Top Hopper held on\.$/);
+  assert.equal(shareText({ ...base, score: 1088, opponent: { name: 'Alice', score: 1100 } }), '1,088 on Day 12: 12 short of the Golden Carrot. Can you take it?');
+  assert.match(shareText({ ...base, score: 50, opponent: { name: 'A', score: 100 } }), /: 50 short of the Golden Carrot\./);
+  assert.match(shareText({ ...base, score: 49, opponent: { name: 'A', score: 100 } }), /: the Golden Carrot held\./);
+  assert.match(shareText({ ...base, score: 1940, opponent: { name: 'A', score: 2000 } }), /: 60 short of the Golden Carrot\./);
+  assert.match(shareText({ ...base, score: 1939, opponent: { name: 'A', score: 2000 } }), /: the Golden Carrot held\./);
   // A tie, a KO, and a won duel keep their wording.
-  assert.match(shareText({ ...base, score: 100, opponent: { name: 'A', score: 100 } }), /\(even\)\. The Top Hopper held on\.$/);
-  assert.match(shareText({ ...base, result: 'lost', endT: 36_000, score: 90, opponent: { name: 'A', score: 100 } }), /Planter overflowed at 36s\.$/);
-  assert.match(shareText({ ...base, score: 110, opponent: { name: 'A', score: 100 } }), /Won the duel, but the Golden Carrot had moved on\.$/);
+  assert.match(shareText({ ...base, score: 100, opponent: { name: 'A', score: 100 } }), /: the Golden Carrot held\./);
+  assert.match(shareText({ ...base, result: 'lost', endT: 36_000, score: 90, opponent: { name: 'A', score: 100 } }), /: planter overflowed at 36s\./);
+  assert.match(shareText({ ...base, score: 110, opponent: { name: 'A', score: 100 } }), /: won my duel, but the Golden Carrot moved on\./);
 });
 
 const tl = (events: [number, number][], score: number, reason: 'TIME' | 'KO' = 'TIME'): Timeline => ({
@@ -321,25 +322,25 @@ void test('comebackOf: behind at the Last Stand start (r3), else at 30 s, and wo
   assert.equal(isComeback(undefined), false);
 });
 
-void test('shareText comeback: only on a won duel, after the outcome, still one line', () => {
+void test('shareText comeback: only on a won duel, in the outcome, still one line', () => {
   const base = { dayIndex: D, endT: 45_000, streak: 4, goalMet: true };
   assert.equal(
     shareText({ ...base, score: 1112, result: 'took_throne', opponent: { name: 'A', score: 1100 }, comeback: 'last_stand' }),
-    "Clover's Crate Rain Day 12: 1,112 vs 1,100 (+12). Snatched the Golden Carrot by 12. Came from behind at Sundown. Goal met. Streak 4, Sprout."
+    "1,112 on Day 12: snatched the Golden Carrot by 12 at Sundown. Streak 4. Who's next?"
   );
   assert.equal(
     shareText({ ...base, streak: 0, goalMet: false, score: 2000, result: 'took_throne', opponent: { name: 'A', score: 1000 }, comeback: 'checkpoint' }),
-    "Clover's Crate Rain Day 12: 2,000 vs 1,000 (+1,000). Took the Golden Carrot. Trailed at 30 seconds and came back."
+    "2,000 on Day 12: took the Golden Carrot from behind. Who's next?"
   );
   assert.match(
     shareText({ ...base, score: 1500, result: 'defended', opponent: { name: 'A', score: 1000 }, comeback: 'last_stand' }),
-    /Won the duel, but the Golden Carrot had moved on\. Came from behind at Sundown\./
+    /won my duel, but the Golden Carrot moved on at Sundown\./
   );
   // A stored flag never decorates a loss.
   for (const result of ['defended', 'lost'] as const) {
     assert.doesNotMatch(
       shareText({ ...base, score: 900, result, opponent: { name: 'A', score: 1000 }, comeback: 'last_stand' }),
-      /behind|came back/i
+      /behind|Sundown/i
     );
   }
   for (const c of ['last_stand', 'checkpoint'] as const) {
@@ -362,11 +363,8 @@ void test('milestoneReached: exactly on a milestone only', () => {
 
 void test('milestoneText: plain names, holder and score, no em dash or mention', () => {
   const t = milestoneText({ user: 'Alice', count: 25, holder: HOUSE_NAME, score: 1063 });
-  assert.equal(
-    t,
-    'Alice just made run number 25 of the day, and the garden is getting busy. Bramble the fox holds the Golden Carrot with 1,063.'
-  );
-  assert.match(milestoneText({ user: 'Bob', count: 1000, holder: 'Bob', score: 12_345 }), /run number 1,000 of the day.*Bob holds the Golden Carrot with 12,345\.$/);
+  assert.equal(t, 'Run 25 today, by Alice. Bramble the fox holds the Golden Carrot with 1,063.');
+  assert.match(milestoneText({ user: 'Bob', count: 1000, holder: 'Bob', score: 12_345 }), /^Run 1,000 today.*Bob holds the Golden Carrot with 12,345\.$/);
   assert.doesNotMatch(t, /—|u\//);
   assert.equal(emojiCount(t), 0);
 });
@@ -383,10 +381,11 @@ void test('siegeNumberLine: count, distance to the next milestone, milestone wor
   for (const n of [1, 24, 25, 501, 999, 1000, 123_456]) assert.ok(siegeNumberLine(n).length <= 56, siegeNumberLine(n));
 });
 
-void test('twist blurbs: every day reads as a deliberate mode (Sunny Day is plain rules, never "nothing")', () => {
-  assert.equal(TWIST_INFO.classic.blurb, 'Plain rules, no extras. The cleanest scores.');
+void test('twist blurbs: every day reads as a deliberate mode in six words or fewer', () => {
+  assert.equal(TWIST_INFO.classic.blurb, 'Plain rules. Cleanest scores.');
+  assert.equal(TWIST_INFO.calm.name, 'Three Kinds Day');
   for (const { name, blurb } of Object.values(TWIST_INFO)) {
-    assert.ok(blurb.length > 0 && blurb.length <= 60, name);
-    assert.doesNotMatch(blurb, /nothing|\u2014/i, name);
+    assert.ok(blurb.length > 0 && blurb.split(/\s+/).length <= 6, name);
+    assert.doesNotMatch(blurb, /nothing|veg|cabbage|\u2014/i, name);
   }
 });

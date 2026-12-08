@@ -34,9 +34,9 @@ const showLive = async (): Promise<void> => {
     holder.textContent = name;
     holder.title = name;
     holder.classList.remove('hidden');
-    text.textContent = ` holds the Golden Carrot with ${data.champion.score.toLocaleString('en-US')}. Beat it in 45 seconds.`;
+    text.textContent = ` holds the Golden Carrot: ${data.champion.score.toLocaleString('en-US')}`;
   }
-  if (startButton && data.playsLeft <= 0) startButton.textContent = 'See today’s Golden Carrot';
+  if (startButton && data.playsLeft <= 0) startButton.textContent = 'See the Golden Carrot';
 };
 
 void showLive().catch(() => undefined);

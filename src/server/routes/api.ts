@@ -649,7 +649,7 @@ api.post('/run/submit', async (c) => {
           if (prev)
             await announceDethrone(
               d,
-              dethroneText({ user: username, prev: prev.username, score, prevScore: prev.score, maxChain })
+              dethroneText({ user: username, prev: prev.username, score, dayIndex: d.index })
             );
         })().catch((error: unknown) => console.warn('crown extras failed', error))
       );

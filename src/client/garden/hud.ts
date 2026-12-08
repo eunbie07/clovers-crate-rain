@@ -93,6 +93,13 @@ export class Hud {
   private volleyKey = '';
   private volleyMini = $('volley-mini');
   private clock = scope.querySelector<HTMLElement>('.clock');
+  /** This run's rival callouts: "Passed <name>!" once, "Close!" once (reset by clearCallouts). */
+  private passed = false;
+  private closeShown = false;
+  private live = false;
+  private remain = 0;
+  private rivalNow = 0;
+  private flashT = 0;
 
   onStart: () => void = () => {};
   onAgain: () => void = () => {};
@@ -143,6 +150,7 @@ export class Hud {
 
   showHud(on: boolean): void {
     this.hud.classList.toggle('hidden-hud', !on);
+    this.live = on;
     // The callouts are a polite live region: silent while the HUD is hidden (the attract loop).
     this.callouts.toggleAttribute('aria-hidden', !on);
   }
@@ -150,6 +158,12 @@ export class Hud {
   setScores(you: number, rival: number, ratio: number): void {
     this.set(this.you, String(you));
     this.set(this.rival, String(rival));
+    this.rivalNow = rival;
+    // Last 10 seconds within 10% of the rival: "Close!" once a run.
+    if (this.live && !this.closeShown && this.remain > 0 && this.remain < 10 && rival > 0 && Math.abs(you - rival) * 10 <= rival) {
+      this.closeShown = true;
+      this.callout('Close!', 'good', PRIO.danger);
+    }
     const pct = `${(ratio * 100).toFixed(1)}%`;
     if (this.cache.get(this.tugYou) !== pct) {
       this.cache.set(this.tugYou, pct);
@@ -158,12 +172,31 @@ export class Hud {
     }
   }
 
+  /**
+   * Callout text for taking the lead: "Passed <name>!" the first time this run (once the rival has
+   * scored), with a flash of the tug bar; "You lead!" after that. The fox is just "Bramble".
+   */
+  leadText(name: string): string {
+    if (this.passed || this.rivalNow <= 0) return 'You lead!';
+    this.passed = true;
+    const bar = this.tugYou.parentElement;
+    if (bar) {
+      bar.classList.remove('tug-flash');
+      void bar.offsetWidth;
+      bar.classList.add('tug-flash');
+      window.clearTimeout(this.flashT);
+      this.flashT = window.setTimeout(() => bar.classList.remove('tug-flash'), 1000);
+    }
+    return `Passed ${name.replace(/ the fox$/, '')}!`;
+  }
+
   /** Crate Rain on Reddit: relabels the rival's score (setDay puts the name back). */
   setRivalLabel(text: string): void {
     this.set($('rival-name'), text);
   }
 
   setTime(sec: number): void {
+    this.remain = sec;
     this.set(this.time, sec.toFixed(1));
     const low = sec < 10;
     if (this.time.classList.contains('low') !== low) this.time.classList.toggle('low', low);
@@ -386,6 +419,8 @@ export class Hud {
   }
 
   clearCallouts(): void {
+    this.passed = false;
+    this.closeShown = false;
     this.hideBubble();
     this.shown = null;
     window.clearTimeout(this.slotT);

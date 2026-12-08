@@ -7,7 +7,7 @@ import { PERSONAS, botAct, createBot } from '../../rabbit/bot';
 import { TICK_MS, createRun, step } from '../../rabbit/run';
 import { generateHouseTimeline } from '../../shared/gen/bot';
 import { CREATOR, HOUSE_NAME } from '../../shared/api';
-import { dethroneText, milestoneReached, milestoneText } from '../../shared/social';
+import { DISPLAY_DAY_ONE_INDEX, dethroneText, milestoneReached, milestoneText } from '../../shared/social';
 import { setChampionFlair } from './flair';
 import { DEV_SUBREDDIT, createPost } from './post';
 import { checkSubmission, claimMilestone, dayIndexOf, dayString, keys, seedForDay } from './throne';
@@ -210,8 +210,8 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
   });
 
   await check('dethrone:text', async () => {
-    const text = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, prevScore: 1063, maxChain: 4 });
-    const want = 'Alice took the Golden Carrot from Bramble the fox, 1,412 to 1,063 (best chain 4).';
+    const text = dethroneText({ user: 'Alice', prev: HOUSE_NAME, score: 1412, dayIndex: DISPLAY_DAY_ONE_INDEX + 1 });
+    const want = "Alice took the Golden Carrot from Bramble the fox with 1,412 on Day 2. Who's next?";
     return { ok: text === want && !text.includes('u/'), detail: { text } };
   });
 

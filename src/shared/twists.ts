@@ -3,9 +3,9 @@
 import type { TwistId } from './engine/rules.ts';
 
 export const TWIST_INFO: Record<TwistId, { name: string; blurb: string }> = {
-  classic: { name: 'Sunny Day', blurb: 'Plain rules, no extras. The cleanest scores.' },
-  rush: { name: 'Mole Day', blurb: 'A mole pushes the soil up every 6 seconds.' },
-  calm: { name: 'Three Veg Day', blurb: 'Only three kinds of veg, so matches come easier.' },
-  heavy: { name: 'Acorn Season', blurb: 'Each throw has one more acorn in it.' },
+  classic: { name: 'Sunny Day', blurb: 'Plain rules. Cleanest scores.' },
+  rush: { name: 'Mole Day', blurb: 'The soil rises every 6 seconds.' },
+  calm: { name: 'Three Kinds Day', blurb: 'Three crate kinds: easier matches.' },
+  heavy: { name: 'Acorn Season', blurb: 'One more acorn per throw.' },
   deepStart: { name: 'Messy Shed', blurb: 'The planter starts four rows full.' },
 };

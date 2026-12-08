@@ -58,28 +58,25 @@
           <div class="sheet-head">
             <p class="day-chip"><span><span id="start-day">Today</span>: <span id="twist-chip">Sunny Day</span></span></p>
             <h1 id="start-title">Clover's Crate Rain</h1>
-            <p class="beat" id="start-beat">Beat <img class="beat-avatar hidden" id="s-champ-avatar" alt="" /><b id="s-champ">Bramble the fox</b>'s <b id="s-champ-score">0</b> in 45 seconds</p>
+            <p class="beat" id="start-beat"><img class="beat-avatar hidden" id="s-champ-avatar" alt="" /><span class="beat-initial hidden" id="s-champ-initial" aria-hidden="true"></span><b id="s-champ">Bramble</b> holds the Golden Carrot: <b id="s-champ-score">0</b><span class="beat-tail hidden" id="s-champ-tail">Be the first to take it.</span></p>
           </div>
           <p class="msg hidden" id="start-msg" role="status"></p>
           <button id="start-btn" class="btn" disabled>Start hopping</button>
           <p class="status-row" id="start-status">
-            <span class="hidden" id="s-streak-cell">Your streak <b id="s-streak"></b><span class="note" id="s-best"></span></span>
+            <span class="hidden" id="s-streak-cell">Streak <b id="s-streak"></b><span class="note" id="s-best"></span></span>
             <span class="hidden" id="s-total-cell"><b id="s-total"></b> runs today</span>
-            <span class="hidden" id="unranked">Unranked <button id="signin-btn" class="btn-link inline" type="button">Sign in to compete</button></span>
-            <span class="hidden" id="practice">Offline practice, not ranked <button id="retry-conn-btn" class="btn-link inline" type="button">Retry</button></span>
+            <span class="hidden" id="unranked">Unranked <button id="signin-btn" class="btn-link inline" type="button">Sign in</button></span>
+            <span class="hidden" id="practice">Offline practice <button id="retry-conn-btn" class="btn-link inline" type="button">Retry</button></span>
           </p>
           <div class="pills" role="group" aria-label="More">
             <button class="pill" type="button" aria-expanded="false" aria-controls="pane-howto">How to play</button>
             <div class="pane hidden" id="pane-howto" role="region" aria-label="How to play">
-              <ul class="howto">
-                <li>Tap a column to hop. You have 45 seconds.</li>
-                <li>The next crate follows you, locks onto your column and drops: hop away.</li>
-                <li>Match 3 touching crates to pop them. Falls can chain.</li>
-                <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
-                <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
+              <ul class="howto howto-icons">
+                <li><svg class="hi" aria-hidden="true"><use href="#tile-blue" /></svg>Tap a column to hop.</li>
+                <li><svg class="hi" aria-hidden="true"><use href="#tile-gold" /></svg>The crate follows you, then drops.</li>
+                <li><svg class="hi hi3" viewBox="0 0 3 1" aria-hidden="true"><use href="#tile-green" width="1" height="1" /><use href="#tile-green" x="1" width="1" height="1" /><use href="#tile-green" x="2" width="1" height="1" /></svg>Match 3 to pop. Pops chain.</li>
               </ul>
-              <p class="pane-note">Same garden for everyone. You race their real hops.</p>
-              <p class="pane-note">Bugs? Post them in Garden Gossip.</p>
+              <p class="pane-note">Bugs? Post in Garden Gossip.</p>
             </div>
             <button class="pill" type="button" aria-expanded="false" aria-controls="pane-today">Today's goal</button>
             <div class="pane hidden" id="pane-today" role="region" aria-label="Today">
@@ -148,14 +145,15 @@
             <p id="t-throne"></p>
           </div>
           <p class="throne-line hidden" id="result-server"></p>
-          <button id="retry-btn" class="btn btn-alt btn-wide hidden" type="button">Couldn't reach the garden. Retry</button>
+          <button id="retry-btn" class="btn btn-alt btn-wide hidden" type="button">Not sent. Retry</button>
           <button id="again-btn" class="btn">Play again</button>
           <p class="next-siege hidden" id="next-siege" role="timer"></p>
           <div class="actions" id="result-actions">
-            <button id="share-btn" class="btn btn-alt hidden" type="button">Share to Garden Gossip</button>
+            <button id="share-btn" class="btn btn-alt hidden" type="button">Share to Gossip</button>
             <div class="links">
               <button id="join-btn" class="btn-link hidden" type="button">Join r/sub</button>
-              <button id="discuss-btn" class="btn-link hidden" type="button">Discuss in Garden Gossip</button>
+              <button id="discuss-btn" class="btn-link hidden" type="button">Garden Gossip</button>
+          <p class="next-line hidden" id="result-next" role="timer"></p>
               <button id="feed-btn-result" class="btn-link hidden" type="button">Back to feed</button>
             </div>
           </div>
@@ -167,13 +165,10 @@
             </div>
             <button class="pill" type="button" aria-expanded="false" aria-controls="result-howto">How to play</button>
             <div class="pane hidden" id="result-howto" role="region" aria-label="How to play">
-              <ul class="howto">
-                <li>Beat their score in 45 seconds. Tap a column to hop.</li>
-                <li>The next crate hangs above and follows you, then locks onto your column and drops.</li>
-                <li>Hop away: under it you get bonked, stunned and your combo lost.</li>
-                <li>3 matching crates touching pop, and falls can chain.</li>
-                <li class="smash-rule">The rival's chains become acorns. Your pops crack them.</li>
-                <li class="last-stand-rule hidden">Sundown, the last 10 seconds: every pop scores x1.5.</li>
+              <ul class="howto howto-icons">
+                <li><svg class="hi" aria-hidden="true"><use href="#tile-blue" /></svg>Tap a column to hop.</li>
+                <li><svg class="hi" aria-hidden="true"><use href="#tile-gold" /></svg>The crate follows you, then drops.</li>
+                <li><svg class="hi hi3" viewBox="0 0 3 1" aria-hidden="true"><use href="#tile-green" width="1" height="1" /><use href="#tile-green" x="1" width="1" height="1" /><use href="#tile-green" x="2" width="1" height="1" /></svg>Match 3 to pop. Pops chain.</li>
               </ul>
             </div>
           </div>
@@ -187,8 +182,8 @@
       <section id="pause" class="overlay pause hidden" aria-live="polite">
         <div class="card">
           <h1 id="pause-title">Paused</h1>
-          <p class="sub" id="pause-sub">The clock is stopped.</p>
-          <button id="resume-btn" class="btn" type="button">Tap to resume</button>
+          <p class="sub" id="pause-sub"></p>
+          <button id="resume-btn" class="btn" type="button">Resume</button>
         </div>
       </section>
     </div>

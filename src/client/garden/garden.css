@@ -146,6 +146,31 @@
   background: #ffb27a;
   overflow: visible;
 }
+.game-garden .tug.tug-flash {
+  animation: tug-flash 0.9s ease-out;
+}
+@keyframes tug-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 4px var(--g-sun);
+  }
+  20%,
+  60% {
+    box-shadow: 0 0 0 0 var(--g-sun);
+  }
+  80% {
+    box-shadow: 0 0 0 4px var(--g-sun);
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-garden .tug.tug-flash {
+    animation: none;
+    box-shadow: 0 0 0 4px var(--g-sun);
+  }
+}
 .game-garden .tug-you {
   height: 100%;
   border-radius: 999px;

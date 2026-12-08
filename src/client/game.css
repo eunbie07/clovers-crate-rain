@@ -1430,3 +1430,74 @@ details.log .howto {
     animation: none;
   }
 }
+
+/* How to play: three short lines, each led by the crate it is about. */
+.howto.howto-icons li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 0;
+  margin: 0 0 6px;
+}
+
+.howto.howto-icons li::before {
+  content: none;
+}
+
+.howto .hi {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.howto .hi.hi3 {
+  width: 72px;
+}
+
+/* Start sheet holder line: avatar (or an initial), name kept to one line, score. */
+#s-champ {
+  display: inline-block;
+  max-width: 11em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.beat-initial {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  margin: 0 4px 0 2px;
+  border-radius: 50%;
+  background: var(--g-carrot-dark);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+  vertical-align: -3px;
+}
+
+.beat-initial.hidden,
+.beat-tail.hidden {
+  display: none;
+}
+
+.beat-tail {
+  display: block;
+  font-size: 14px;
+}
+
+/* Result card: one line under the buttons (tomorrow's twist, or the streak nudge). */
+.next-line {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+  color: var(--g-ink-soft);
+}
+
+.next-line.hidden {
+  display: none;
+}

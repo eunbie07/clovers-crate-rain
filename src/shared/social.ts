@@ -93,11 +93,11 @@ export const isClose = (margin: number, rivalScore: number): boolean => {
 const outcome = (o: ShareInput): string => {
   const d = o.score - o.opponent.score;
   if (o.result === 'took_throne')
-    return d > 0 && isClose(d, o.opponent.score) ? `Snatched the Golden Carrot by ${fmt(d)}.` : 'Took the Golden Carrot.';
-  if (o.result === 'lost') return `Planter overflowed at ${Math.round(o.endT / 1000)}s.`;
+    return d > 0 && isClose(d, o.opponent.score) ? `snatched the Golden Carrot by ${fmt(d)}` : 'took the Golden Carrot';
+  if (o.result === 'lost') return `planter overflowed at ${Math.round(o.endT / 1000)}s`;
   // Held: either the ghost won, or we beat it but the Golden Carrot had already moved higher.
-  if (d > 0) return 'Won the duel, but the Golden Carrot had moved on.';
-  return d < 0 && isClose(d, o.opponent.score) ? `Fell ${fmt(-d)} short of the Golden Carrot.` : 'The Top Hopper held on.';
+  if (d > 0) return 'won my duel, but the Golden Carrot moved on';
+  return d < 0 && isClose(d, o.opponent.score) ? `${fmt(-d)} short of the Golden Carrot` : 'the Golden Carrot held';
 };
 
 /** Where a winning run was behind its ghost: at Sundown's (the Last Stand's) start, or else at the 30 s mark. */
@@ -133,22 +133,30 @@ export const comebackOf = (run: Timeline, ghost: Timeline, rules: Rules): Comeba
 };
 
 const comebackPart = (c: Comeback | null | undefined): string =>
-  c === 'last_stand' ? ' Came from behind at Sundown.' : c === 'checkpoint' ? ' Trailed at 30 seconds and came back.' : '';
+  c === 'last_stand' ? ' at Sundown' : c === 'checkpoint' ? ' from behind' : '';
 
-const signed = (d: number): string => (d > 0 ? `+${fmt(d)}` : d < 0 ? `-${fmt(-d)}` : 'even');
-
-const streakPart = (n: number | undefined): string => {
-  if (n === undefined || n < 2) return '';
-  const title = streakTitle(n);
-  return ` Streak ${n}${title ? `, ${title}` : ''}.`;
-};
+/** " Streak 4." from 3 days on (the first rank), else nothing. */
+const streakPart = (n: number | undefined): string => (n === undefined || n < 3 ? '' : ` Streak ${n}.`);
 
 /**
- * Spoiler-free one-liner a player can reply to Garden Gossip with (wins and losses):
- * "Clover's Crate Rain Day 3: 2,123 vs 1,980 (+143). Took the Golden Carrot. Streak 4, Sprout."
+ * Spoiler-free one line a player posts to Garden Gossip (wins and losses), ending in a question
+ * others can answer: "2,123 on Day 3: took the Golden Carrot. Streak 4. Who's next?"
+ * (`goalMet` stays on the input for older callers; the line no longer spends words on it.)
  */
 export const shareText = (o: ShareInput): string =>
-  `Clover's Crate Rain Day ${dayNumber(o.dayIndex)}: ${fmt(o.score)} vs ${fmt(o.opponent.score)} (${signed(o.score - o.opponent.score)}). ${outcome(o)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}${o.goalMet ? ' Goal met.' : ''}${streakPart(o.streak)}`;
+  `${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}: ${outcome(o)}${o.result !== 'lost' && o.score > o.opponent.score ? comebackPart(o.comeback) : ''}.${streakPart(o.streak)} ${o.result === 'took_throne' ? "Who's next?" : 'Can you take it?'}`;
+
+/**
+ * Result-card nudge to come back (one line): progress to the next streak rank when it is at most 2
+ * days away ("Day 2 of 3 to Sprout"), otherwise a plain reminder; null with no streak to keep.
+ */
+export const streakNudge = (n: number): string | null => {
+  if (n < 2) return null;
+  const next = [3, 7, 14].find((r) => r > n);
+  const title = next === undefined ? null : streakTitle(next);
+  if (next !== undefined && title !== null && next - n <= 2) return `Day ${n} of ${next} to ${title}`;
+  return 'Come back tomorrow to keep your streak';
+};
 
 /** Day run totals Garden Gossip marks with an app reply (and the result card counts toward). */
 export const MILESTONES = [5, 10, 25, 50, 100, 250, 500, 1000] as const;
@@ -162,7 +170,7 @@ export const nextMilestone = (total: number): number | null => MILESTONES.find((
 
 /** App reply under Garden Gossip when the day's run count reaches a milestone. */
 export const milestoneText = (o: { user: string; count: number; holder: string; score: number }): string =>
-  `${displayName(o.user)} just made run number ${fmt(o.count)} of the day, and the garden is getting busy. ${displayName(o.holder)} holds the Golden Carrot with ${fmt(o.score)}.`;
+  `Run ${fmt(o.count)} today, by ${displayName(o.user)}. ${displayName(o.holder)} holds the Golden Carrot with ${fmt(o.score)}.`;
 
 /**
  * Result-card line: this run's place in the day's run count, and how far the next milestone is.
@@ -175,15 +183,14 @@ export const siegeNumberLine = (n: number): string => {
   return next === null ? first : `${first} ${fmt(next - n)} more to milestone ${fmt(next)}.`;
 };
 
-/** App reply under Garden Gossip when the Golden Carrot changes hands. */
+/** App reply under Garden Gossip when the Golden Carrot changes hands (one line, invites the next try). */
 export const dethroneText = (o: {
   user: string;
   prev: string;
   score: number;
-  prevScore: number;
-  maxChain: number;
+  dayIndex: number;
 }): string =>
-  `${displayName(o.user)} took the Golden Carrot from ${displayName(o.prev)}, ${fmt(o.score)} to ${fmt(o.prevScore)} (best chain ${o.maxChain}).`;
+  `${displayName(o.user)} took the Golden Carrot from ${displayName(o.prev)} with ${fmt(o.score)} on Day ${dayNumber(o.dayIndex)}. Who's next?`;
 
 /** Dethrone replies posted individually each day before throttling kicks in. */
 export const DETHRONE_FREE_PER_DAY = 5;
@@ -204,14 +211,14 @@ const siegeCount = (n: number): string => `${fmt(n)} run${n === 1 ? '' : 's'}`;
 
 /**
  * Posted at 00:05 UTC while yesterday's late runs can still land, so it is not final:
- * "Yesterday's Golden Carrot is currently held by Alice with 1,412 after 37 runs. Top: Alice, Bob, Cara."
+ * "Yesterday: Alice holds the Golden Carrot with 1,412 after 37 runs. Top: Alice, Bob, Cara."
  */
 export const recapText = (s: DaySummary): string =>
-  `Yesterday's Golden Carrot is currently held by ${displayName(s.champion)} with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
+  `Yesterday: ${displayName(s.champion)} holds the Golden Carrot with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
 
 /** End-of-day finale reply under that day's Garden Gossip. */
 export const finaleText = (dayIndex: number, s: DaySummary): string =>
-  `That's day ${dayNumber(dayIndex)}. ${displayName(s.champion)} kept the Golden Carrot with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)} Today's garden is already open.`;
+  `Day ${dayNumber(dayIndex)} is done: ${displayName(s.champion)} kept the Golden Carrot with ${fmt(s.score)} after ${siegeCount(s.sieges)}.${topLine(s.top)}`;
 
 /** Reddit's post title limit. */
 export const MAX_TITLE = 300;
@@ -225,20 +232,15 @@ export const dailyTitle = (dayIndex: number, twistName: string): string =>
 
 /**
  * Text of the app's stickied prompt comment. `dayIndex` null = evergreen post. Daily posts add a
- * discussion prompt tied to the twist and, when known, yesterday's recap.
+ * one-line prompt naming the twist and, when known, yesterday's recap.
  */
 export const siegeLogText = (
   dayIndex: number | null,
   extra?: { twist?: { name: string; blurb: string }; recap?: string | null }
 ): string => {
-  if (dayIndex === null)
-    return 'Garden Gossip. Hit Share after a run and your result lands here.';
-  const parts = [`Garden Gossip, day ${dayNumber(dayIndex)}. Hit Share after a run and your result lands here.`];
-  if (extra?.twist) {
-    parts.push(
-      `Today is ${extra.twist.name}: ${extra.twist.blurb} Post your score or what tripped you up.`
-    );
-  }
+  if (dayIndex === null) return 'Garden Gossip: share your runs here.';
+  const twist = extra?.twist ? `: ${extra.twist.name}` : '';
+  const parts = [`Garden Gossip, Day ${dayNumber(dayIndex)}${twist}. Share your run and reply to others.`];
   if (extra?.recap) parts.push(extra.recap);
   return parts.join('\n\n');
 };
