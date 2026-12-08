@@ -58,7 +58,8 @@
 }
 .game-garden .scores {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  /* minmax(0, 1fr): a long rival name never widens its side (hud.ts shrinks it to fit). */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
   background: var(--g-cream);
@@ -89,6 +90,20 @@
 }
 .game-garden .side.rival .lbl {
   color: #e0602a;
+}
+/* A Reddit name keeps its own letter case (narrower, and it is how the name is written). */
+.game-garden .side.rival .lbl.user {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+/* Still too long at 9 px (very narrow screens): two lines, broken anywhere. */
+.game-garden .side.rival .lbl.wrap {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.05;
 }
 .game-garden #you-score,
 .game-garden #rival-score {
@@ -445,12 +460,14 @@
 .game-garden .fox-tag.gain span {
   color: #fff3e4;
 }
-/* A lead line in his bubble ("Leads by 165" / "You lead by 40"): plain ink, a size under the gain. */
+/* A lead line in his bubble ("Leads by 165" / "You lead by 40"): a bold chip, solid cream, dark ink. */
 .game-garden .fox-tag.say {
+  background: var(--g-cream);
   color: var(--g-ink);
 }
-.game-garden .fox-tag.say b {
-  font-size: 16px;
+.game-garden .fox-tag.say b,
+.game-garden .fox-tag.say.compact b {
+  font-size: 18px;
 }
 .game-garden .fox-tag.compact {
   flex-direction: row;
@@ -897,7 +914,7 @@
     top: 14px;
   }
   .game-garden .scores {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: 'clock clock' 'you rival';
     row-gap: 6px;
     padding: 8px 14px;
@@ -978,14 +995,23 @@
     line-height: 1.1;
     color: #c2461a;
   }
-}
-/* Very narrow views (about 315 to 360 px): smaller stat labels so Best, Combo and Bonks stay apart;
-   under 330 px Best (also on the result card) is dropped. */
-@container (max-width: 360px) {
-  /* A long rival name is cut with an ellipsis here, never pushing the score out of the bar. */
-  .game-garden .scores {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* Mouse and keyboard only: how to hop on a desk. */
+  .game-garden .side-info .si-keys {
+    display: none;
+    margin-top: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #8a6a4a;
   }
+  @media (hover: hover) and (pointer: fine) {
+    .game-garden .side-info .si-keys {
+      display: block;
+    }
+  }
+}
+/* Very narrow views (about 315 to 360 px): smaller stat labels so Best chain, Combo and Hits stay
+   apart (10 px under 330 px). */
+@container (max-width: 360px) {
   .game-garden #bottom {
     gap: 6px;
     padding: 6px 8px;
@@ -1003,8 +1029,9 @@
   }
 }
 @container (max-width: 329px) {
-  .game-garden .stats div:first-child {
-    display: none;
+  .game-garden .stats {
+    font-size: 10px;
+    gap: 3px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

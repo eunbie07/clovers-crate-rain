@@ -179,6 +179,21 @@ Judges' clarity pass (not upstream):
                .side-info (display none; docked: a panel right of the planter mirroring the left one).
 Review fixes (not upstream):
   rabbit.ts / fox.ts  console.info("[skin] clover 48ms") once per skin build (buildSkin's own ms).
+Submission polish, 0.0.4 (not upstream):
+  garden.css   .fox-tag.say: solid cream chip, ink text, 18 px (was 16 px, also compact). .scores
+               columns minmax(0, 1fr) at every width (a long rival name never widens its side; the
+               360 px rule that did this is gone); .side.rival .lbl.user (Reddit name keeps its case)
+               and .lbl.wrap (two lines at 9 px). .side-info .si-keys "Arrow keys or click" (docked,
+               mouse and keyboard only).
+  hud.ts       fitRival(): the rival label shows the whole name, shrunk to fit (min 9 px, then two
+               lines); run from setDay, setRivalLabel, remeasure and a ResizeObserver on the label (the
+               clock column widens with the acorn chip). placeFoxTag: the right
+               edge clamp comes last (a tag wider than the right half, "chain x4 4 acorns at you"
+               at 315 px, ran off the right edge; now it reaches into the left half instead).
+  markup.ts    stats label "Best chain" (was "Best"); side panel line "Arrow keys or click".
+  duel.ts      the "<name> winds up" clock chip cuts a long name at 12 (chipName; the HUD label and
+               the pass callout now get the whole name from gardenview.ts). stats getter adds `taken`
+               (the host's first-acorn line reads it).
 Pop frequency, r3 rules (not upstream):
   markup.ts    GARDEN_TWISTS calm is 'Lazy Mole Day' / 'The soil rises every 10 seconds.' (r3 has three
                crate kinds every day, so calm now means slower soil; same text as TWIST_INFO).

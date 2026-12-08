@@ -116,6 +116,16 @@ export class Hud {
       e.stopPropagation();
       this.onMute();
     });
+    // The rival's side narrows when the clock column widens (the acorn chip): fit the name again.
+    if (typeof ResizeObserver === 'function') {
+      let lastW = -1;
+      new ResizeObserver(() => {
+        const w = $('rival-name').clientWidth;
+        if (w === lastW) return;
+        lastW = w;
+        this.fitRival();
+      }).observe($('rival-name'));
+    }
     for (const c of scope.querySelectorAll<HTMLCanvasElement>('canvas.crest-ico')) {
       const g = c.getContext('2d');
       if (g) drawIcon(g, Number(c.dataset.crest ?? 0), c.width);
@@ -143,6 +153,7 @@ export class Hud {
   setDay(rivalName: string, dayLine: string, twistTag: string, twistLine: string): void {
     for (const el of scope.querySelectorAll<HTMLElement>('.rival-ref')) el.textContent = rivalName;
     this.set($('rival-name'), rivalName);
+    this.fitRival();
     this.set($('start-day'), dayLine);
     this.set($('twist-tag'), twistTag);
     this.set($('start-twist'), twistLine);
@@ -199,6 +210,25 @@ export class Hud {
   /** Crate Rain on Reddit: relabels the rival's score (setDay puts the name back). */
   setRivalLabel(text: string): void {
     this.set($('rival-name'), text);
+    this.fitRival();
+  }
+
+  /**
+   * The rival's label shows the whole name (Reddit names run to 20 characters): a Reddit name keeps
+   * its case, a long one shrinks to fit its side (down to 9 px), then takes two lines.
+   */
+  private fitRival(): void {
+    const el = $('rival-name');
+    el.classList.toggle('user', (el.textContent ?? '').startsWith('u/'));
+    el.style.fontSize = '';
+    el.classList.remove('wrap');
+    const w = el.clientWidth;
+    if (w <= 0 || el.scrollWidth <= w) return;
+    let f = Math.max(9, Math.floor(((parseFloat(getComputedStyle(el).fontSize) * w) / el.scrollWidth) * 2) / 2);
+    el.style.fontSize = `${f}px`;
+    // Rounding can leave a pixel over: step down, and at 9 px take two lines.
+    while (el.scrollWidth > el.clientWidth && f > 9) el.style.fontSize = `${(f -= 0.5)}px`;
+    if (el.scrollWidth > el.clientWidth) el.classList.add('wrap');
   }
 
   setTime(sec: number): void {
@@ -410,7 +440,8 @@ export class Hud {
       l = (this.rivalR > 0 ? this.rivalR : vw - mx) - w;
       t = minY;
     }
-    const left = Math.round(Math.max(vw / 2, mx, Math.min(l, vw - mx - w)));
+    // The right half where it fits; a tag wider than that (chain x4 / 4 acorns at you at 315 px) keeps its right edge in view.
+    const left = Math.round(Math.max(mx, Math.min(Math.max(vw / 2, l), vw - mx - w)));
     const top = Math.round(Math.max(minY, my, Math.min(t, this.barTop - 4 - h)));
     // The tail sits over Bramble's head where it can (CSS px from the tag's left).
     const tail = Math.round(Math.max(14, Math.min(w - 14, x - left)));
@@ -439,6 +470,7 @@ export class Hud {
   /** Forgets every cached size (call after the view is resized). */
   remeasure(): void {
     this.calloutH = this.bubbleW = this.tagW = this.viewW = -1;
+    this.fitRival();
   }
 
   /** Puts the callout column at (centre x, top y) with a width, in CSS px. Writes only on change. */

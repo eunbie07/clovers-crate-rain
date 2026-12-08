@@ -17,7 +17,7 @@ import type { Today as HostToday } from './data';
 import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview';
 import { pixelRatioFor } from './quality';
 import { readStore, writeStore } from './audio';
-import { shortName, type RunOpponent, type RunResult } from './run';
+import type { RunOpponent, RunResult } from './run';
 import { isMuted, setMuted, suspendAudio, unlockAudio } from './garden/audio';
 import { Duel } from './garden/duel';
 import { Rabbit } from './garden/rabbit';
@@ -38,14 +38,16 @@ const HINT_KEY = 'crate-rain-hinted';
 const HINT_MS = 3000;
 /** Shown this page load (storage may be unavailable: then at most once per load). */
 let hintShown = false;
+/** How long the first-acorn line stays (ms; first run only, see showAcornCue). */
+const ACORN_CUE_MS = 2500;
 /** Frame spacing when no real run is live (~30 fps; a little under 33.3 ms so 60 Hz keeps every other frame). */
 const IDLE_FRAME_MS = 1000 / 30 - 4;
 
 /** Only the in-play HUD of the garden markup: game.ts has the cards. */
 const HUD_MARKUP = GARDEN_MARKUP.slice(0, Math.max(0, GARDEN_MARKUP.indexOf('<section id="card-start"')));
 
-/** The house ghost is Bramble (the fox on the rim); a real champion keeps their own name. */
-const rivalLabel = (name: string): string => (name === HOUSE_LABEL ? FOX_NAME : shortName(name));
+/** The house ghost is Bramble (the fox on the rim); a real champion keeps their whole name (the HUD shrinks it to fit). */
+const rivalLabel = (name: string): string => (name === HOUSE_LABEL ? FOX_NAME : name);
 
 const gardenDay = (t: HostToday, ghost: Timeline, ghostName: string): Today => {
   const info = TWIST_INFO[t.twistId];
@@ -255,8 +257,9 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       if (x !== undefined && Number.isFinite(x)) mark.style.left = `${x}px`;
     });
   };
-  const showFirstHint = (): void => {
-    if (hintShown || readStore(HINT_KEY) !== null) return;
+  /** True when it showed (this is the player's first run on this device). */
+  const showFirstHint = (): boolean => {
+    if (hintShown || readStore(HINT_KEY) !== null) return false;
     hintShown = true;
     writeStore(HINT_KEY, '1');
     const el = document.createElement('div');
@@ -278,6 +281,34 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       el.remove();
       if (hint === el) hint = null;
     }, HINT_MS);
+    return true;
+  };
+
+  /**
+   * First run only: the first time acorns land on the planter, one short line says how they go
+   * (a pop next to an acorn breaks it, shared/engine/board.ts resolveStep). Never takes input.
+   */
+  let acornCuePending = false;
+  let acornCueTimer = 0;
+  let acornCue: HTMLElement | null = null;
+  const placeAcornCue = (): void => {
+    if (acornCue) acornCue.style.top = `${Math.round(faceY(ROWS * 0.45))}px`;
+  };
+  const showAcornCue = (): void => {
+    acornCuePending = false;
+    const el = document.createElement('div');
+    el.className = 'first-hint acorn-cue';
+    el.setAttribute('aria-hidden', 'true');
+    const text = document.createElement('p');
+    text.textContent = 'Match beside acorns to break them';
+    el.append(text);
+    root.append(el);
+    acornCue = el;
+    placeAcornCue();
+    acornCueTimer = window.setTimeout(() => {
+      el.remove();
+      if (acornCue === el) acornCue = null;
+    }, ACORN_CUE_MS);
   };
 
   const layout = (): void => {
@@ -313,6 +344,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       return Math.round(((arcProbe.x + 1) / 2) * w);
     }).join(',');
     placeHint();
+    placeAcornCue();
   };
   layout();
 
@@ -511,6 +543,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       const step = duel.paused ? 0 : dt;
       duel.update(step);
       if (live() && maxHeight(duel.s.board) >= duel.s.rules.rows - 2) dangerHit = true;
+      if (acornCuePending && live() && duel.stats.taken > 0) showAcornCue();
       if (live() && !sundownSent && !duel.s.over && inLastStand(duel.s.rules, duel.s.t)) {
         sundownSent = true;
         host.onSundown?.();
@@ -562,7 +595,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       lossPaused = contextLost;
       duel.setPaused(lossPaused);
       layout();
-      showFirstHint();
+      acornCuePending = showFirstHint();
       canvas.focus({ preventScroll: true });
     },
     pauseRun: () => {
@@ -606,6 +639,7 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
       cancelAnimationFrame(raf);
       window.clearTimeout(lostTimer);
       window.clearTimeout(hintTimer);
+      window.clearTimeout(acornCueTimer);
       // Each step on its own: a frame may already have thrown, and one failure must not leave
       // listeners live or the WebGL context leaked. clearAttract() only drops the flag (no rebuild).
       const steps: (() => void)[] = [

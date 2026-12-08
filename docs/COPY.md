@@ -17,6 +17,7 @@ Word counts are per screen, counting every visible string (names and numbers cou
 | Headline, live | u/X holds the Golden Carrot with 850. Beat it in 45 seconds. | u/X holds the Golden Carrot: 850 |
 | Twist line | Day 3: Mole Day | (same), with today's rule as one plain line under it (the twist blurb, e.g. The soil rises every 6 seconds.) |
 | Button, out of runs | See today's Golden Carrot | See the Golden Carrot |
+| Button, a player holds the carrot | Start hopping | Beat u/X (only when it fits: at most 60% of the row and nothing else cut; else Start hopping) |
 | Words on card (live) | 20 | 14 |
 
 ## Start sheet (game.html, game.ts showStartInfo / applyToday)
@@ -78,17 +79,20 @@ there is one): 3 to 4.
 
 ## In play (HUD)
 
-Labels one word each: Clover / Bramble (or u/name), Now, Next, Best, Combo, Hits (was Bonks),
+Labels one word each: Clover / Bramble (or u/name, whole: up to 20 characters, shrunk to fit, two lines at
+most on the narrowest screens), Now, Next, Best chain (was Best), Combo, Hits (was Bonks),
 Sundown x1.5. Combo reads x1.3 (was x1.30). Sound is a corner icon button (aria-label "Sound",
 aria-pressed; was the text "Sound on" in the bottom bar). Twist tag under the clock is the twist name.
 First run on a device only: "Tap a column to hop" with a marker over each column, fading out
-within 3 s (never blocks taps). Wide screens: a panel right of the planter shows Today / <twist> /
-<rule> and To beat / <rival> / <score>.
+within 3 s (never blocks taps). In that first run, the first time acorns land: "Match beside acorns
+to break them" for 2.5 s (a pop next to an acorn breaks it; never blocks taps). Wide screens: a panel
+right of the planter shows Today / <twist> / <rule> and To beat / <rival> / <score>, and with a mouse
+"Arrow keys or click".
 
 | Callout | Before | After |
 |---|---|---|
-| First lead over a rival who has scored | You lead! | Passed u/name! (or Passed Bramble!), small, and the tug bar flashes |
-| Later lead changes | You lead! / <name> leads | (no callout) Bramble's tag says You lead by 40 / Leads by 165, at most every 3 s |
+| First lead over a rival who has scored | You lead! | Passed u/name! (or Passed Bramble!), small, the whole name (shrunk to fit), and the tug bar flashes |
+| Later lead changes | You lead! / <name> leads | (no callout) Bramble's tag, a bold cream chip, says You lead by 40 / Leads by 165, at most every 3 s |
 | Last 10 s within 10% of the rival | (none) | Close! (once a run; never over Sundown; yellow only when not behind) |
 | Bramble's wind-up tag | chain x4 / 4 acorns | chain x4 / 4 acorns at you |
 
@@ -111,7 +115,7 @@ Row full!, Combo x1.3 (was x1.30), Popped 3!, 2 acorns in, Planter full!, 3 chai
 | Conflict | Still recording your run. Tap Retry in a moment. | Still saving. Retry in a moment. |
 | Retry button | Couldn't reach the garden. Retry | Not sent. Retry |
 | Share button | Share to Garden Gossip / Shared to Garden Gossip | Post to comments / Posted (it posts a comment as you in Garden Gossip) |
-| Comment preview (new, under the post button) | (none) | "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?" (the exact text, shared/social.ts shareText) |
+| Comment preview (new, under the post button) | (none) | "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?" (the exact text, shared/social.ts shareText); taken from a player: "2,123 on Day 12: took the Golden Carrot from sproutqueen by 165. Who's next?" (plain name, no u/, as in the dethrone reply: no mention notification) |
 | Golden Carrot graphic (new) | (none) | a gold carrot over the title when you take it (one pop; still with reduced motion) |
 | Rank note under #N | top N% | of 12 under 50 players and always under #1; top N% only from 50 players and rank 2 down |
 | Share refused | Sharing needs permission to comment as you. | Posting needs comment permission. |
@@ -152,7 +156,7 @@ the Hall of Hoppers); its first heading "Carrot Log" is "Today's holders".
 
 | Item | Before | After |
 |---|---|---|
-| Share comment | Clover's Crate Rain Day 12: 2,123 vs 1,980 (+143). Took the Golden Carrot. Goal met. Streak 4, Sprout. | 2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next? |
+| Share comment | Clover's Crate Rain Day 12: 2,123 vs 1,980 (+143). Took the Golden Carrot. Goal met. Streak 4, Sprout. | 2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next? (from a player: 2,123 on Day 12: took the Golden Carrot from Alice by 143. Streak 4. Who's next?) |
 | Share, loss | Clover's Crate Rain Day 12: 870 vs 1,412 (-542). The Top Hopper held on. | 870 on Day 12: the Golden Carrot held. Can you take it? |
 | Share, comeback | ... Came from behind at Sundown. | ... snatched the Golden Carrot by 12 at Sundown. ... |
 | Takeover reply | Alice took the Golden Carrot from Bob, 1,412 to 1,063 (best chain 4). | Alice took the Golden Carrot from Bob with 1,412 on Day 12. Who's next? |

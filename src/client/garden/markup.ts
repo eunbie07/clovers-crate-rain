@@ -52,7 +52,7 @@ export const GARDEN_MARKUP = `
       <div class="q next"><span class="q-lbl">Next</span><div class="q-row"><canvas id="q1" width="72" height="72"></canvas><canvas id="q2" width="72" height="72"></canvas></div></div>
     </div>
     <div class="stats">
-      <div>Best <b id="best" class="num">0</b></div>
+      <div>Best chain <b id="best" class="num">0</b></div>
       <div>Combo <b id="combo" class="num">x1</b></div>
       <div>Hits <b id="smashed" class="num">0</b></div>
     </div>
@@ -65,6 +65,7 @@ export const GARDEN_MARKUP = `
     <p class="si-lbl">To beat</p>
     <p id="si-rival" class="si-big"></p>
     <p id="si-score" class="si-num num"></p>
+    <p class="si-keys">Arrow keys or click</p>
   </aside>
 </div>
 <section id="card-start" class="card" aria-labelledby="start-title">

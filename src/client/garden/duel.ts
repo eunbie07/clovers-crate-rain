@@ -37,6 +37,8 @@ const ATTRACT_PERSONA = 'average';
 export type GameKind = 'classic' | 'rabbit';
 
 const shortName = (n: string): string => n.replace(/^Old /, '');
+/** The clock chip is one short line: a long rival name is cut there (the HUD label and the pass callout show it whole). */
+const chipName = (n: string): string => (n.length > 12 ? `${n.slice(0, 11)}…` : n);
 /** Bramble's wind-up before a volley flies (fox.ts: reload plus swing lead). */
 const WINDUP_MS = 1900;
 /** Seconds between two lead lines in Bramble's tag (each shows LEAD_BUBBLE_S). */
@@ -716,8 +718,8 @@ export class Duel {
   }
 
   /** Run stats the host submits. */
-  get stats(): { maxChain: number; smashed: number; bestCombo: number; ko: boolean } {
-    return { maxChain: this.maxChain, smashed: this.smashed, bestCombo: this.bestCombo, ko: this.ko };
+  get stats(): { maxChain: number; smashed: number; bestCombo: number; ko: boolean; taken: number } {
+    return { maxChain: this.maxChain, smashed: this.smashed, bestCombo: this.bestCombo, ko: this.ko, taken: this.taken };
   }
 
   /** The last result's plain-text share line. */
@@ -877,7 +879,7 @@ export class Duel {
         urgent = true;
       } else if (next && t >= next.arriveT - rules.attackCountdownMs) {
         const chain = this.volleyChains[next.id];
-        text = chain ? `${shortName(this.today.ghostName)} winds up` : 'Acorns soon';
+        text = chain ? `${chipName(shortName(this.today.ghostName))} winds up` : 'Acorns soon';
         secs = Math.max(0, (next.arriveT - t) / 1000);
       }
     }

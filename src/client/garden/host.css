@@ -72,6 +72,10 @@
   color: var(--g-ink);
   white-space: nowrap;
 }
+/* First run, first acorns in: the same chip, a little shorter. */
+.garden-view .acorn-cue {
+  animation-duration: 2.5s;
+}
 .garden-view .first-hint-col {
   position: absolute;
   top: 0;
