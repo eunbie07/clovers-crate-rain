@@ -1049,3 +1049,19 @@
     animation: none !important;
   }
 }
+/* Clover's score punches up when he scores (hud.ts setScores). */
+.game-garden #you-score.punch {
+  display: inline-block;
+  transform-origin: left center;
+  animation: score-punch 0.28s ease-out;
+}
+@keyframes score-punch {
+  30% {
+    transform: scale(1.22);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-garden #you-score.punch {
+    animation: none;
+  }
+}

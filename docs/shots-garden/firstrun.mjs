@@ -200,6 +200,44 @@ try {
       await ctx.close();
     }
   }
+  if (want('pop')) {
+    // Pop bursts: a shot ~90 ms after the first chain pop (step 2+) and after a pop in Sundown, and
+    // the frame rate (rAF intervals) in the first 30 s and in Sundown.
+    for (const [w, h, reduce] of [[390, 844, false], [320, 568, true]]) {
+      const { ctx, page } = await open(w, h, { store: { 'crate-rain-hinted': '1' } });
+      if (reduce) await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.click('#start-btn');
+      await page.waitForFunction(() => window.__duel?.mode === 'playing', null, { timeout: 15000 });
+      await page.evaluate(() => {
+        const duel = window.__duel;
+        window.__pops = [];
+        const orig = duel.onPopVisual.bind(duel);
+        duel.onPopVisual = (info, n) => { window.__pops.push({ t: duel.s.t, step: info.step, at: performance.now() }); orig(info, n); };
+        const fr = { early: [], sun: [] };
+        window.__fr = fr;
+        let last = performance.now();
+        const tick = () => {
+          const now = performance.now();
+          const t = duel.s.t;
+          if (duel.mode === 'playing') (t >= 35000 ? fr.sun : t < 30000 ? fr.early : []).push(now - last);
+          last = now;
+          if (duel.mode !== 'ended') requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      const play = drive(page, 'sharp');
+      const popShot = (cond, name) => page.waitForFunction(cond, null, { timeout: 50000, polling: 'raf' }).then(() => page.waitForTimeout(90)).then(() => page.screenshot({ path: `${OUT}${name}-${w}x${h}.png` })).then(() => true).catch(() => false);
+      const chain = await popShot(() => window.__pops.some((p) => p.step >= 2 && performance.now() - p.at < 40), 'pop-chain');
+      const sun = await popShot(() => window.__pops.some((p) => p.t >= 35000 && performance.now() - p.at < 40), 'pop-sundown');
+      await play;
+      results[`pop-${w}${reduce ? '-reduced' : ''}`] = await page.evaluate(() => {
+        const st = (a) => { const s = [...a].sort((x, y) => x - y); return { frames: s.length, avgMs: +(s.reduce((x, y) => x + y, 0) / Math.max(1, s.length)).toFixed(1), p95Ms: +(s[Math.floor(s.length * 0.95)] ?? 0).toFixed(1) }; };
+        return { pops: window.__pops.length, sundownPops: window.__pops.filter((p) => p.t >= 35000).length, early: st(window.__fr.early), sundown: st(window.__fr.sun) };
+      });
+      Object.assign(results[`pop-${w}${reduce ? '-reduced' : ''}`], { chain, sun });
+      await ctx.close();
+    }
+  }
   if (want('cues')) {
     // A fresh device: the first run's cues with a slow first-timer, and with one who never hops (bonk).
     for (const [w, h, mode] of [[390, 844, 'novice'], [320, 568, 'still']]) {

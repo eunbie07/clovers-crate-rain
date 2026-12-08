@@ -658,7 +658,11 @@ export class Duel {
   private onPopVisual(info: { x: number; y: number; step: number; color: number; count: number }, n: number): void {
     const col = this.colors[info.color] ?? this.boneCol;
     this.tmp.set(info.x, info.y, FACE_Z + 0.2);
-    this.fx.sparkBurst(this.tmp, col, 8 + n * 2, 4 + info.step, 0.28, 0.45, 5);
+    // A little bigger with each chain step, and bigger again in Sundown (the last 10 s on r3 days).
+    const sun = this.run !== null && inLastStand(this.s.rules, this.s.t);
+    const k = (1 + 0.12 * Math.min(4, info.step - 1)) * (sun ? 1.25 : 1);
+    this.fx.sparkBurst(this.tmp, col, Math.round((10 + n * 2 + info.step * 2) * (sun ? 1.3 : 1)), 4.5 + info.step, 0.34 * k, 0.5, 5);
+    if (sun) this.fx.sparkBurst(this.tmp, 0xffd23a, 8 + info.step * 2, 5 + info.step, 0.3, 0.55, 3);
     this.fx.sparkBurst(this.tmp, this.boneCol, 4 + n, 3, 0.2, 0.4, 4);
     this.fx.chunks(this.tmp, col, Math.min(14, 3 + n * 2), 4.5, 0.2, 3);
     this.fx.dust(this.tmp, 0xd8c8a8, 3, 0.6, 1.1, 0.8, 0.5, 0.45);

@@ -203,3 +203,8 @@ Beginner pass (not upstream):
                "Nice dodge!" (was "Close!").
   hud.ts       the last-10-s close score callout is "Close race!" (was "Close!").
   host.css     .acorn-cue replaced by .first-cue (2 s; text may wrap, balanced, beside the lane).
+  duel.ts      pop burst: colour sparks 10 + 2n + 2*step (was 8 + 2n), size 0.34 growing 12% per chain step
+               (up to 4 steps), life 0.5; in Sundown (r3 last 10 s) x1.3 count, x1.25 size and one extra gold
+               spark burst. Chunks, dust, sfx, cheer unchanged.
+  hud.ts       setScores: a 0.28 s scale punch (class punch) on Clover's score when it rises in play.
+  garden.css   #you-score.punch / @keyframes score-punch (off with prefers-reduced-motion).

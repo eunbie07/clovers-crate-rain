@@ -97,6 +97,7 @@ export class Hud {
   private passed = false;
   private closeShown = false;
   private live = false;
+  private youNow = 0;
   private remain = 0;
   private rivalNow = 0;
   private flashT = 0;
@@ -167,6 +168,13 @@ export class Hud {
   }
 
   setScores(you: number, rival: number, ratio: number): void {
+    // A short scale punch on Clover's score when it goes up in play (none with reduced motion: CSS).
+    if (this.live && you > this.youNow) {
+      this.you.classList.remove('punch');
+      void this.you.offsetWidth;
+      this.you.classList.add('punch');
+    }
+    this.youNow = you;
     this.set(this.you, String(you));
     this.set(this.rival, String(rival));
     this.rivalNow = rival;
