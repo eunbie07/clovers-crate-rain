@@ -511,7 +511,16 @@ export class MusicEngine {
     this.forced = false;
     this.intensity = 0;
     this.rampLeft = 0;
+    // A riser still sounding from the last run is stopped, not just forgotten.
+    const riser = this.riserSrc;
     this.riserSrc = null;
+    if (riser) {
+      try {
+        riser.stop();
+      } catch {
+        // Already stopped (or never started): nothing to do.
+      }
+    }
     // Still on a run mix (a new run before 'menu'/'result' was ever applied): re-apply at once.
     if (this.mix !== 'menu' && this.mix !== 'result') {
       this.applied = 'off';

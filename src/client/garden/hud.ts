@@ -159,10 +159,11 @@ export class Hud {
     this.set(this.you, String(you));
     this.set(this.rival, String(rival));
     this.rivalNow = rival;
-    // Last 10 seconds within 10% of the rival: "Close!" once a run.
-    if (this.live && !this.closeShown && this.remain > 0 && this.remain < 10 && rival > 0 && Math.abs(you - rival) * 10 <= rival) {
+    // Last 10 seconds within 10% of the rival: "Close!" once a run. Below danger, so it never cuts
+    // off the Sundown callout (it waits for the slot); styled good only when Clover is not behind.
+    if (this.live && !this.closeShown && this.remain > 0 && this.remain < 10 && rival > 0 && Math.abs(you - rival) * 10 <= rival && this.free(PRIO.chain)) {
       this.closeShown = true;
-      this.callout('Close!', 'good', PRIO.danger);
+      this.callout('Close!', you >= rival ? 'good' : '', PRIO.chain);
     }
     const pct = `${(ratio * 100).toFixed(1)}%`;
     if (this.cache.get(this.tugYou) !== pct) {

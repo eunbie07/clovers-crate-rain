@@ -1195,6 +1195,7 @@ const foxSkin = (): Skin => {
     },
   ];
   foxSkinCache = buildSkin(blobs, 42, 0.03, 0.12, 0.022);
+  console.info(`[skin] bramble ${Math.round(foxSkinCache.ms)}ms`);
   return foxSkinCache;
 };
 

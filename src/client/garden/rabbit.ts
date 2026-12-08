@@ -53,6 +53,7 @@ const cloverSkin = (white: number, belly: number): Skin => {
     ...[-1, 1].map((s): Blob => ({ c: [s * 0.1, 0.615, -0.015], r: [0.062, 0.05, 0.045], k: 0.04, bone: 1, paint: white })),
   ];
   cloverSkinCache = buildSkin(blobs, 42, 0.012, 0.02, 0.006);
+  console.info(`[skin] clover ${Math.round(cloverSkinCache.ms)}ms`);
   return cloverSkinCache;
 };
 
