@@ -52,6 +52,13 @@ export const sfx = {
     tone(big ? 300 : 400, 0.3, 'sine', 0.06, 0.03, big ? 120 : 200);
   },
   farHit: () => plink(note(8, 261.6), 0.05),
+  /** The server confirmed the Golden Carrot (about 1 s): a knock, a climb up the pentatonic, a held bright chord. */
+  goldenCarrot: () => {
+    knock(260, 0.1);
+    [0, 2, 4, 5, 7, 9].forEach((d, i) => plink(note(d), 0.07, 0.06 + i * 0.06));
+    [5, 7, 9].forEach((d) => tone(note(d), 0.55, 'sine', 0.045, 0.45));
+    plink(note(9, 1046.5), 0.05, 0.5);
+  },
   fanfare: (win: boolean) => {
     const degs = win ? [0, 2, 4, 5, 7] : [4, 3, 2, 0];
     degs.forEach((d, i) => plink(note(d), 0.1, i * 0.12));

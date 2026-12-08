@@ -212,3 +212,6 @@ Beginner pass (not upstream):
                tracking ring); a locked ring draws without depth test, so it shows over Clover standing there.
 Goals r3 (not upstream):
   duel.ts      stats getter adds `combos` (pops that start a resolution with comboStacks > 0), reset per run.
+Golden Carrot sound (not upstream):
+  audio.ts     sfx.goldenCarrot(): knock, six-plink climb, held three-note chord (about 1 s); game.ts plays it when the
+               server confirms took_throne.

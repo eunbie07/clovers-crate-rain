@@ -17,6 +17,7 @@ import {
   type Today,
 } from './data';
 import { readStore, unlockAudio, writeStore } from './audio';
+import { sfx } from './garden/audio';
 import { setMusicScene, stopMusic, type MusicScene } from './music';
 import type { RunOpponent, RunResult } from './run.ts';
 import type { FailReason, PlayHost, PlayView, PlayViewFactory } from './playview.ts';
@@ -312,6 +313,8 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   nudge = streakNudge(s.streak);
   showCell('result-carrot', s.result === 'took_throne');
   if (s.result === 'took_throne') {
+    // Only a confirmed take (never a practice run or an unconfirmed win): the signature sound, muted with the rest.
+    sfx.goldenCarrot();
     el('result-title').textContent = 'You took the Golden Carrot!';
     // The throne holder's run is the ghost every later siege today races (run/start).
     setText('result-margin', 'Everyone now races your run.');
