@@ -168,7 +168,8 @@ const ringTexture = (): THREE.CanvasTexture => {
 
 /** Acorn mark colours: following him, and locked. */
 const MARK_TRACK = 0xe0a040;
-const MARK_LOCK = 0xff8a10;
+/** Red once locked (was orange 0xff8a10, too close to the amber tracking ring and the crate's orange drop line). */
+const MARK_LOCK = 0xe8352a;
 
 const blobTexture = (): THREE.CanvasTexture => {
   const c = document.createElement('canvas');
@@ -519,6 +520,8 @@ export class Rabbit {
       const size = (0.85 + 0.15 * (r.n - 1) + 0.35 * r.urgency) * pulse;
       ring.scale.set(size, size * 0.8, 1);
       mat.opacity = r.locked ? 0.95 : 0.65;
+      // Locked, it draws over Clover too: standing in that column he hid it, the case that matters most.
+      mat.depthTest = !r.locked;
       ring.position.set(r.col - 2.5, r.y + 0.06 + 0.5 * size * Math.sin(0.22), RABBIT_Z + 0.1);
       ring.rotation.set(-Math.PI / 2 + 0.22, 0, r.locked ? 0 : now * 0.8);
     }

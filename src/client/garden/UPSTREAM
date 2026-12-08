@@ -208,3 +208,5 @@ Beginner pass (not upstream):
                spark burst. Chunks, dust, sfx, cheer unchanged.
   hud.ts       setScores: a 0.28 s scale punch (class punch) on Clover's score when it rises in play.
   garden.css   #you-score.punch / @keyframes score-punch (off with prefers-reduced-motion).
+  rabbit.ts    acorn target ring: locked colour red 0xe8352a (was orange 0xff8a10, read the same as the amber
+               tracking ring); a locked ring draws without depth test, so it shows over Clover standing there.
