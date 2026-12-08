@@ -11,6 +11,10 @@ Word counts are per screen, counting every visible string (names and numbers cou
 
 ## Feed card (splash.html / splash.ts)
 
+Crate art (r3 days, from Dec 9): three kinds spawn, shown as blueberries, turnip and four-leaf
+clover (engine kind 2 is drawn as the clover, not the carrot; display only). The feed card, the
+how-to icons, the 3D crates and the Now/Next icons show only these three. r2 days keep four.
+
 | Item | Before | After |
 |---|---|---|
 | Headline, before data | Someone holds the Golden Carrot. Beat their score in 45 seconds. | Take the Golden Carrot in 45 seconds. |
@@ -29,7 +33,7 @@ Word counts are per screen, counting every visible string (names and numbers cou
 | Title | Clover's Crate Rain | (same) |
 | Holder line, fox | Beat Bramble the fox's 850 in 45 seconds | Bramble holds the Golden Carrot: 850 ("Be the first to take it." removed for the rule and control lines) |
 | Holder line, player | Beat u/X's 850 in 45 seconds | [Snoovatar or initial] u/X holds the Golden Carrot: 850 (name and "holds the Golden Carrot: 850" are each kept whole: a wrap only falls between them) |
-| Button | Start hopping (3 left) | (same: runs left) |
+| Button | Start hopping (3 left) | (same: runs left); Loading... (disabled) until the 3D garden is ready |
 | Streak | Your streak Day 2 (best 4) | Streak 2 (best 4) |
 | Runs today | 12 runs today | (same) |
 | Logged out | Unranked Sign in to compete | Unranked Sign in |
@@ -49,7 +53,7 @@ there is one): 3 to 4.
 | Before (start sheet) | After (both cards) |
 |---|---|
 | Tap a column to hop. You have 45 seconds. | [blue crate] Tap a column to hop. |
-| The next crate follows you, locks onto your column and drops: hop away. | [orange crate] The crate follows you, then drops. |
+| The next crate follows you, locks onto your column and drops: hop away. | [turnip crate] The crate follows you, then drops. (was an orange carrot crate: r3 days have no carrot crates) |
 | Match 3 touching crates to pop them. Falls can chain. | [three clover crates] Match 3 to pop. Pops chain. |
 | The rival's chains become acorns. Your pops crack them. (r3: ...1, then 2, then 3 as your chain grows.) | (removed: the fox tag and callouts say it in play) |
 | Sundown, the last 10 seconds: every pop scores x1.5. | (removed: the Sundown banner says it in play) |
@@ -91,14 +95,16 @@ there is one): 3 to 4.
 
 Labels one word each: Clover / Bramble (or u/name, whole: up to 20 characters, shrunk to fit, two lines at
 most on the narrowest screens), Now, Next, Best chain (was Best), Combo, Hits (was Bonks),
-Sundown x1.5. Combo reads x1.3 (was x1.30). Sound is a corner icon button (aria-label "Sound",
+Sundown x1.5. Combo reads x1.3 (was x1.30) and is the live combo: back to x1 when the 2 s combo
+window runs out or after a bonk (it showed the run's best). Sound is a corner icon button (aria-label "Sound",
 aria-pressed; was the text "Sound on" in the bottom bar). Twist tag under the clock is the twist name.
 First run on a device only: "Tap a column to hop" with a marker over each column, fading out
-within 3 s (never blocks taps). Then, in that first run, one line at the moment each thing first
+within 3 s (never blocks taps). A first-run line below takes the place of the text; the column
+markers stay until the first hop or the 3 s. Then, in that first run, one line at the moment each thing first
 happens, each once, 2 s, one at a time, beside the column in use (never over it, never blocks taps):
 the first crate locking on Clover "Locked. Hop away!", a later hop with the next crate following him
-"Crates follow you", the first pop "Match 3. Nice!", the first acorns landing "Match beside acorns to
-break them", the first bonk "Hop when it locks". Lock and bonk replace a line on screen; the others
+"Crates follow you", the first pop "Match 3. Nice!", the first volley's 3 s warning "Pop now to crack acorns!" (was
+"Match beside acorns to break them" after they landed), the first bonk "Hop when it locks". Lock and bonk replace a line on screen; the others
 wait. In the first run these replace the "Hop!" callouts (later runs keep "Hop!" on the first 3 locks). Wide screens: a panel
 right of the planter shows Today / <twist> / <rule> and To beat / <rival> / <score>, and with a mouse
 "Arrow keys or click".
@@ -106,13 +112,15 @@ right of the planter shows Today / <twist> / <rule> and To beat / <rival> / <sco
 | Callout | Before | After |
 |---|---|---|
 | First lead over a rival who has scored | You lead! | Passed u/name! (or Passed Bramble!), small, the whole name (shrunk to fit), and the tug bar flashes |
-| Later lead changes | You lead! / <name> leads | (no callout) Bramble's tag, a bold cream chip, says You lead by 40 / Leads by 165, at most every 3 s |
+| Later lead changes | You lead! / <name> leads | (no callout) Bramble's tag, a bold cream chip, says You lead by 40 / Leads by 165, at most every 3 s; the number is the live margin while the chip shows (it was the margin at the lead change) |
+| Acorns cracked by a pop during the warning | Popped 3! / Popped! | Cracked 3 acorns! / Cracked an acorn! |
+| Run ends on time, not won | Sundown! | Time's up! (Sundown is the x1.5 bonus word) |
 | Last 10 s within 10% of the rival | (none) | Close race! (was Close!, also the near-miss word; once a run; never over Sundown; yellow only when not behind) |
 | Near miss (a crate or acorn just missed Clover, bubble at his head) | Close! | Nice dodge! |
 | Bramble's wind-up tag | chain x4 / 4 acorns | chain x4 / 4 acorns at you |
 
 Not changed (duel.ts belongs to the characters pass; only the lead line was touched): Go!, Hop!,
-Row full!, Combo x1.3 (was x1.30), Popped 3!, 2 acorns in, Planter full!, 3 chain!, You win!, Sundown!,
+Row full!, Combo x1.3 (was x1.30), 2 acorns in, Planter full!, 3 chain!, You win!,
 <name> leads, Sundown x1.5, and the chips "<name> winds up" / "Acorns soon". "2 acorns in" and
 "<name> winds up" are 3 words.
 
@@ -133,6 +141,7 @@ Row full!, Combo x1.3 (was x1.30), Popped 3!, 2 acorns in, Planter full!, 3 chai
 | Retry button | Couldn't reach the garden. Retry | Not sent. Retry |
 | Share button | Share to Garden Gossip / Shared to Garden Gossip | Post to comments / Posted (it posts a comment as you in Garden Gossip) |
 | Comment preview (new, under the post button) | (none) | "2,123 on Day 12: took the Golden Carrot. Streak 4. Who's next?" (the exact text, shared/social.ts shareText); taken from a player: "2,123 on Day 12: took the Golden Carrot from sproutqueen by 165. Who's next?" (plain name, no u/, as in the dethrone reply: no mention notification) |
+| Streak tile | Day 2 | 2 days (1 day): read as a streak, not the day number |
 | Golden Carrot graphic (new) | (none) | a gold carrot over the title when you take it (one pop; still with reduced motion) |
 | Rank note under #N | top N% | of 12 under 50 players and always under #1; top N% only from 50 players and rank 2 down |
 | Share refused | Sharing needs permission to comment as you. | Posting needs comment permission. |

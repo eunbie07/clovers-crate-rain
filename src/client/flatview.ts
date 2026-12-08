@@ -170,7 +170,7 @@ export const createFlatView: PlayViewFactory = (container: HTMLElement, today: T
           rivalEnd = { from: sim.ghostScore, to: n.finalRival, v: now };
           hud.setRivalLabel('To beat');
         }
-        if (!n.ko) scene.say(n.win ? 'You win!' : 'Sundown!', PRIO.bonk, n.win ? 'good' : '');
+        if (!n.ko) scene.say(n.win ? 'You win!' : "Time's up!", PRIO.bonk, n.win ? 'good' : '');
         scene.setResult(n.win);
         break;
       case 'report':

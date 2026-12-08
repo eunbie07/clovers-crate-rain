@@ -1,7 +1,7 @@
 // The garden game's HUD: cream cards over the canvas (markup in ./markup). Writes to the DOM only
 // when a shown value changes.
 
-import { drawProduceIcon as drawIcon } from './produce';
+import { artKind, drawProduceIcon as drawIcon } from './produce';
 import { cueScreen } from './cue';
 
 /** Lookups stay inside the view root (the host page has its own cards and ids). */
@@ -248,7 +248,7 @@ export class Hud {
 
   setQueue(queue: number[]): void {
     for (let i = 0; i < 3; i++) {
-      const v = queue[i] ?? -1;
+      const v = artKind(queue[i] ?? -1);
       if (this.qShown[i] === v) continue;
       this.qShown[i] = v;
       const c = this.q[i];

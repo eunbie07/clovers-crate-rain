@@ -47,7 +47,7 @@ const CUE_TEXT: Record<CueKind, string> = {
   follow: 'Crates follow you',
   lock: 'Locked. Hop away!',
   pop: 'Match 3. Nice!',
-  acorns: 'Match beside acorns to break them',
+  acorns: 'Pop now to crack acorns!',
   bonk: 'Hop when it locks',
 };
 /** About what is happening right now: these replace any cue on screen; the others wait for a calm slot. */
@@ -348,7 +348,11 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     if (k === 'follow' && (!cueDone.has('lock') || duel.run?.crest.falling !== false)) return;
     const now = performance.now();
     if ((cueEl || hint) && !CUE_URGENT.has(k) && now - cueAt < CUE_MIN_MS) return;
-    clearCue();
+    // One text line at a time: the opening hint's column markers stay until the first hop (or HINT_MS).
+    window.clearTimeout(cueTimer);
+    cueEl?.remove();
+    cueEl = null;
+    hint?.querySelector('p')?.remove();
     cueDone.add(k);
     const el = document.createElement('div');
     el.className = 'first-hint first-cue';
@@ -366,7 +370,14 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
     }, CUE_MS);
   };
   duel.onTeach = null;
-  const onTeach = (k: 'hop' | 'lock' | 'pop' | 'bonk'): void => teach(k === 'hop' ? 'follow' : k);
+  const onTeach = (k: 'hop' | 'lock' | 'pop' | 'bonk'): void => {
+    if (k === 'hop') {
+      window.clearTimeout(hintTimer);
+      hint?.remove();
+      hint = null;
+    }
+    teach(k === 'hop' ? 'follow' : k);
+  };
 
   const layout = (): void => {
     const cw = root.clientWidth;
@@ -646,7 +657,8 @@ export const createGardenView: PlayViewFactory = (container: HTMLElement, today:
         musicSyncT = t;
         syncMusicClock(duel.s.t / 1000);
       }
-      if (teaching && live() && duel.stats.taken > 0) teach('acorns');
+      // While a volley's 3 s warning runs (pops then crack its acorns).
+      if (teaching && live() && duel.s.pending.some((a) => a.remaining > 0)) teach('acorns');
       if (cueEl) placeCue();
       if (live() && !sundownSent && !duel.s.over && inLastStand(duel.s.rules, duel.s.t)) {
         sundownSent = true;

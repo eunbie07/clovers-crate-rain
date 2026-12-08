@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { EMPTY, STONE, type Fall, type PoppedCell, type Pos } from '../../shared/engine/board';
 import { mergeStatic } from './lib/merge';
-import { PRODUCE, acornGeometry, crateTexture, produceGeometry } from './produce';
+import { PRODUCE, acornGeometry, artKind, crateTexture, produceGeometry } from './produce';
 import { inkMaterial, outlineGeometry, toon } from './toon';
 
 export const COLS = 6;
@@ -512,7 +512,8 @@ export class Bed {
   }
 
   /** Held piece above the battlements and landing preview (null hides both). */
-  setHand(color: number | null, landRow: number | null): void {
+  setHand(kind: number | null, landRow: number | null): void {
+    const color = kind === null ? null : artKind(kind);
     this.hand.visible = color !== null;
     this.ghost.visible = color !== null && landRow !== null && this.laneCol >= 0;
     if (color === null) return;
@@ -609,16 +610,17 @@ export class Bed {
         this.stones.setMatrixAt(ns++, this.m);
         continue;
       }
-      const base = this.fieldColors[p.v] ?? this.white;
+      const art = artKind(p.v);
+      const base = this.fieldColors[art] ?? this.white;
       this.c.copy(base).lerp(this.white, flash * 0.85);
       this.bodies.setMatrixAt(nb, this.m);
       this.bodies.setColorAt(nb++, this.c);
-      const cm = this.crests[p.v];
+      const cm = this.crests[art];
       if (cm) {
-        const k = nc[p.v]!;
+        const k = nc[art]!;
         cm.setMatrixAt(k, this.m);
         cm.setColorAt(k, this.white);
-        nc[p.v] = k + 1;
+        nc[art] = k + 1;
       }
     }
     this.bodies.count = nb;

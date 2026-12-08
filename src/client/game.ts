@@ -62,7 +62,7 @@ const setText = (id: string, text: string | null): void => {
 const displayName = (name: string): string =>
   name === HOUSE_NAME ? HOUSE_LABEL : `u/${name}`;
 
-const streakText = (n: number): string => `Day ${n}`;
+const streakText = (n: number): string => `${n} ${n === 1 ? 'day' : 'days'}`;
 
 /**
  * Renders the Carrot Log + top-10 leaderboard into a .board container (textContent only: names
@@ -493,7 +493,9 @@ const boot = async (): Promise<void> => {
 
   const updateStart = (): void => {
     startBtn.disabled = !ready;
-    startBtn.textContent = outOfRuns()
+    startBtn.textContent = !ready
+      ? 'Loading...'
+      : outOfRuns()
       ? 'Practice (unranked)'
       : ranked()
       ? `Start hopping (${playsLeft} left)`

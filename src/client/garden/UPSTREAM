@@ -216,3 +216,13 @@ Goals r3 (not upstream):
 Golden Carrot sound (not upstream):
   audio.ts     sfx.goldenCarrot(): knock, six-plink climb, held three-note chord (about 1 s); game.ts plays it when the
                server confirms took_throne.
+Review fixes, Dec 9 (not upstream):
+  duel.ts      HUD Combo is the live combo (x1 once the combo window ends or after a bonk; was bestCombo, which
+               the stats getter still reports). Bramble's lead line shows the live margin while it is up (was
+               the margin when the bubble started) and hides at a tie. Run over on time, not won: "Time's up!"
+               (was "Sundown!"). Acorns cracked in the warning: "Cracked N acorns!" / "Cracked an acorn!" (was
+               "Popped N!"). prepare() and the constructor call setCrateKinds(rules.colors).
+  produce.ts   setCrateKinds / artKind: on three-kind days engine kind 2 is drawn as the clover (art 3), not
+               the carrot. Display only.
+  bed.ts       crate bodies, crests and the held / ghost crate draw artKind(kind).
+  hud.ts       Now/Next icons draw artKind(kind).

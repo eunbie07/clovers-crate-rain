@@ -10,7 +10,7 @@ import { readStore, sfx as liveSfx, writeStore } from './audio';
 import { duelOutcome, recordDaily, shareLine } from './daily';
 import { GARDEN_TWISTS, TITLE } from './markup';
 import { twistForDay } from '../../shared/engine/rules';
-import { PRODUCE } from './produce';
+import { PRODUCE, artKind, setCrateKinds } from './produce';
 import type { Fx } from './lib/fx';
 import { PRIO, type Hud } from './hud';
 import type { Fox as Siege } from './fox';
@@ -112,6 +112,7 @@ export class Duel {
     private rig: CameraRig,
     private rabbit: Rabbit,
   ) {
+    setCrateKinds(today.rules.colors);
     this.s = createGame(today.rules, today.seed, { opponent: today.ghost });
     wall.onPop = (info, cells) => this.onPopVisual(info, cells.length);
     wall.onLand = () => sfx.land();
@@ -142,6 +143,7 @@ export class Duel {
 
   prepare(): void {
     const { rules, seed, ghost } = this.today;
+    setCrateKinds(rules.colors);
     if (this.game === 'rabbit') {
       this.run = createRun(rules, seed, { opponent: ghost });
       this.s = this.run.game;
@@ -626,7 +628,7 @@ export class Duel {
         case 'stonesBlocked':
           this.siege.smash(e.id, e.remaining, e.count, now);
           this.smashed += e.count;
-          this.hud.callout(e.count > 1 ? `Popped ${e.count}!` : 'Popped!', 'good', PRIO.chain);
+          this.hud.callout(e.count > 1 ? `Cracked ${e.count} acorns!` : 'Cracked an acorn!', 'good', PRIO.chain);
           break;
         case 'stonesLand': {
           const used = new Set<number>();
@@ -659,7 +661,7 @@ export class Duel {
   }
 
   private onPopVisual(info: { x: number; y: number; step: number; color: number; count: number }, n: number): void {
-    const col = this.colors[info.color] ?? this.boneCol;
+    const col = this.colors[artKind(info.color)] ?? this.boneCol;
     this.tmp.set(info.x, info.y, FACE_Z + 0.2);
     // A little bigger with each chain step, and bigger again in Sundown (the last 10 s on r3 days).
     const sun = this.run !== null && inLastStand(this.s.rules, this.s.t);
@@ -705,7 +707,7 @@ export class Duel {
       this.ghostScore = out.rival;
       this.hud.setScores(this.s.score, out.rival, this.tug);
     }
-    if (!this.ko) this.hud.callout(out.win ? 'You win!' : 'Sundown!', '', PRIO.bonk);
+    if (!this.ko) this.hud.callout(out.win ? 'You win!' : "Time's up!", '', PRIO.bonk);
     if (this.run) this.rabbit.setResult(out.win ? 'win' : 'lose');
   }
 
@@ -835,7 +837,9 @@ export class Duel {
     this.tug += (target - this.tug) * 0.12;
     this.hud.setScores(s.score, this.ghostScore, this.tug);
     this.hud.setQueue(s.queue);
-    this.hud.setStats(this.maxChain, this.bestCombo / 100, this.run ? this.bonks : this.smashed);
+    // The combo that is live now: it drops back to x1 once the combo window runs out (or a bonk).
+    const comboLive = s.res !== null || (s.lastResolveEnd !== null && t - s.lastResolveEnd <= rules.comboWindowMs) ? s.comboStacks : 0;
+    this.hud.setStats(this.maxChain, comboMultHundredths(rules, comboLive) / 100, this.run ? this.bonks : this.smashed);
 
     // Lead changes.
     const lead = s.score - this.ghostScore;
@@ -916,12 +920,13 @@ export class Duel {
       this.leadPending = false;
       this.leadNote = { v: this.vclock, lead };
     }
-    const kind = !active ? 0 : gainUp ? 1 : windup ? 2 : this.vclock - this.leadNote.v < LEAD_BUBBLE_S ? 3 : 0;
-    const ref = kind === 3 ? this.leadNote.v : kind === 1 ? this.foxGain.v : kind === 2 ? s.nextAttack : 0;
+    const kind = !active ? 0 : gainUp ? 1 : windup ? 2 : this.vclock - this.leadNote.v < LEAD_BUBBLE_S && sign !== 0 ? 3 : 0;
+    // The lead line shows the live margin (it follows the scoreboard while the bubble is up).
+    const ref = kind === 3 ? lead : kind === 1 ? this.foxGain.v : kind === 2 ? s.nextAttack : 0;
     if (kind === this.tagKind && ref === this.tagRef) return;
     this.tagKind = kind;
     this.tagRef = ref;
-    const ahead = this.leadNote.lead;
+    const ahead = lead;
     if (kind === 3) this.hud.setFoxTag(ahead > 0 ? `You lead by ${ahead}` : `Leads by ${-ahead}`, '', false, true);
     else if (kind === 1) this.hud.setFoxTag(`+${this.foxGain.gain}`, `chain x${this.foxGain.chain}`, true);
     else if (kind === 2 && next) {

@@ -754,7 +754,7 @@ export class FlatScene {
           this.burst(p.x, p.y, '#c98a4a', 6, 2, 0.15, 0.5);
           this.burst(p.x, p.y, '#ffd23a', 4, 1.6, 0.1, 0.4);
         }
-        this.say(e.count > 1 ? `Popped ${e.count}!` : 'Popped!', PRIO.chain, 'good');
+        this.say(e.count > 1 ? `Cracked ${e.count} acorns!` : 'Cracked an acorn!', PRIO.chain, 'good');
         break;
       }
       case 'stonesLand': {

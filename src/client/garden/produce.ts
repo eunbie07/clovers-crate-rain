@@ -13,6 +13,17 @@ export const PRODUCE = [
   { name: 'Clover', crate: 0x5cc05a, css: '#5cc05a', dark: '#2f7d2e' },
 ] as const;
 
+/**
+ * Art for an engine crate kind. Days with three kinds (r3) show the four-leaf clover for kind 2
+ * instead of the carrot (whose orange read like the lock lane). Display only: kinds, rules and
+ * scoring are unchanged. The duel sets it for the day it plays.
+ */
+let threeKinds = false;
+export const setCrateKinds = (colors: number): void => {
+  threeKinds = colors === 3;
+};
+export const artKind = (kind: number): number => (threeKinds && kind === 2 ? 3 : kind);
+
 type Part = { geo: THREE.BufferGeometry; color: number; pos?: [number, number, number]; scale?: [number, number, number]; rot?: [number, number, number] };
 
 const build = (parts: Part[]): THREE.BufferGeometry => {
