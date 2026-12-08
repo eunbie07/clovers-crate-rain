@@ -1,6 +1,6 @@
 import { requestExpandedMode } from '@devvit/web/client';
 import { twistForDay } from '../shared/engine/rules';
-import type { SplashResponse } from '../shared/api';
+import { HOUSE_NAME, type SplashResponse } from '../shared/api';
 import { dayNumber, displayName } from '../shared/social';
 import { TWIST_INFO } from './twists';
 
@@ -30,7 +30,9 @@ const showLive = async (): Promise<void> => {
   const holder = document.getElementById('holder');
   const text = document.getElementById('headline-text');
   if (holder && text) {
-    const name = displayName(data.champion.username);
+    // A Reddit user reads as "u/name" (as on the start sheet); the House is Bramble the fox.
+    const user = data.champion.username;
+    const name = user === HOUSE_NAME ? displayName(user) : `u/${user}`;
     holder.textContent = name;
     holder.title = name;
     holder.classList.remove('hidden');
