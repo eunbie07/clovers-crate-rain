@@ -475,9 +475,18 @@ body {
   outline-offset: 2px;
 }
 
+/* Collapsed sections are framed rows with a chevron: they read as something to tap, not stray text. */
 details.log {
-  margin-top: 12px;
+  margin-top: 10px;
+  border: 2px solid #cdb68a;
+  border-radius: 10px;
+  background: #e3d0a3;
   text-align: left;
+  overflow: hidden;
+}
+
+details.log + details.log {
+  margin-top: 8px;
 }
 
 details.log.hidden {
@@ -487,25 +496,69 @@ details.log.hidden {
 details.log summary {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   min-height: 44px;
+  padding: 4px 14px;
   cursor: pointer;
-  font-size: 13px;
+  list-style: none;
+  font-size: 15px;
   font-weight: bold;
-  color: #5a4426;
-  padding: 4px 0;
+  line-height: 1.2;
+  color: #3a2a1a;
+}
+
+details.log summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Chevron: points down while closed, up once open. */
+details.log summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: -4px 2px 0 0;
+  border-right: 2.5px solid #7a1d16;
+  border-bottom: 2.5px solid #7a1d16;
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+
+details.log[open] summary::after {
+  margin-top: 4px;
+  transform: rotate(-135deg);
+}
+
+details.log[open] summary {
+  border-bottom: 1px solid #cdb68a;
+}
+
+details.log summary:active {
+  background: #d9c393;
 }
 
 details.log .board {
-  margin: 6px 0 0;
+  margin: 0;
+  border-radius: 0;
+  background: #ead8b0;
 }
 
 details.log summary:focus-visible {
   outline: 3px solid #e5b22a;
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
 details.log .howto {
-  margin: 4px 0 0;
+  margin: 0;
+  padding: 8px 12px 10px;
+  background: #ead8b0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  details.log summary::after {
+    transition: none;
+  }
 }
 
 .btn-wide {
