@@ -7,6 +7,7 @@ import { TWIST_INFO } from '../../shared/twists';
 import { dailyTitle, finaleText, recapText, siegeLogText, type DaySummary } from '../../shared/social';
 import { dayIndexOf, dayString, keys, parseThrone, safeJson } from './throne';
 import { hallEntryFor, writeHallEntry } from './hall';
+import { setChampionFlair, syncChampionFlair } from './flair';
 
 const THREAD_TTL_S = 30 * 86_400;
 
@@ -163,6 +164,37 @@ export const postDayClose = async (dayIndex: number): Promise<string | null> => 
   } catch (error) {
     await redis.del(keys.closed(d));
     throw error;
+  }
+};
+
+/**
+ * Best effort: the "Top Hopper" flair follows today's (UTC) Golden Carrot holder, so a late run on
+ * yesterday's board never moves it and the new day's first sync takes it off yesterday's holder.
+ * Never throws.
+ */
+export const syncFlair = async (): Promise<void> => {
+  const subredditName = context.subredditName;
+  if (!subredditName) return;
+  const index = dayIndexOf(Date.now());
+  try {
+    const synced = await syncChampionFlair({
+      holder: async () =>
+        parseThrone(await redis.hGetAll(keys.throne(dayString(index))), twistForDay(index).rules)?.user ?? null,
+      stored: async () => (await redis.get(keys.flairHolder)) || null,
+      store: async (user) => {
+        if (user) await redis.set(keys.flairHolder, user);
+        else await redis.del(keys.flairHolder);
+      },
+      flairText: async (user) => {
+        const u = await reddit.getUserByUsername(user);
+        return (await u?.getUserFlairBySubreddit(subredditName))?.flairText ?? null;
+      },
+      set: (user) => setChampionFlair(reddit, subredditName, user),
+      remove: (user) => reddit.removeUserFlair(subredditName, user),
+    });
+    if (!synced) console.warn('champion flair still moving after sync');
+  } catch (error) {
+    console.warn('champion flair failed', error);
   }
 };
 

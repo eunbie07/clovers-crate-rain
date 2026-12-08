@@ -241,7 +241,7 @@ export const runSelfTest = async (reason: string): Promise<Summary | null> => {
     const user = await reddit.getUserByUsername(CREATOR);
     if (!user) throw new Error(`user ${CREATOR} not found`);
     const before = await user.getUserFlairBySubreddit(sub);
-    await setChampionFlair(sub, CREATOR, index);
+    await setChampionFlair(reddit, sub, CREATOR);
     const during = await user.getUserFlairBySubreddit(sub);
     // Restore whatever was there (it may be the real champion flair from a playtest).
     if (before?.flairText) {

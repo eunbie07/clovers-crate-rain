@@ -1,12 +1,13 @@
 import { Hono } from 'hono';
 import type { TaskResponse } from '@devvit/web/server';
-import { createDailyPost, postDayClose, recordHall } from '../core/post';
+import { createDailyPost, postDayClose, recordHall, syncFlair } from '../core/post';
 import { dayIndexOf } from '../core/throne';
 import { finalDayIndex } from '../core/hall';
 
 export const scheduler = new Hono();
 
 // Cron "5 0 * * *" (devvit.json). Timezone is undocumented; titles use the server's UTC date.
+// Also moves the "Top Hopper" flair to the new day: nobody but the house rival holds it yet.
 scheduler.post('/daily-post', async (c) => {
   try {
     const r = await createDailyPost();
@@ -14,12 +15,14 @@ scheduler.post('/daily-post', async (c) => {
   } catch (error) {
     console.error('daily post failed', error);
   }
+  await syncFlair();
   return c.json<TaskResponse>({ status: 'ok' }, 200);
 });
 
-// Cron "5 2 * * *": finale reply under the previous UTC day's Siege Log (champion, top 3, siege
-// count), once that day's runs can no longer submit (MAX_RUN_AGE_MS = 2 h after a pre-midnight start).
-// Also writes the day's permanent Hall of Kings entry first (independent of the finale reply).
+// Cron "5 2 * * *": finale reply under the previous UTC day's Garden Gossip comment (Top Hopper, top 3,
+// run count), once that day's runs can no longer submit (MAX_RUN_AGE_MS = 2 h after a pre-midnight start).
+// Also writes the day's permanent Hall of Hoppers entry first (independent of the finale reply), and
+// re-syncs the flair in case the 00:05 sync failed.
 scheduler.post('/day-close', async (c) => {
   const dayIndex = dayIndexOf(Date.now() - 3 * 60 * 60_000);
   try {
@@ -33,5 +36,6 @@ scheduler.post('/day-close', async (c) => {
   } catch (error) {
     console.error('day close failed', error);
   }
+  await syncFlair();
   return c.json<TaskResponse>({ status: 'ok' }, 200);
 });

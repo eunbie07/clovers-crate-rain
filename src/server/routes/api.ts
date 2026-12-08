@@ -39,8 +39,7 @@ import {
   type Streak,
 } from '../../shared/social';
 import { dailyGoal, goalMetByTimeline } from '../../shared/goal';
-import { setChampionFlair } from '../core/flair';
-import { createSiegeLog, recordHall } from '../core/post';
+import { createSiegeLog, recordHall, syncFlair } from '../core/post';
 import { finalDayIndex, hallFromHash, hallHas } from '../core/hall';
 import { AVATAR_BUDGET_MS, AVATAR_TTL_S, NO_AVATAR, avatarKey, parseAvatarCache, safeAvatarUrl, withTimeout } from '../core/avatar';
 import {
@@ -192,24 +191,6 @@ const threadUrlFor = async (threadId: string | null): Promise<string | null> => 
   } catch (error) {
     console.warn('siege log link failed', error);
     return null;
-  }
-};
-
-/** Best effort: give the new champion the 👑 flair and clear it from the previous holder. */
-const crownFlair = async (d: Day, user: string): Promise<void> => {
-  const subredditName = context.subredditName;
-  if (!subredditName) return;
-  try {
-    const prev = await redis.get(keys.flairHolder);
-    if (prev && prev !== user) {
-      await reddit.removeUserFlair(subredditName, prev).catch((error: unknown) => {
-        console.warn('flair clear failed', error);
-      });
-    }
-    await setChampionFlair(subredditName, user, d.index);
-    await redis.set(keys.flairHolder, user);
-  } catch (error) {
-    console.warn('champion flair failed', error);
   }
 };
 
@@ -645,7 +626,8 @@ api.post('/run/submit', async (c) => {
       social.push(
         (async () => {
           if ((await redis.hSetNX(keys.run(runId), 'crowned', '1')) !== 1) return;
-          await crownFlair(d, username);
+          // The flair is today's only: a late run on yesterday's board leaves it alone.
+          if (d.index === dayIndexOf(Date.now())) await syncFlair();
           if (prev)
             await announceDethrone(
               d,
