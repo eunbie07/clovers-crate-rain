@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { HOUSE_NAME } from './api.ts';
 import { RULES_VERSION, RULES_VERSION_R3, rulesForTwist } from './engine/rules.ts';
 import type { Timeline } from './engine/timeline.ts';
+import { TWIST_INFO } from './twists.ts';
 import {
   COMEBACK_CHECKPOINT_MS,
   MILESTONES,
@@ -375,4 +376,12 @@ void test('siegeNumberLine: count, distance to the next milestone, milestone wor
   assert.equal(siegeNumberLine(600), 'You fought siege 600 today. 400 more to milestone 1,000.');
   // One line on the result card: the longest forms stay short.
   for (const n of [1, 24, 25, 501, 999, 1000, 123_456]) assert.ok(siegeNumberLine(n).length <= 56, siegeNumberLine(n));
+});
+
+test('twist blurbs: every day reads as a deliberate mode (Classic is pure rules, never "nothing")', () => {
+  assert.equal(TWIST_INFO.classic.blurb, 'Pure rules, no modifiers. The cleanest scores.');
+  for (const { name, blurb } of Object.values(TWIST_INFO)) {
+    assert.ok(blurb.length > 0 && blurb.length <= 60, name);
+    assert.doesNotMatch(blurb, /nothing|\u2014/i, name);
+  }
 });
