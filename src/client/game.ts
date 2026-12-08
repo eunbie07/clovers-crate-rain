@@ -28,7 +28,7 @@ import {
   type LogResponse,
   type SubmitResponse,
 } from '../shared/api';
-import { dayNumber, formatCountdown, msUntilNextUtcDay, siegeNumberLine, streakTitle } from '../shared/social';
+import { dayNumber, formatCountdown, msUntilNextUtcDay, streakTitle } from '../shared/social';
 import { twistForDay } from '../shared/engine/rules';
 import { chains3Of, dailyGoal, goalMet, type DailyGoal } from '../shared/goal';
 
@@ -150,39 +150,8 @@ const showCell = (id: string, on: boolean): void => {
   el(id).classList.toggle('hidden', !on);
 };
 
-const pts = (n: number): string => `${n.toLocaleString('en-US')} pt${n === 1 ? '' : 's'}`;
-
-type Progress = {
-  score: number;
-  ko: boolean;
-  /** House ghost score when known to the client (it was today's or this run's opponent). */
-  houseScore: number | null;
-  rank: number | null;
-  players: number | null;
-  /** Throne to compare against; null when there is nothing to chase (you took it). */
-  champ: { name: string; score: number } | null;
-};
-
-/** Beat today's House ghost without taking the throne (shown with what the run earned). */
-const beatHouse = (p: Progress): boolean => !p.ko && p.champ !== null && p.houseScore !== null && p.score > p.houseScore;
-
 /** Same player whether or not the name carries its "u/" prefix (the HUD label drops it). */
 const sameName = (a: string, b: string): boolean => a.replace(/^u\//, '') === b.replace(/^u\//, '');
-
-/** The single best progress line for a run (null if none applies). */
-const progressLine = (p: Progress): string | null => {
-  if (p.rank !== null && p.players) {
-    const pct = Math.max(1, Math.ceil((p.rank / p.players) * 100));
-    if (pct <= 50) return `Top ${pct}% today`;
-  }
-  // The rival you just faced: the score row and the margin line already say it.
-  const faced = shown !== null && p.champ !== null && sameName(p.champ.name, shown.r.ghostName) && p.champ.score === shown.r.ghostScore;
-  if (faced) return null;
-  if (p.champ && p.score === 0) return `Beat ${p.champ.name}'s ${p.champ.score.toLocaleString('en-US')} to take the Golden Carrot`;
-  if (p.champ && p.score === p.champ.score) return `Tied ${p.champ.name}. One more point takes it.`;
-  if (p.champ && p.score < p.champ.score) return `${pts(p.champ.score - p.score)} behind ${p.champ.name}`;
-  return null;
-};
 
 const num = (n: number): string => n.toLocaleString('en-US');
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
@@ -194,55 +163,19 @@ const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
 const marginLine = (r: RunResult): string | null => {
   const d = r.score - r.ghostScore;
   const margin = r.win ? `Won by ${num(d)}.` : d < 0 ? `Lost by ${num(-d)}.` : r.ko ? null : 'Tied.';
-  if (margin === null) return null;
-  const led =
-    r.win && r.leadFromT !== null
-      ? ` You led from ${secs(r.leadFromT)}.`
-      : !r.win && r.leadMs >= 1000
-        ? ` You led for ${secs(r.leadMs)}.`
-        : '';
-  return margin + led;
+  // An overflow says where and when on the same line.
+  const ko = r.ko && r.koT !== null ? `${r.koCol === null ? 'A column' : `Column ${r.koCol + 1}`} filled up at ${secs(r.koT)}.` : null;
+  return [ko, margin].filter((x) => x !== null).join(' ') || null;
 };
+
+/** Tomorrow's twist name for the last-run countdown line. */
+let tomorrowName = '';
 
 /** Score to beat on the next siege (null once you hold the throne). */
 let target: number | null = null;
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
 /** Last local result, so the server reply can refine the same card. */
 let shown: { r: RunResult; houseScore: number | null; goal: DailyGoal; goalOk: boolean } | null = null;
-
-/**
- * What the run earned, as small chips: the daily goal (always) and beating the House (best chain
- * is in the stats row).
- * On a loss they lead the card (above the title) so it opens with something won.
- */
-const renderEarned = (p: Progress, lost: boolean): void => {
-  if (!shown) return;
-  // Tick / cross drawn as tiny SVGs: Fredoka's latin subset has no U+2713 / U+2717 glyphs.
-  const items: { label: string; ok: boolean; text: string }[] = [{ label: 'Goal', ok: shown.goalOk, text: shown.goal.text }];
-  if (beatHouse(p)) items.push({ label: `Beat ${HOUSE_LABEL}`, ok: true, text: '' });
-  const list = el('result-earned');
-  list.replaceChildren(
-    ...items.map((it, i) => {
-      const li = document.createElement('li');
-      const mark = document.createElementNS(SVG_NS, 'svg');
-      mark.setAttribute('class', 'mark');
-      mark.setAttribute('viewBox', '0 0 12 12');
-      mark.setAttribute('role', 'img');
-      mark.setAttribute('aria-label', it.ok ? 'done' : 'missed');
-      const path = document.createElementNS(SVG_NS, 'path');
-      path.setAttribute('d', it.ok ? 'M2 6.5 5 9.5 10 3' : 'M3 3 9 9M9 3 3 9');
-      mark.append(path);
-      li.append(`${it.label} `, mark, it.text ? ` ${it.text}` : '');
-      if (i === 0) li.classList.toggle('miss', !shown?.goalOk);
-      return li;
-    })
-  );
-  const title = el('result-title');
-  if (lost) title.before(list);
-  else title.after(list);
-};
 
 const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoal): void => {
   const houseScore = r.ghostName === HOUSE_LABEL ? r.ghostScore : knownHouse;
@@ -261,12 +194,7 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
     : r.win
       ? 'You took the Golden Carrot!'
       : `${r.ghostName} held on`;
-  setText(
-    'result-sub',
-    r.ko && r.koT !== null
-      ? `${r.koCol === null ? 'A column' : `Column ${r.koCol + 1}`} reached the top at ${(r.koT / 1000).toFixed(1)}s`
-      : null
-  );
+  setText('result-sub', null);
   setText('result-margin', marginLine(r));
   target = r.win ? null : r.ghostScore;
   el('r-score').textContent = r.score.toLocaleString('en-US');
@@ -275,24 +203,16 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
   el('r-ghost').textContent = r.ghostScore.toLocaleString('en-US');
   el('r-chain').textContent = String(r.maxChain);
   el('r-blocked').textContent = String(r.stonesBlocked);
-  // Zero stats only rub it in: hide them.
-  showCell('r-chain-cell', r.maxChain > 0);
-  showCell('r-blocked-cell', r.stonesBlocked > 0);
-  showCell('r-rank-cell', false);
-  showCell('r-streak-cell', false);
+  // Always the same three tiles (goal, rank, streak); a dash until the server fills one in.
+  el('r-goal').textContent = goalOk ? 'done' : 'missed';
+  el('r-goal-cell').classList.toggle('miss', !goalOk);
+  el('r-rank').textContent = '-';
+  setText('r-rank-note', null);
+  el('r-streak').textContent = '-';
+  el('r-streak-title').textContent = '';
   setText('result-streak', null);
   setText('result-siege', null);
   el('result-tomorrow').classList.add('hidden');
-  const p: Progress = {
-    score: r.score,
-    ko: r.ko,
-    houseScore,
-    rank: null,
-    players: null,
-    champ: r.win ? null : { name: r.ghostName, score: r.ghostScore },
-  };
-  setText('result-progress', progressLine(p));
-  renderEarned(p, !r.win);
   setText('result-server', null);
   setText('result-msg', null);
   el('result-log-pill').classList.add('hidden');
@@ -305,18 +225,16 @@ const showLocalResult = (r: RunResult, knownHouse: number | null, goal: DailyGoa
  */
 const showStreak = (streak: number, best: number): void => {
   const restarted = streak === 1 && best > 1;
-  setText('result-streak', restarted ? `Best streak ${best}. New streak: Day 1.` : null);
-  el('r-streak').textContent = streakText(streak);
-  el('r-streak-title').textContent = streakTitle(streak) ?? '';
-  showCell('r-streak-cell', streak > 0 && !restarted);
+  setText('result-streak', null);
+  el('r-streak').textContent = streak > 0 ? streakText(streak) : '-';
+  el('r-streak-title').textContent = restarted ? `best ${best}` : (streakTitle(streak) ?? '');
 };
 
 /** After the last ranked siege of the day: tomorrow's twist, when the board turns, and the throne now. */
 const showTomorrow = (day: number, holder: string, score: number, took: boolean, faced: boolean): void => {
   const info = TWIST_INFO[twistForDay(day + 1).id];
   el('t-done').textContent = `That's your ${MAX_PLAYS_PER_DAY} runs for today.`;
-  el('t-twist').textContent = `Tomorrow's twist: ${info.name}`;
-  el('t-blurb').textContent = info.blurb;
+  tomorrowName = info.name;
   // The rival you just faced is already on the card: no second mention.
   setText('t-throne', took ? `You hold the Golden Carrot (${num(score)}).` : faced ? null : `${holder} holds the Golden Carrot (${num(score)}).`);
   el('result-tomorrow').classList.remove('hidden');
@@ -328,33 +246,25 @@ const showServerResult = (s: SubmitResponse, day: number): void => {
   if (s.result === 'took_throne') {
     el('result-title').textContent = 'You took the Golden Carrot!';
     // The throne holder's run is the ghost every later siege today races (run/start).
-    setText('result-sub', "You're the one to beat now. Everyone who hops today races your exact moves.");
+    setText('result-margin', 'Everyone today now races your run.');
   } else if (s.result === 'defended') {
     // A knock-out keeps its own title: the server only says the throne held, not how the run ended.
     if (!shown?.r.ko) el('result-title').textContent = `${holder} held on`;
     if (s.beatOpponent)
-      setText('result-sub', `You won your duel, but ${holder} took the Golden Carrot first with ${s.throneScore.toLocaleString('en-US')}.`);
+      setText('result-margin', `Won your duel, but ${holder} took it first with ${num(s.throneScore)}.`);
   }
   // Rank only from the server's reply, and only a real place (an older or partial reply omits it).
   const rank = typeof s.rank === 'number' && Number.isSafeInteger(s.rank) && s.rank > 0 ? s.rank : null;
-  el('r-rank').textContent = rank === null ? '' : `#${rank}`;
-  showCell('r-rank-cell', rank !== null);
+  el('r-rank').textContent = rank === null ? '-' : `#${rank}`;
+  const players = s.playersToday ?? 0;
+  const pct = rank !== null && players > 0 ? Math.max(1, Math.ceil((rank / players) * 100)) : null;
+  setText('r-rank-note', pct !== null && pct <= 50 ? `top ${pct}%` : null);
   showStreak(s.streak, s.bestStreak);
   // Optional field (older servers omit it): only a real positive count gets a line.
   const n = s.siegeNumber;
-  setText('result-siege', typeof n === 'number' && Number.isSafeInteger(n) && n > 0 ? siegeNumberLine(n) : null);
-  if (shown) {
-    const p: Progress = {
-      score: s.yourScore,
-      ko: shown.r.ko,
-      houseScore: s.result === 'took_throne' ? null : shown.houseScore,
-      rank,
-      players: s.playersToday ?? null,
-      champ: s.result === 'took_throne' ? null : { name: holder, score: s.throneScore },
-    };
-    setText('result-progress', progressLine(p));
-    renderEarned(p, s.result !== 'took_throne');
-  }
+  // The run-count milestone lives with the Carrot Log, not on the card.
+  void n;
+  setText('result-siege', null);
   const out = s.playsLeft <= 0;
   // After taking it the sub line already says you hold it; naming yourself again only confuses.
   // The holder only when it is news: not you (the sub line says so) and not the rival you just faced.
@@ -501,7 +411,8 @@ const boot = async (): Promise<void> => {
     againBtn.disabled = busy || out || pending !== null;
     // Out of sieges: the countdown is plain text, not a disabled button.
     againBtn.classList.toggle('hidden', out);
-    nextSiege.classList.toggle('hidden', !out);
+    // Out of runs: the countdown is part of the tomorrow block's second line.
+    nextSiege.classList.add('hidden');
     if (!out) {
       window.clearInterval(countdown);
       countdown = undefined;
@@ -515,7 +426,7 @@ const boot = async (): Promise<void> => {
         void switchToToday();
         return;
       }
-      nextSiege.textContent = `Next run in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
+      el('t-next').textContent = `Tomorrow: ${tomorrowName} in ${formatCountdown(msUntilNextUtcDay(Date.now()))}`;
     };
     tick();
     countdown ??= window.setInterval(tick, 1000);
@@ -532,10 +443,8 @@ const boot = async (): Promise<void> => {
     againBtn.classList.toggle('btn-alt', sharePrimary);
     if (sharePrimary) againBtn.before(shareBtn);
     else el('result-actions').prepend(shareBtn);
-    joinBtn.classList.toggle(
-      'hidden',
-      !canAct || subscribed || today.subreddit === null
-    );
+    // Only after a win or the last run (never between the buttons and the pills on a loss).
+    joinBtn.classList.toggle('hidden', !canAct || subscribed || today.subreddit === null || !(target === null || lastRun));
     if (today.subreddit)
       joinBtn.textContent = `Join r/${today.subreddit}`;
     discussBtn.classList.toggle('hidden', !today.online || !today.threadUrl);

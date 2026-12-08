@@ -101,7 +101,7 @@
 
       <section id="result" class="overlay hidden">
         <div class="card">
-          <ul class="earned" id="result-earned"></ul>
+          <ul class="earned hidden" id="result-earned"></ul>
           <h1 id="result-title">You took the Golden Carrot!</h1>
           <p class="sub hidden" id="result-sub"></p>
           <div class="versus">
@@ -119,19 +119,24 @@
           <p class="margin hidden" id="result-margin"></p>
           <p class="progress hidden" id="result-progress"></p>
           <dl class="stats strip">
-            <div id="r-chain-cell">
+            <div class="hidden" id="r-chain-cell">
               <dt>Best chain</dt>
               <dd id="r-chain">0</dd>
             </div>
-            <div id="r-blocked-cell">
+            <div class="hidden" id="r-blocked-cell">
               <dt>Acorns cracked</dt>
               <dd id="r-blocked">0</dd>
             </div>
-            <div class="hidden" id="r-rank-cell">
-              <dt>Rank today</dt>
-              <dd id="r-rank"></dd>
+            <div id="r-goal-cell">
+              <dt>Goal</dt>
+              <dd id="r-goal">-</dd>
             </div>
-            <div class="hidden" id="r-streak-cell">
+            <div id="r-rank-cell">
+              <dt>Rank today</dt>
+              <dd id="r-rank">-</dd>
+              <dd class="note" id="r-rank-note"></dd>
+            </div>
+            <div id="r-streak-cell">
               <dt>Streak</dt>
               <dd id="r-streak"></dd>
               <dd class="note" id="r-streak-title"></dd>
@@ -141,9 +146,7 @@
           <p class="siege-line hidden" id="result-siege"></p>
           <div class="tomorrow hidden" id="result-tomorrow">
             <p class="t-done" id="t-done"></p>
-            <p id="t-twist"></p>
-            <p class="t-blurb" id="t-blurb"></p>
-            <p class="t-time">New board at 00:00 UTC.</p>
+            <p id="t-next" role="timer"></p>
             <p id="t-throne"></p>
           </div>
           <p class="throne-line hidden" id="result-server"></p>
