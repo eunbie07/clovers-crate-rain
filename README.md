@@ -4,7 +4,7 @@
 
 ![Clover's Crate Rain promotional poster](docs/promo/promo-poster-1500x1000.png)
 
-[Play on Reddit](https://www.reddit.com/r/crate_rain_dev/) | [App listing](https://developers.reddit.com/apps/crate-rain) | Trailer: TBD
+[Play on Reddit](https://www.reddit.com/r/crate_rain_dev/) | [App listing](https://developers.reddit.com/apps/crate-rain) | [Trailer](https://www.youtube.com/watch?v=em5eIRhV7PY)
 
 ## What makes it different
 

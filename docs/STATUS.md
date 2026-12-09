@@ -1,12 +1,12 @@
 # 현재 상태 (2026-12-09 KST, Clover's Crate Rain)
 
-- 라이브: 0.0.14 (r/crate_rain_dev). 마감 12/9 11:00 KST. 이 문서의 아래쪽은 Throne of Chains의 옛 기록입니다.
-- 0.0.3~0.0.14: 캐릭터 확대와 클로버 크레이트, 첫 판 안내 문구, 3판 뒤 Practice(unranked), 패배 카드가 잘한 점부터 말함.
+- 라이브: 0.0.15 (r/crate_rain_dev). 마감 12/9 11:00 KST. 이 문서의 아래쪽은 Throne of Chains의 옛 기록입니다.
+- 0.0.3~0.0.15: 캐릭터 확대와 클로버 크레이트, 첫 판 안내 문구, 3판 뒤 Practice(unranked), 패배 카드가 잘한 점부터 말함.
 - 승리는 "You beat <상대>!"로 먼저 보이고 Golden Carrot은 서버 확인 뒤에만, 새 Golden Carrot 소리.
 - r3 규칙(12/9 00:00 UTC부터): 크레이트 3종, 2초 간격, 초보용 일일 목표. 그 전 날은 r2(4종).
 - 느린 프레임이 2초 이어지면 해상도를 낮춤(최대 2번). 음악이 게임 시계를 따라감. 도토리 빨간 잠금 링.
 - 검증됨: 단위 테스트 177/177, 하네스 실행, 서버 자가 테스트 14/14, Architect 승인 2회.
-- 검증 안 됨: 0.0.14의 실제 폰 플레이, 09:00 KST 전 Reddit에서의 r3 규칙, 팝 빈도 사람 재테스트, 실기기 Sundown.
+- 검증 안 됨: 0.0.15의 실제 폰 플레이, 09:00 KST 전 Reddit에서의 r3 규칙, 팝 빈도 사람 재테스트, 실기기 Sundown.
 - 남은 사용자 작업: 폰 확인, 09:00 이후 영상(진짜 승리 권장, 조작 금지), YouTube Unlisted(Pocket Dev Lab), Devpost 입력과 TBD 링크, 두 작품(이것과 Throne of Chains) 제출. 순서는 `docs/SUBMIT-CHECKLIST.md`.
 
 ---
@@ -93,7 +93,7 @@ the r2 deploy (house ghost regenerated; no human throne lost).
 - 커밋 `9ffbc99`: P0 표시 개선 (리서치 보고서 `reports/일일 게임 재방문 심리와 수상 전략.md` 기반) — 공정성 문구, 공유 우선 결과 카드, 체크포인트 격차, 내일 패널
 - 커밋 `2e89208`: 읽을 수 없는 200 응답 본문을 네트워크 실패로 처리해 재시도 경로 노출 (null-body 가드)
 - Architect 승인 완료
-- v0.0.14 설치 완료, 셀프 테스트 10/10 통과
+- v0.0.15 설치 완료, 셀프 테스트 10/10 통과
 - 데모 아티팩트(`docs/artifacts/demo`) 갱신 완료
 - 제출 미디어 재촬영: 스크린샷 6장(390x844 @2x, 04는 "Won by 1,307" 마진 줄 포함)과 영상(52.9초, Dec 7 Classic Siege에서 2,123 vs 816 승리로 종료). 솔버 플랜은 변동 없음(동일 plan). 영상에 "YOU LEAD!", 고스트 체인 플로터, 5 CHAIN 확인
 

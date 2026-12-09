@@ -73,11 +73,11 @@ Throne of Chains ([repository](https://github.com/eunbie07/throne-of-chains)) is
 
 Devvit Web, Hono, Redis (Devvit), three.js, Web Audio API, TypeScript, Vite.
 
-## Links (owner fills the TBD items before submitting)
+## Links
 
 - App listing: https://developers.reddit.com/apps/crate-rain
 - Demo post in r/crate_rain_dev: https://www.reddit.com/r/crate_rain_dev/comments/1ygcbn8/
-- Video: TBD (paste the YouTube URL)
+- Video: https://www.youtube.com/watch?v=em5eIRhV7PY
 - Repository: https://github.com/eunbie07/clovers-crate-rain
 
 ## Known limits

@@ -42,6 +42,7 @@ Made for the Reddit Game of the Day Hackathon 2026.
 Play: <DEMO POST URL in r/crate_rain_dev>
 App: https://developers.reddit.com/apps/crate-rain
 Repository: https://github.com/eunbie07/clovers-crate-rain
+Video: https://www.youtube.com/watch?v=em5eIRhV7PY
 All 3D models, characters, textures, music and sound effects are generated in code. The only bundled third-party asset is the open-licensed Fredoka UI font.
 ```
 
