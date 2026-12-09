@@ -48,16 +48,9 @@ Devvit Web with a Hono server and Redis. 177 unit tests pass (`npm run test:unit
 
 Throne of Chains ([repository](https://github.com/eunbie07/throne-of-chains)) is a separate 2D entry. It shares the original match-and-chain engine core and server patterns with Clover's Crate Rain. Clover's Crate Rain has its own repository, its own 3D client, characters, music, rules and tuning, and a different core loop: you lure and dodge homing crates instead of placing pieces.
 
-## Playtest notes
-
-A 3 to 5 person playtest on the earlier rules found the controls clear and asked for more pops. That led to the Dec 9 rules (version r3): three crate kinds instead of four and a 2.0 second crate beat. In a bot model of a slow beginner, pops per run went from about 7 to about 12, and random hops score under 30% of a simple matching player. Those two numbers come from bots, not from human players.
-
-TBD (owner): result of the Dec 9 human retest
-
 ## Challenges we ran into
 
-- **Fair homing.** Crates that always track you cannot be dodged, so there is a guaranteed warning and a lock moment, tuned with bot players.
-- **Too few pops for beginners.** See the playtest notes.
+- **Fair homing.** Crates that always track you cannot be dodged, so there is a guaranteed warning and a lock moment.
 
 ## Accomplishments that we're proud of
 
@@ -68,7 +61,6 @@ TBD (owner): result of the Dec 9 human retest
 ## What we learned
 
 - Telling players they are the target is a better tutorial than text.
-- Bots find balance problems fast; only real players show whether it is fun.
 - A name and an avatar next to a score make people care about beating it.
 
 ## What's next
@@ -92,5 +84,4 @@ Devvit Web, Hono, Redis (Devvit), three.js, Web Audio API, TypeScript, Vite.
 
 - Server validation is plausibility checking, not re-simulation of the run. A determined cheater could pass it.
 - The rival is the holder's score pace and chain acorns, not a replay of their inputs.
-- The r3 tuning numbers above come from bot models; the human retest is pending.
 - The app runs on my test subreddit only.
