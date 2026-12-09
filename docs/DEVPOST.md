@@ -42,7 +42,7 @@ Most falling-block games hand you the crate. I wanted to flip that: you are the 
 
 ## How we built it
 
-Devvit Web with a Hono server and Redis. 177 unit tests pass (`npm run test:unit`). Everyone gets the same daily puzzle: the engine in `src/shared/engine` is deterministic with integer scoring, so the same rules and seed give the same planter on every phone. Crates that chase you, warn and lock come from the rabbit layer in `src/rabbit/run.ts`, which handles homing, the lock and the hop. Two players finishing at once still get one consistent holder, because the takeover uses a Redis compare-and-swap. The view is Three.js; the 3D models, characters and textures are drawn in code, and music and sound effects come from Web Audio. The only bundled third-party asset is the Fredoka font (@fontsource/fredoka, SIL Open Font License 1.1). No AI-generated images are shipped.
+Devvit Web with a Hono server and Redis. 177 unit tests pass (`npm run test:unit`). Everyone gets the same daily puzzle: the engine in `src/shared/engine` is deterministic with integer scoring, so the same rules and seed give the same planter on every phone. Crates that chase you, warn and lock come from the rabbit layer in `src/rabbit/run.ts`, which handles homing, the lock and the hop. Two players finishing at once still get one consistent holder, because the takeover uses a Redis compare-and-swap. The view is Three.js; the 3D models, characters and textures are drawn in code, and music and sound effects come from Web Audio. The only bundled third-party asset is the Fredoka font (@fontsource/fredoka, SIL Open Font License 1.1).
 
 ## How it differs from our other entry
 
